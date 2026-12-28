@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { buildPreset, detectLang, FLOOR_MAP, t } from './config.js';
+import { buildPreset, detectLang, FLOOR_MAP, getPlantStage, itemObj, PET_TYPES, FLOORINGS, WALLPAPERS, t } from './config.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDPTUbknQY_kMc9BgMJ-kZwEhHh3K7ofR0',
@@ -19,33 +19,42 @@ export const db = getFirestore(app);
 export const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
-const LOCAL_KEY = 'layer_day_v3';
-const LEGACY_KEY = 'manna_today_cloud_v2';
+const LOCAL_KEY = 'layer_day_v4';
+const LEGACY_V3 = 'layer_day_v3';
+const LEGACY_V2 = 'manna_today_cloud_v2';
+const DAILY_COIN_CAP = 90;
 
 export const getLocalDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const getYM = (dateStr) => String(dateStr || getLocalDateStr()).slice(0, 7);
-export const parseDateStr = (s) => {
-  const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1);
-};
-export const shiftDate = (s, delta) => {
-  const d = parseDateStr(s);
-  d.setDate(d.getDate() + delta);
-  return getLocalDateStr(d);
-};
-export const esc = (v) => String(v ?? '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-export const genId = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+export const getYM = (ds) => String(ds || getLocalDateStr()).slice(0, 7);
+export const parseDateStr = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+export const shiftDate = (s, delta) => { const d = parseDateStr(s); d.setDate(d.getDate() + delta); return getLocalDateStr(d); };
+export const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const genId = (p = 'id') => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
 
-/* ---------- Calendar Utilities ---------- */
+export function playDing() {
+  if (!store.config.soundOn) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.36);
+  } catch {}
+}
+
 export function calcDDay(targetDateStr) {
   if (!targetDateStr) return null;
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const tgt = parseDateStr(targetDateStr);
-  const diff = Math.round((tgt.getTime() - today.getTime()) / 86400000);
+  const diff = Math.round((parseDateStr(targetDateStr) - today) / 86400000);
   if (diff === 0) return { diff, label: 'D-Day' };
   if (diff > 0) return { diff, label: `D-${diff}` };
   return { diff, label: `D+${Math.abs(diff)}` };
@@ -53,83 +62,42 @@ export function calcDDay(targetDateStr) {
 
 export function buildGoogleCalendarUrl(ev) {
   const d = (ev.date || getLocalDateStr()).replace(/-/g, '');
-  let dates = '';
-  if (ev.time && /^\d{2}:\d{2}$/.test(ev.time)) {
-    const [hh, mm] = ev.time.split(':').map(Number);
-    const start = `${d}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
-    const endH = String((hh + 1) % 24).padStart(2, '0');
-    dates = `${start}/${d}T${endH}${String(mm).padStart(2, '0')}00`;
-  } else {
-    const nextD = shiftDate(ev.date || getLocalDateStr(), 1).replace(/-/g, '');
-    dates = `${d}/${nextD}`;
-  }
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: ev.title || 'LayerDay Event',
-    dates,
-    details: ev.memo || ''
-  });
+  const nextD = shiftDate(ev.date || getLocalDateStr(), 1).replace(/-/g, '');
+  const params = new URLSearchParams({ action: 'TEMPLATE', text: ev.title || 'LayerDay', dates: `${d}/${nextD}`, details: ev.memo || '' });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
-function escapeICS(s) {
-  return String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
 }
 
 export function downloadICS(ev) {
   const d = (ev.date || getLocalDateStr()).replace(/-/g, '');
-  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  let dtStart, dtEnd;
-  if (ev.time && /^\d{2}:\d{2}$/.test(ev.time)) {
-    const [hh, mm] = ev.time.split(':').map(Number);
-    dtStart = `DTSTART:${d}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
-    const endH = String((hh + 1) % 24).padStart(2, '0');
-    dtEnd = `DTEND:${d}T${endH}${String(mm).padStart(2, '0')}00`;
-  } else {
-    const nextD = shiftDate(ev.date || getLocalDateStr(), 1).replace(/-/g, '');
-    dtStart = `DTSTART;VALUE=DATE:${d}`;
-    dtEnd = `DTEND;VALUE=DATE:${nextD}`;
-  }
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//LayerDay//Calendar//KO',
-    'BEGIN:VEVENT',
-    `UID:${ev.id || genId('ev')}@layerday`,
-    `DTSTAMP:${nowStamp}`,
-    dtStart,
-    dtEnd,
-    `SUMMARY:${escapeICS(ev.title)}`,
-    `DESCRIPTION:${escapeICS(ev.memo)}`
-  ];
-  const remind = Number(ev.remindBeforeMin || 0);
-  if (remind > 0) {
-    lines.push('BEGIN:VALARM', `TRIGGER:-PT${remind}M`, 'ACTION:DISPLAY', `DESCRIPTION:${escapeICS(ev.title)}`, 'END:VALARM');
-  }
-  lines.push('END:VEVENT', 'END:VCALENDAR');
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+  const nextD = shiftDate(ev.date || getLocalDateStr(), 1).replace(/-/g, '');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${nextD}`, `SUMMARY:${ev.title}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a');
-  a.href = url;
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
   a.download = `layerday_${d}.ics`;
   a.click();
-  URL.revokeObjectURL(url);
 }
 
-/* ---------- Empty Store & Normalization ---------- */
 export function createEmptyStore(lang = detectLang()) {
-  const base = buildPreset('minimal', 'mind', false, lang);
-  return {
-    schemaVersion: 3,
-    updatedAt: 0,
-    config: base.config,
-    routines: base.routines,
-    digitalRules: base.digitalRules,
-    events: [],
-    daysByMonth: {},
-    notesByMonth: {},
-    books: {}
-  };
+  const base = buildPreset('minimal', 'mind', [], lang);
+  return { schemaVersion: 4, updatedAt: 0, ...base, daysByMonth: {}, notesByMonth: {}, books: {} };
+}
+
+function normalizeDecor(rawDecor, baseDecor) {
+  const d = { ...baseDecor, ...(rawDecor || {}) };
+  d.counts = { ...baseDecor.counts, ...(rawDecor?.counts || {}) };
+  d.claimedBoxes = { ...(rawDecor?.claimedBoxes || {}) };
+  d.bonusClaims = { ...(rawDecor?.bonusClaims || {}) };
+  d.unlockedItems = Array.from(new Set([...(baseDecor.unlockedItems || []), ...(rawDecor?.unlockedItems || [])]));
+  d.unlockedWalls = Array.from(new Set([...(baseDecor.unlockedWalls || []), ...(rawDecor?.unlockedWalls || [])]));
+  d.unlockedFloors = Array.from(new Set([...(baseDecor.unlockedFloors || []), ...(rawDecor?.unlockedFloors || [])]));
+  d.unlockedPets = Array.from(new Set([...(baseDecor.unlockedPets || []), ...(rawDecor?.unlockedPets || [])]));
+  d.plants = { ...baseDecor.plants, ...(rawDecor?.plants || {}) };
+  d.activePetByFloor = { ...baseDecor.activePetByFloor, ...(rawDecor?.activePetByFloor || {}) };
+  d.rooms = { ...baseDecor.rooms };
+  Object.entries(rawDecor?.rooms || {}).forEach(([fid, rm]) => {
+    d.rooms[fid] = { ...(baseDecor.rooms[fid] || {}), ...rm, slots: { ...(baseDecor.rooms[fid]?.slots || {}), ...(rm?.slots || {}) }, presets: rm?.presets || [] };
+  });
+  return d;
 }
 
 export function normalizeConfigPayload(raw) {
@@ -137,278 +105,206 @@ export function normalizeConfigPayload(raw) {
   if (!raw || typeof raw !== 'object') return base;
   const cfg = { ...base.config, ...(raw.config || {}) };
   const enabled = new Set(Array.isArray(cfg.enabledFloors) ? cfg.enabledFloors : ['1F', '2F']);
-  enabled.add('1F');
-  enabled.add('2F');
+  enabled.add('1F'); enabled.add('2F');
   cfg.enabledFloors = Array.from(enabled).filter(id => FLOOR_MAP[id]);
   cfg.enabledChips = { ...base.config.enabledChips, ...(cfg.enabledChips || {}) };
   cfg.children = Array.isArray(cfg.children) ? cfg.children : [];
+  cfg.hasChildren = cfg.children.length > 0 || Boolean(cfg.hasChildren);
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     updatedAt: Number(raw.updatedAt || 0),
     config: cfg,
     routines: Array.isArray(raw.routines) ? raw.routines : base.routines,
-    digitalRules: raw.digitalRules && typeof raw.digitalRules === 'object' ? {
-      bedtimeCutoff: raw.digitalRules.bedtimeCutoff || '22:30',
-      apps: Array.isArray(raw.digitalRules.apps) ? raw.digitalRules.apps : base.digitalRules.apps,
-      altActions: Array.isArray(raw.digitalRules.altActions) ? raw.digitalRules.altActions : base.digitalRules.altActions
-    } : base.digitalRules,
-    events: Array.isArray(raw.events) ? raw.events : []
+    digitalRules: raw.digitalRules || base.digitalRules,
+    events: Array.isArray(raw.events) ? raw.events : [],
+    decor: normalizeDecor(raw.decor, base.decor)
   };
-}
-
-export function migrateLegacyV2(raw) {
-  const lang = detectLang();
-  const res = createEmptyStore(lang);
-  if (!raw || typeof raw !== 'object') return res;
-  const oldCfg = raw.config || {};
-  const mindMode = oldCfg.mindMode === 'mind' ? 'mind' : 'faith';
-  const hasChildren = Boolean(oldCfg.hasChildren || oldCfg.lifestyle === 'family');
-  const preset = hasChildren ? 'family' : (oldCfg.ageGroup === 'teen' ? 'student' : 'worker');
-  const p = buildPreset(preset, mindMode, hasChildren, lang);
-
-  res.config = {
-    ...p.config,
-    hasChildren,
-    children: Array.isArray(oldCfg.children) ? oldCfg.children.map(c => ({ id: c.id, name: c.name })) : p.config.children,
-    onboarded: true
-  };
-  res.config.appTitle = t('appTitle', lang);
-  res.config.appSubtitle = t('appSub', lang);
-
-  const tabToFloor = {
-    spirit: { floorId: '2F', chipId: 'meditation' },
-    health: { floorId: '4F', chipId: 'workout' },
-    study: { floorId: '3F', chipId: 'study' },
-    life: { floorId: hasChildren ? '5F' : '4F', chipId: hasChildren ? 'kids' : 'chores' },
-    hobby: { floorId: '5F', chipId: 'hobby' }
-  };
-
-  if (Array.isArray(oldCfg.routines) && oldCfg.routines.length) {
-    res.routines = oldCfg.routines.map((r, i) => {
-      const m = tabToFloor[r.tabId] || { floorId: '2F', chipId: 'thought' };
-      return {
-        id: r.id || `mig_r_${i}`,
-        floorId: m.floorId,
-        chipId: r.tag === 'diet' ? 'diet' : m.chipId,
-        childId: r.childId || undefined,
-        label: r.label || '',
-        sub: r.sub || '',
-        type: r.type === 'flex' ? 'flex' : 'core',
-        pinned: i < 4,
-        days: Array.isArray(r.days) ? r.days : []
-      };
-    });
-  }
-
-  Object.entries(raw.records || {}).forEach(([dateStr, rec]) => {
-    if (!rec || typeof rec !== 'object') return;
-    const ym = getYM(dateStr);
-    if (!res.daysByMonth[ym]) res.daysByMonth[ym] = {};
-    res.daysByMonth[ym][dateStr] = {
-      wordOfDay: '',
-      mood: '',
-      recovery: Boolean(rec.recovery),
-      checks: { ...(rec.checks || {}) },
-      todos: [],
-      digitalLog: { bedtimeOk: null, usageMin: {}, altDone: [] }
-    };
-    const m1 = (rec.m1 || rec.gratitude || '').trim();
-    const m2 = (rec.m2 || rec.havruta || '').trim();
-    if (m1) {
-      const id = `mig_m1_${dateStr}`;
-      if (!res.notesByMonth[ym]) res.notesByMonth[ym] = {};
-      res.notesByMonth[ym][id] = { id, date: dateStr, tags: ['gratitude'], mood: '', title: '', verseOrQuote: '', body: m1, apply: '', bookId: '', bookTitle: '', createdAt: Date.now(), updatedAt: Date.now() };
-    }
-    if (m2) {
-      const id = `mig_m2_${dateStr}`;
-      if (!res.notesByMonth[ym]) res.notesByMonth[ym] = {};
-      res.notesByMonth[ym][id] = { id, date: dateStr, tags: ['thought'], mood: '', title: '', verseOrQuote: '', body: m2, apply: '', bookId: '', bookTitle: '', createdAt: Date.now(), updatedAt: Date.now() };
-    }
-  });
-
-  if (Array.isArray(raw.books)) {
-    raw.books.forEach(b => {
-      const id = b.id || genId('bk');
-      res.books[id] = {
-        id, title: b.title || '', author: b.author || '',
-        status: b.status || 'reading', rating: Number(b.rating || 0),
-        summary: b.summary || '', doneDate: b.doneDate || '',
-        createdAt: b.createdAt || Date.now(), updatedAt: Date.now()
-      };
-      if (b.quotes || b.thoughts) {
-        const dt = b.doneDate || getLocalDateStr();
-        const ym = getYM(dt);
-        if (!res.notesByMonth[ym]) res.notesByMonth[ym] = {};
-        const nid = `mig_bk_${id}`;
-        res.notesByMonth[ym][nid] = {
-          id: nid, date: dt, tags: ['reading'], mood: '', title: b.title || '',
-          verseOrQuote: b.quotes || '', body: b.thoughts || b.summary || '', apply: '',
-          bookId: id, bookTitle: b.title || '', createdAt: b.createdAt || Date.now(), updatedAt: Date.now()
-        };
-      }
-    });
-  }
-
-  if (Array.isArray(raw.reflections)) {
-    raw.reflections.forEach(rf => {
-      const dt = rf.date || getLocalDateStr();
-      const ym = getYM(dt);
-      if (!res.notesByMonth[ym]) res.notesByMonth[ym] = {};
-      const id = rf.id || genId('nt');
-      res.notesByMonth[ym][id] = {
-        id, date: dt, tags: ['meditation'], mood: '', title: rf.title || '',
-        verseOrQuote: rf.verse || '', body: rf.body || '', apply: rf.apply || '',
-        bookId: '', bookTitle: '', createdAt: rf.createdAt || Date.now(), updatedAt: Date.now()
-      };
-    });
-  }
-
-  res.updatedAt = Date.now();
-  return res;
-}
-
-/* ---------- Live Store State & Persistence ---------- */
-export let store = loadLocal();
-export let currentUser = null;
-const loadedMonths = new Set();
-let unsubConfig = null;
-let onSyncBadge = () => {};
-let onRemoteUpdate = () => {};
-let onPermErr = () => {};
-let cfgTimer = null;
-
-export function bindStoreCallbacks({ syncBadge, remoteUpdate, permErr }) {
-  if (syncBadge) onSyncBadge = syncBadge;
-  if (remoteUpdate) onRemoteUpdate = remoteUpdate;
-  if (permErr) onPermErr = permErr;
 }
 
 function loadLocal() {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY);
+    const raw = localStorage.getItem(LOCAL_KEY) || localStorage.getItem(LEGACY_V3);
     if (raw) {
       const parsed = JSON.parse(raw);
       const norm = normalizeConfigPayload(parsed);
-      return {
-        ...norm,
-        daysByMonth: parsed.daysByMonth || {},
-        notesByMonth: parsed.notesByMonth || {},
-        books: parsed.books || {}
-      };
+      return { ...norm, daysByMonth: parsed.daysByMonth || {}, notesByMonth: parsed.notesByMonth || {}, books: parsed.books || {} };
     }
-    const leg = localStorage.getItem(LEGACY_KEY);
-    if (leg) {
-      const mig = migrateLegacyV2(JSON.parse(leg));
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(mig));
-      return mig;
+    const leg2 = localStorage.getItem(LEGACY_V2);
+    if (leg2) {
+      const p = JSON.parse(leg2);
+      const base = createEmptyStore(detectLang());
+      base.config.onboarded = true;
+      base.books = Array.isArray(p.books) ? Object.fromEntries(p.books.map(b => [b.id || genId('bk'), b])) : {};
+      return base;
     }
   } catch {}
   return createEmptyStore(detectLang());
 }
 
-export function persistLocal() {
-  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(store)); } catch {}
+export let store = loadLocal();
+export let currentUser = null;
+const loadedMonths = new Set();
+let unsubConfig = null;
+let onSyncBadge = () => {}, onRemoteUpdate = () => {}, onPermErr = () => {}, onToast = () => {};
+let cfgTimer = null;
+
+export function bindStoreCallbacks({ syncBadge, remoteUpdate, permErr, toast }) {
+  if (syncBadge) onSyncBadge = syncBadge;
+  if (remoteUpdate) onRemoteUpdate = remoteUpdate;
+  if (permErr) onPermErr = permErr;
+  if (toast) onToast = toast;
 }
+
+export function persistLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(store)); } catch {} }
 
 export function getDayRec(dateStr) {
   const ym = getYM(dateStr);
   if (!store.daysByMonth[ym]) store.daysByMonth[ym] = {};
   if (!store.daysByMonth[ym][dateStr]) {
     store.daysByMonth[ym][dateStr] = {
-      wordOfDay: '', mood: '', recovery: false, checks: {}, todos: [],
+      wordOfDay: '', weather: 'sun', restDay: false, walkTier: 0,
+      checks: {}, kidChecks: {}, todos: [],
       digitalLog: { bedtimeOk: null, usageMin: {}, altDone: [] }
     };
   }
   const r = store.daysByMonth[ym][dateStr];
-  if (!r.checks) r.checks = {};
-  if (!Array.isArray(r.todos)) r.todos = [];
-  if (!r.digitalLog) r.digitalLog = { bedtimeOk: null, usageMin: {}, altDone: [] };
+  r.checks = r.checks || {};
+  r.kidChecks = r.kidChecks || {};
+  r.todos = r.todos || [];
+  r.digitalLog = r.digitalLog || { bedtimeOk: null, usageMin: {}, altDone: [] };
   return r;
+}
+
+export function grantCoins(amount, dateStr = getLocalDateStr()) {
+  const d = store.decor;
+  if (d.dailyCoinDate !== dateStr) { d.dailyCoinDate = dateStr; d.dailyEarnedCoins = 0; }
+  const left = Math.max(0, DAILY_COIN_CAP - d.dailyEarnedCoins);
+  const actual = Math.min(amount, left);
+  if (actual > 0) { d.coins += actual; d.dailyEarnedCoins += actual; }
+  return actual;
+}
+
+export function getHealthAxesStatus(dateStr) {
+  const rec = getDayRec(dateStr);
+  const ym = getYM(dateStr);
+  const body = (rec.walkTier || 0) > 0 || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && (store.routines.find(r => r.id === id)?.floorId === '4F'));
+  const hasNote = Object.values(store.notesByMonth[ym] || {}).some(n => n.date === dateStr);
+  const mind = hasNote || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && (store.routines.find(r => r.id === id)?.floorId === '2F'));
+  const rest = rec.restDay || rec.digitalLog.bedtimeOk === 'O' || (rec.digitalLog.altDone || []).length > 0;
+  return { body, mind, rest, count: [body, mind, rest].filter(Boolean).length };
+}
+
+export function rewardHabitAction({ floorId, kind, dateStr = getLocalDateStr() }) {
+  const d = store.decor;
+  const key = `${dateStr}:${kind}:${floorId || 'any'}`;
+  if (d.bonusClaims[key]) return;
+  d.bonusClaims[key] = true;
+  d.counts[floorId] = (d.counts[floorId] || 0) + 1;
+  d.waterDrops = (d.waterDrops || 0) + 1;
+  const baseCoin = kind === 'reading_quote' || kind === 'bedtime_ok' ? 15 : kind === 'reading' || kind === 'detox' ? 10 : 6;
+  const got = grantCoins(baseCoin, dateStr);
+  if (got > 0) onToast(`✦ +${got} · 💧 +1`);
+}
+
+export function claimBox(dateStr, tier) {
+  const d = store.decor;
+  const k = `${dateStr}:box${tier}`;
+  if (d.claimedBoxes[k]) return null;
+  const status = getHealthAxesStatus(dateStr);
+  const unlocked = (tier === 1 && ((getDayRec(dateStr).wordOfDay || '').trim() || status.count >= 1))
+    || (tier === 2 && status.count >= 2)
+    || (tier === 3 && status.count >= 3);
+  if (!unlocked) return null;
+  d.claimedBoxes[k] = true;
+  const pool = DECOR_ITEMS.filter(it => !it.starter && !d.unlockedItems.includes(it.id));
+  let rewardText = '';
+  if (tier === 3 && pool.length) {
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    d.unlockedItems.push(picked.id);
+    rewardText = picked.ko;
+  } else {
+    const got = grantCoins(tier === 1 ? 10 : 18, dateStr);
+    rewardText = `✦ +${got}`;
+  }
+  playDing();
+  saveConfig({ immediate: true });
+  return rewardText;
+}
+
+export function waterPlant(floorId, dateStr = getLocalDateStr()) {
+  const d = store.decor;
+  if ((d.waterDrops || 0) <= 0) return false;
+  d.waterDrops -= 1;
+  if (!d.plants[floorId]) d.plants[floorId] = { type: 'monstera', water: 0 };
+  d.plants[floorId].water += 1;
+  const st = getPlantStage(d.plants[floorId].water);
+  playDing();
+  saveConfig({ immediate: true });
+  onToast(`💧 ${st.icon} ${st.ko}`);
+  return true;
+}
+
+export function buyDecorItem(kind, id) {
+  const d = store.decor;
+  let price = 0;
+  if (kind === 'item') { const it = itemObj(id); if (!it || d.unlockedItems.includes(id)) return false; price = it.price; if (d.coins < price) return false; d.coins -= price; d.unlockedItems.push(id); }
+  else if (kind === 'wall') { const w = WALLPAPERS.find(x => x.id === id); if (!w || d.unlockedWalls.includes(id)) return false; price = w.price; if (d.coins < price) return false; d.coins -= price; d.unlockedWalls.push(id); }
+  else if (kind === 'floor') { const f = FLOORINGS.find(x => x.id === id); if (!f || d.unlockedFloors.includes(id)) return false; price = f.price; if (d.coins < price) return false; d.coins -= price; d.unlockedFloors.push(id); }
+  else if (kind === 'pet') { const p = PET_TYPES.find(x => x.id === id); if (!p || d.unlockedPets.includes(id)) return false; price = p.price; if (d.coins < price) return false; d.coins -= price; d.unlockedPets.push(id); }
+  playDing();
+  saveConfig({ immediate: true });
+  return true;
 }
 
 export function countOpenedDays(ym) {
   const map = store.daysByMonth[ym] || {};
   const notes = store.notesByMonth[ym] || {};
-  const opened = new Set();
+  const set = new Set();
   Object.entries(map).forEach(([ds, r]) => {
-    const hasWord = (r.wordOfDay || '').trim().length > 0;
-    const hasMood = Boolean(r.mood);
-    const hasCheck = Object.values(r.checks || {}).some(v => v === 'O' || v === 'T');
-    const hasTodo = (r.todos || []).some(td => td.done);
-    const hasDig = r.digitalLog && (r.digitalLog.bedtimeOk !== null || (r.digitalLog.altDone || []).length > 0);
-    if (hasWord || hasMood || hasCheck || hasTodo || hasDig) opened.add(ds);
+    if ((r.wordOfDay || '').trim() || r.restDay || (r.walkTier || 0) > 0 || Object.values(r.checks || {}).some(Boolean) || (r.todos || []).some(t => t.done)) set.add(ds);
   });
-  Object.values(notes).forEach(n => { if (n && n.date && n.date.startsWith(ym)) opened.add(n.date); });
-  return opened.size;
-}
-
-function handleCloudErr(err) {
-  console.error(err);
-  if (err && err.code === 'permission-denied') {
-    onSyncBadge('syncErr', 'busy');
-    onPermErr();
-  } else {
-    onSyncBadge('syncErr', 'busy');
-  }
+  Object.values(notes).forEach(n => { if (n?.date?.startsWith(ym)) set.add(n.date); });
+  return set.size;
 }
 
 export function saveConfig({ immediate = false } = {}) {
-  store.updatedAt = Date.now();
-  persistLocal();
+  store.updatedAt = Date.now(); persistLocal();
   if (!currentUser) { onSyncBadge('localSave'); return; }
   onSyncBadge('syncing', 'busy');
   clearTimeout(cfgTimer);
   cfgTimer = setTimeout(async () => {
     try {
-      const payload = {
-        schemaVersion: 3, updatedAt: store.updatedAt,
-        config: store.config, routines: store.routines,
-        digitalRules: store.digitalRules, events: store.events
-      };
-      await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify(payload)));
+      await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
+        schemaVersion: 4, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        digitalRules: store.digitalRules, events: store.events, decor: store.decor
+      })));
       onSyncBadge('synced', 'ok');
-    } catch (err) { handleCloudErr(err); }
-  }, immediate ? 40 : 500);
+    } catch (e) { console.error(e); onSyncBadge('syncErr', 'busy'); if (e.code === 'permission-denied') onPermErr(); }
+  }, immediate ? 40 : 450);
 }
 
 export async function saveDay(dateStr) {
   const ym = getYM(dateStr);
   const rec = getDayRec(dateStr);
-  rec.updatedAt = Date.now();
-  store.updatedAt = Date.now();
-  persistLocal();
+  rec.updatedAt = Date.now(); store.updatedAt = Date.now(); persistLocal();
   if (!currentUser) { onSyncBadge('localSave'); return; }
   onSyncBadge('syncing', 'busy');
   try {
-    await setDoc(
-      doc(db, 'users', currentUser.uid, 'days', ym),
-      { items: { [dateStr]: JSON.parse(JSON.stringify(rec)) }, updatedAt: Date.now() },
-      { merge: true }
-    );
+    await setDoc(doc(db, 'users', currentUser.uid, 'days', ym), { items: { [dateStr]: JSON.parse(JSON.stringify(rec)) }, updatedAt: Date.now() }, { merge: true });
     onSyncBadge('synced', 'ok');
-  } catch (err) { handleCloudErr(err); }
+  } catch (e) { console.error(e); onSyncBadge('syncErr', 'busy'); }
 }
 
 export async function saveNote(note, oldDate = null) {
   const ym = getYM(note.date);
   note.updatedAt = Date.now();
-  if (oldDate && getYM(oldDate) !== ym) {
-    await deleteNote(note.id, oldDate);
-  }
+  if (oldDate && getYM(oldDate) !== ym) await deleteNote(note.id, oldDate);
   if (!store.notesByMonth[ym]) store.notesByMonth[ym] = {};
   store.notesByMonth[ym][note.id] = note;
-  store.updatedAt = Date.now();
-  persistLocal();
-  if (!currentUser) { onSyncBadge('localSave'); return; }
-  onSyncBadge('syncing', 'busy');
-  try {
-    await setDoc(
-      doc(db, 'users', currentUser.uid, 'mind_notes', ym),
-      { items: { [note.id]: JSON.parse(JSON.stringify(note)) }, updatedAt: Date.now() },
-      { merge: true }
-    );
-    onSyncBadge('synced', 'ok');
-  } catch (err) { handleCloudErr(err); }
+  rewardHabitAction({ floorId: '2F', kind: note.verseOrQuote ? 'reading_quote' : 'reading', dateStr: note.date });
+  saveConfig({ immediate: true });
+  if (!currentUser) return;
+  try { await setDoc(doc(db, 'users', currentUser.uid, 'mind_notes', ym), { items: { [note.id]: JSON.parse(JSON.stringify(note)) }, updatedAt: Date.now() }, { merge: true }); } catch (e) { console.error(e); }
 }
 
 export async function deleteNote(noteId, dateStr) {
@@ -416,174 +312,60 @@ export async function deleteNote(noteId, dateStr) {
   if (store.notesByMonth[ym]) delete store.notesByMonth[ym][noteId];
   persistLocal();
   if (!currentUser) return;
-  try {
-    await updateDoc(doc(db, 'users', currentUser.uid, 'mind_notes', ym), {
-      [`items.${noteId}`]: deleteField(),
-      updatedAt: Date.now()
-    });
-    onSyncBadge('synced', 'ok');
-  } catch (err) { if (err.code !== 'not-found') handleCloudErr(err); }
+  try { await updateDoc(doc(db, 'users', currentUser.uid, 'mind_notes', ym), { [`items.${noteId}`]: deleteField() }); } catch {}
 }
 
 export async function saveBook(book) {
-  book.updatedAt = Date.now();
-  store.books[book.id] = book;
-  persistLocal();
-  if (!currentUser) { onSyncBadge('localSave'); return; }
-  onSyncBadge('syncing', 'busy');
-  try {
-    await setDoc(
-      doc(db, 'users', currentUser.uid, 'library', 'books'),
-      { items: { [book.id]: JSON.parse(JSON.stringify(book)) }, updatedAt: Date.now() },
-      { merge: true }
-    );
-    onSyncBadge('synced', 'ok');
-  } catch (err) { handleCloudErr(err); }
+  book.updatedAt = Date.now(); store.books[book.id] = book; persistLocal();
+  if (book.status === 'done') grantCoins(25, getLocalDateStr());
+  saveConfig({ immediate: true });
+  if (!currentUser) return;
+  try { await setDoc(doc(db, 'users', currentUser.uid, 'library', 'books'), { items: { [book.id]: JSON.parse(JSON.stringify(book)) } }, { merge: true }); } catch {}
 }
 
 export async function deleteBook(bookId) {
-  delete store.books[bookId];
-  persistLocal();
+  delete store.books[bookId]; persistLocal();
   if (!currentUser) return;
-  try {
-    await updateDoc(doc(db, 'users', currentUser.uid, 'library', 'books'), {
-      [`items.${bookId}`]: deleteField(),
-      updatedAt: Date.now()
-    });
-  } catch (err) { if (err.code !== 'not-found') handleCloudErr(err); }
+  try { await updateDoc(doc(db, 'users', currentUser.uid, 'library', 'books'), { [`items.${bookId}`]: deleteField() }); } catch {}
 }
 
 export async function ensureMonthLoaded(ym) {
   if (!currentUser || loadedMonths.has(ym)) return;
   loadedMonths.add(ym);
   try {
-    const [dSnap, nSnap] = await Promise.all([
-      getDoc(doc(db, 'users', currentUser.uid, 'days', ym)),
-      getDoc(doc(db, 'users', currentUser.uid, 'mind_notes', ym))
-    ]);
-    if (dSnap.exists()) {
-      const items = dSnap.data().items || {};
-      store.daysByMonth[ym] = { ...(store.daysByMonth[ym] || {}), ...items };
-    }
-    if (nSnap.exists()) {
-      const items = nSnap.data().items || {};
-      store.notesByMonth[ym] = { ...(store.notesByMonth[ym] || {}), ...items };
-    }
-    persistLocal();
-    onRemoteUpdate();
-  } catch (err) { loadedMonths.delete(ym); handleCloudErr(err); }
-}
-
-export async function uploadFullSnapshot(user) {
-  const uid = user.uid;
-  const tasks = [
-    setDoc(doc(db, 'users', uid, 'core', 'config'), JSON.parse(JSON.stringify({
-      schemaVersion: 3, updatedAt: Date.now(), config: store.config,
-      routines: store.routines, digitalRules: store.digitalRules, events: store.events
-    }))),
-    setDoc(doc(db, 'users', uid, 'library', 'books'), JSON.parse(JSON.stringify({ items: store.books, updatedAt: Date.now() })))
-  ];
-  Object.entries(store.daysByMonth).forEach(([ym, items]) => {
-    tasks.push(setDoc(doc(db, 'users', uid, 'days', ym), JSON.parse(JSON.stringify({ items, updatedAt: Date.now() })), { merge: true }));
-  });
-  Object.entries(store.notesByMonth).forEach(([ym, items]) => {
-    tasks.push(setDoc(doc(db, 'users', uid, 'mind_notes', ym), JSON.parse(JSON.stringify({ items, updatedAt: Date.now() })), { merge: true }));
-  });
-  await Promise.all(tasks);
+    const [dSnap, nSnap] = await Promise.all([getDoc(doc(db, 'users', currentUser.uid, 'days', ym)), getDoc(doc(db, 'users', currentUser.uid, 'mind_notes', ym))]);
+    if (dSnap.exists()) store.daysByMonth[ym] = { ...(store.daysByMonth[ym] || {}), ...(dSnap.data().items || {}) };
+    if (nSnap.exists()) store.notesByMonth[ym] = { ...(store.notesByMonth[ym] || {}), ...(nSnap.data().items || {}) };
+    persistLocal(); onRemoteUpdate();
+  } catch { loadedMonths.delete(ym); }
 }
 
 export function initAuthListener(onAuthReady) {
   onAuthStateChanged(auth, async (user) => {
     if (unsubConfig) { unsubConfig(); unsubConfig = null; }
-    currentUser = user;
-    loadedMonths.clear();
-    if (!user) {
-      onSyncBadge('localSave');
-      onAuthReady(null);
-      return;
-    }
+    currentUser = user; loadedMonths.clear();
+    if (!user) { onSyncBadge('localSave'); onAuthReady(null); return; }
     onSyncBadge('loading', 'busy');
     const cfgRef = doc(db, 'users', user.uid, 'core', 'config');
     try {
-      const cfgSnap = await getDoc(cfgRef);
-      if (cfgSnap.exists()) {
-        const remote = normalizeConfigPayload(cfgSnap.data());
-        if (!store.config.onboarded || remote.updatedAt >= store.updatedAt) {
-          Object.assign(store, remote);
-        } else {
-          await uploadFullSnapshot(user);
-        }
-        const bkSnap = await getDoc(doc(db, 'users', user.uid, 'library', 'books'));
-        if (bkSnap.exists()) store.books = { ...(store.books || {}), ...(bkSnap.data().items || {}) };
-      } else {
-        // Check legacy root doc users/{uid}
-        const legSnap = await getDoc(doc(db, 'users', user.uid));
-        if (legSnap.exists()) {
-          store = migrateLegacyV2(legSnap.data());
-        }
-        await uploadFullSnapshot(user);
-      }
-      const curYM = getYM(getLocalDateStr());
-      const prevYM = getYM(shiftDate(`${curYM}-01`, -1));
-      await Promise.all([ensureMonthLoaded(curYM), ensureMonthLoaded(prevYM)]);
-      persistLocal();
-      onSyncBadge('synced', 'ok');
-      onAuthReady(user);
-
-      unsubConfig = onSnapshot(cfgRef, (snap) => {
-        if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+      const snap = await getDoc(cfgRef);
+      if (snap.exists()) {
         const remote = normalizeConfigPayload(snap.data());
-        if (remote.updatedAt > store.updatedAt) {
-          Object.assign(store, remote);
-          persistLocal();
-          onRemoteUpdate();
-        }
+        if (!store.config.onboarded || remote.updatedAt >= store.updatedAt) Object.assign(store, remote);
+      }
+      const bkSnap = await getDoc(doc(db, 'users', user.uid, 'library', 'books'));
+      if (bkSnap.exists()) store.books = { ...(store.books || {}), ...(bkSnap.data().items || {}) };
+      const curYM = getYM(getLocalDateStr());
+      await ensureMonthLoaded(curYM);
+      persistLocal(); onSyncBadge('synced', 'ok'); onAuthReady(user);
+      unsubConfig = onSnapshot(cfgRef, (s) => {
+        if (!s.exists() || s.metadata.hasPendingWrites) return;
+        const r = normalizeConfigPayload(s.data());
+        if (r.updatedAt > store.updatedAt) { Object.assign(store, r); persistLocal(); onRemoteUpdate(); }
       });
-    } catch (err) {
-      handleCloudErr(err);
-      onAuthReady(user);
-    }
+    } catch (e) { console.error(e); onSyncBadge('syncErr', 'busy'); onAuthReady(user); }
   });
 }
 
-export function importLegacyLocal() {
-  try {
-    const leg = localStorage.getItem(LEGACY_KEY);
-    if (!leg) return false;
-    const mig = migrateLegacyV2(JSON.parse(leg));
-    Object.entries(mig.daysByMonth).forEach(([ym, m]) => {
-      store.daysByMonth[ym] = { ...m, ...(store.daysByMonth[ym] || {}) };
-    });
-    Object.entries(mig.notesByMonth).forEach(([ym, m]) => {
-      store.notesByMonth[ym] = { ...m, ...(store.notesByMonth[ym] || {}) };
-    });
-    store.books = { ...mig.books, ...store.books };
-    persistLocal();
-    if (currentUser) uploadFullSnapshot(currentUser).catch(handleCloudErr);
-    return true;
-  } catch { return false; }
-}
-
-export function replaceFullStore(parsed) {
-  const norm = normalizeConfigPayload(parsed);
-  store = {
-    ...norm,
-    daysByMonth: parsed.daysByMonth || {},
-    notesByMonth: parsed.notesByMonth || {},
-    books: parsed.books || {}
-  };
-  store.config.onboarded = true;
-  persistLocal();
-  if (currentUser) uploadFullSnapshot(currentUser).catch(handleCloudErr);
-}
-
-export function isFloorEnabled(floorId) {
-  if (floorId === '1F' || floorId === '2F') return true;
-  return (store.config.enabledFloors || []).includes(floorId);
-}
-
-export function isChipEnabled(floorId, chipId) {
-  const arr = store.config.enabledChips?.[floorId];
-  if (!Array.isArray(arr)) return true;
-  return arr.includes(chipId);
-}
+export const isFloorEnabled = (id) => id === '1F' || id === '2F' || (store.config.enabledFloors || []).includes(id);
+export const isChipEnabled = (fid, cid) => !(store.config.enabledChips?.[fid]) || store.config.enabledChips[fid].includes(cid);
