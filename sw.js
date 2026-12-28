@@ -1,5 +1,16 @@
-const CACHE_NAME = 'manna-today-pwa-v2';
-const APP_SHELL = ['./', './index.html', './manifest.json', './i18n.js', './icon.png'];
+const CACHE_NAME = 'layer-day-pwa-v1';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.json',
+  './styles.css',
+  './icon.png',
+  './js/config.js',
+  './js/store.js',
+  './js/floors_core.js',
+  './js/modals.js',
+  './js/app.js'
+];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
