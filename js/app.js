@@ -1,51 +1,42 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { FLOOR_MAP, detectLang, setLangPref, floorLabel, t as tr } from './config.js';
-import { auth, provider, store, currentUser, getLocalDateStr, bindStoreCallbacks, initAuthListener, isFloorEnabled, esc } from './store.js';
+import { FLOOR_MAP, FLOOR_ORDER_TOWER, detectLang, setLangPref, floorLabel, t as tr } from './config.js';
+import { auth, provider, store, currentUser, getLocalDateStr, bindStoreCallbacks, initAuthListener, isFloorEnabled, playDing, esc } from './store.js';
 import { renderLobby, renderMind, renderDigital, renderSimpleFloor } from './floors_core.js';
+import { renderDecorFloor } from './decor.js';
 import { openElevator, openOnboarding, openSettings, openNoteModal, openBookModal } from './modals.js';
 
 const THEME_KEY = 'layer_day_theme';
 const darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-let deferredPrompt = null;
 let curLang = setLangPref(detectLang());
 const T = (k) => tr(k, curLang);
 
 const state = {
   floor: '1F',
+  decorFloor: '2F',
+  decorSlot: 'left',
   selectedDate: getLocalDateStr(),
   showEvForm: false,
-  mindTagFilter: 'all',
   mindSearch: '',
-  showAllBooks: false,
-  privacyBlur: Boolean(store.config.privacyBlurDefault),
-  simpleChipFilter: {},
+  privacyBlur: false,
   settingsTab: 'spaces',
-  expandedFloors: new Set(['2F']),
-  rtManageFloor: '2F',
   ob: null
 };
 
-const getThemePref = () => {
-  try {
-    const v = localStorage.getItem(THEME_KEY) || localStorage.getItem('manna_today_theme');
-    return (v === 'light' || v === 'dark' || v === 'system') ? v : 'system';
-  } catch { return 'system'; }
-};
-const resolveTheme = (pref = getThemePref()) =>
-  pref === 'system' ? (darkMq && darkMq.matches ? 'dark' : 'light') : pref;
-function applyTheme(pref = getThemePref()) {
-  const res = resolveTheme(pref);
+const getThemePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; } };
+const resolveTheme = (p = getThemePref()) => p === 'system' ? (darkMq?.matches ? 'dark' : 'light') : p;
+function applyTheme(p = getThemePref()) {
+  const res = resolveTheme(p);
   document.documentElement.setAttribute('data-theme', res);
-  const meta = document.getElementById('themeColorMeta');
-  if (meta) meta.setAttribute('content', res === 'dark' ? '#1B1815' : '#F8F5EF');
   document.getElementById('themeToggleBtn').textContent = res === 'dark' ? '☀️' : '🌙';
 }
-function setTheme(pref) { try { localStorage.setItem(THEME_KEY, pref); } catch {} applyTheme(pref); }
-
-if (darkMq && darkMq.addEventListener) {
-  darkMq.addEventListener('change', () => { if (getThemePref() === 'system') applyTheme('system'); });
-}
+function setTheme(p) { try { localStorage.setItem(THEME_KEY, p); } catch {} applyTheme(p); }
 applyTheme();
+
+function toast(msg) {
+  const el = document.getElementById('toastPop');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2100);
+}
 
 function setSyncBadge(key, mode = '') {
   const el = document.getElementById('syncStatus');
@@ -53,70 +44,59 @@ function setSyncBadge(key, mode = '') {
   el.className = 'sync-pill' + (mode ? ' ' + mode : '');
 }
 
-const DEFAULT_TITLES = new Set(['층층일기', 'LayerDay']);
-const DEFAULT_SUBS = new Set(['오늘을 만나, 한 층씩 열리는 하루', 'Open your day, layer by layer']);
-
-function setLang(code) {
-  curLang = setLangPref(code);
-  ctx.lang = curLang;
-  if (DEFAULT_TITLES.has(store.config.appTitle)) store.config.appTitle = T('appTitle');
-  if (DEFAULT_SUBS.has(store.config.appSubtitle)) store.config.appSubtitle = T('appSub');
-  renderAuth();
-  render();
-}
-const toggleLang = () => setLang(curLang === 'ko' ? 'en' : 'ko');
+function setLang(code) { curLang = setLangPref(code); ctx.lang = curLang; renderAuth(); render(); }
 
 function renderAuth() {
   const area = document.getElementById('authArea');
   if (currentUser) {
     const nm = esc(currentUser.displayName || currentUser.email?.split('@')[0] || 'User');
-    const av = currentUser.photoURL ? `<img class="user-avatar" src="${esc(currentUser.photoURL)}" alt="" referrerpolicy="no-referrer" />` : `<span class="user-avatar">👤</span>`;
-    area.innerHTML = `<button class="user-chip" id="logoutBtn" type="button">${av}<span>${nm}</span></button>`;
-    document.getElementById('logoutBtn').onclick = async () => { if (confirm(`${nm} — ${T('logoutAsk')}`)) await signOut(auth); };
+    area.innerHTML = `<button class="user-chip" id="logoutBtn" type="button">${nm}</button>`;
+    document.getElementById('logoutBtn').onclick = async () => { if (confirm(T('logoutAsk'))) await signOut(auth); };
   } else {
     area.innerHTML = `<button class="btn btn-primary btn-sm" id="loginBtn" type="button">${T('login')}</button>`;
-    document.getElementById('loginBtn').onclick = async () => {
-      try { await signInWithPopup(auth, provider); } catch (err) {
-        if (err.code !== 'auth/popup-closed-by-user') alert('Login failed: ' + err.code);
-      }
-    };
+    document.getElementById('loginBtn').onclick = async () => { try { await signInWithPopup(auth, provider); } catch (e) { if (e.code !== 'auth/popup-closed-by-user') alert(e.code); } };
   }
+}
+
+function rideElevatorTo(targetFloor) {
+  const prevIdx = FLOOR_ORDER_TOWER.indexOf(state.floor);
+  const nextIdx = FLOOR_ORDER_TOWER.indexOf(targetFloor);
+  const ov = document.getElementById('elevatorOverlay');
+  document.getElementById('elevAnimArrow').textContent = nextIdx < prevIdx ? '▲' : '▼';
+  document.getElementById('elevAnimFloor').textContent = targetFloor;
+  document.getElementById('elevAnimSub').textContent = floorLabel(targetFloor, curLang).name;
+  ov.classList.remove('open-doors');
+  ov.classList.add('open');
+  playDing();
+  setTimeout(() => ov.classList.add('open-doors'), 180);
+  setTimeout(() => { state.floor = targetFloor; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 340);
+  setTimeout(() => { ov.classList.remove('open', 'open-doors'); }, 760);
 }
 
 function updateShell() {
   document.getElementById('inappBanner').innerHTML = T('inapp');
   document.getElementById('appTitle').textContent = store.config.appTitle || T('appTitle');
   document.getElementById('appSubtitle').textContent = store.config.appSubtitle || T('appSub');
-  document.title = store.config.appTitle || T('appTitle');
+  document.getElementById('coinBadge').textContent = `✦ ${store.decor.coins || 0}`;
+  document.getElementById('dropBadge').textContent = `💧 ${store.decor.waterDrops || 0}`;
   document.getElementById('langToggleBtn').textContent = curLang === 'ko' ? 'EN' : '한';
   document.getElementById('bn1F').textContent = T('bn1F');
   document.getElementById('bn2F').textContent = T('bn2F');
   document.getElementById('bnElev').textContent = T('bnElev');
+  document.getElementById('bnDecor').textContent = T('bnDecor');
   document.getElementById('bnSet').textContent = T('bnSet');
   document.getElementById('elevModalTitle').textContent = T('elevTitle');
   document.getElementById('settingsModalTitle').textContent = T('setTitle');
-  document.getElementById('obModalTitle').textContent = T('obTitle');
-  ['closeElevatorBtn', 'closeSettingsBtn', 'closeOnboardX', 'closeEditorBtn'].forEach(id => {
-    document.getElementById(id).textContent = T('close');
-  });
 
-  if (!isFloorEnabled(state.floor)) state.floor = '1F';
-  const f = FLOOR_MAP[state.floor] || FLOOR_MAP['1F'];
+  const isDecor = state.floor === 'decor';
+  const f = FLOOR_MAP[isDecor ? state.decorFloor : state.floor] || FLOOR_MAP['1F'];
   const info = floorLabel(f.id, curLang);
-  document.documentElement.style.setProperty('--accent', f.accent);
   document.getElementById('floorIndicator').innerHTML = `
-    <div class="floor-badge">
-      <span class="floor-num" style="background:${f.accent};">${f.id}</span>
-      <span>${f.icon} ${esc(info.name)}</span>
-    </div>
+    <div class="floor-badge"><span class="floor-num" style="background:${f.accent};">${f.id}</span><span>${isDecor ? '🛋️ ' + T('bnDecor') : f.icon + ' ' + esc(info.name)}</span></div>
     <button class="btn btn-sm" id="quickElevBtn" type="button">🛗 ${T('bnElev')}</button>
   `;
   document.getElementById('quickElevBtn').onclick = () => openElevator(ctx);
-
-  document.querySelectorAll('#bottomNav .bnav-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.bnav === state.floor);
-  });
-  if (!currentUser) setSyncBadge('localSave');
+  document.querySelectorAll('#bottomNav .bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.bnav === state.floor));
 }
 
 function render() {
@@ -125,73 +105,42 @@ function render() {
   if (state.floor === '1F') renderLobby(main, ctx);
   else if (state.floor === '2F') renderMind(main, ctx);
   else if (state.floor === 'B1') renderDigital(main, ctx);
+  else if (state.floor === 'decor') renderDecorFloor(main, ctx);
   else renderSimpleFloor(main, ctx, state.floor);
 }
 
 const ctx = {
-  state, lang: curLang, T, render, setLang, toggleLang,
-  getThemePref, setTheme,
+  state, lang: curLang, T, render, setLang, toast, rideElevatorTo,
   openElevator: () => openElevator(ctx),
-  openSettings: (tab) => openSettings(ctx, tab),
-  openOnboarding: (reset) => openOnboarding(ctx, reset),
-  openNoteModal: (n, preset) => openNoteModal(ctx, n, preset),
-  openBookModal: (b) => openBookModal(ctx, b),
-  hasInstallPrompt: () => Boolean(deferredPrompt),
-  triggerInstall: async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-  }
+  openSettings: (t) => openSettings(ctx, t),
+  openOnboarding: (r) => openOnboarding(ctx, r),
+  openNoteModal: (n, p) => openNoteModal(ctx, n, p),
+  openBookModal: (b) => openBookModal(ctx, b)
 };
 
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
-if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line/i.test(navigator.userAgent || '')) {
-  document.getElementById('inappBanner').style.display = 'block';
-}
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line/i.test(navigator.userAgent || '')) document.getElementById('inappBanner').style.display = 'block';
 
-document.getElementById('langToggleBtn').onclick = toggleLang;
+document.getElementById('langToggleBtn').onclick = () => setLang(curLang === 'ko' ? 'en' : 'ko');
 document.getElementById('themeToggleBtn').onclick = () => setTheme(resolveTheme() === 'dark' ? 'light' : 'dark');
 document.getElementById('bottomNav').addEventListener('click', (e) => {
-  const b = e.target.closest('.bnav-btn');
-  if (!b) return;
+  const b = e.target.closest('.bnav-btn'); if (!b) return;
   const k = b.dataset.bnav;
   if (k === 'elevator') openElevator(ctx);
   else if (k === 'settings') openSettings(ctx, 'spaces');
-  else { state.floor = k; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else if (k === 'decor') { state.decorFloor = FLOOR_MAP[state.floor] ? state.floor : '2F'; state.floor = 'decor'; render(); }
+  else rideElevatorTo(k);
 });
-
 ['elevatorModal', 'settingsModal', 'editorModal'].forEach(id => {
-  document.getElementById(id).addEventListener('click', (e) => {
-    if (e.target.id === id) document.getElementById(id).classList.remove('open');
-  });
+  const el = document.getElementById(id);
+  el.addEventListener('click', (ev) => { if (ev.target === el) el.classList.remove('open'); });
 });
 document.getElementById('closeElevatorBtn').onclick = () => document.getElementById('elevatorModal').classList.remove('open');
 document.getElementById('closeSettingsBtn').onclick = () => document.getElementById('settingsModal').classList.remove('open');
 document.getElementById('closeOnboardX').onclick = () => document.getElementById('onboardingModal').classList.remove('open');
 document.getElementById('closeEditorBtn').onclick = () => document.getElementById('editorModal').classList.remove('open');
 
-let permAlerted = false;
-bindStoreCallbacks({
-  syncBadge: setSyncBadge,
-  remoteUpdate: () => {
-    const a = document.activeElement;
-    if (!(a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT'))) render();
-  },
-  permErr: () => {
-    if (!permAlerted) { permAlerted = true; alert(T('permErr')); }
-  }
-});
-
-initAuthListener(() => {
-  renderAuth();
-  render();
-  if (!store.config.onboarded) openOnboarding(ctx, false);
-});
-
-renderAuth();
-render();
+bindStoreCallbacks({ syncBadge: setSyncBadge, remoteUpdate: () => { if (!['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) render(); }, permErr: () => alert(T('permErr')), toast });
+initAuthListener(() => { renderAuth(); render(); if (!store.config.onboarded) openOnboarding(ctx, false); });
+renderAuth(); render();
 if (!store.config.onboarded) openOnboarding(ctx, false);
