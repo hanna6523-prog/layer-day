@@ -1,13 +1,13 @@
 {
-  "name": "만나투데이 · 매일의 기록",
-  "short_name": "만나투데이",
-  "description": "오늘을 만나고, 하루를 적는 개인 루틴·독서·묵상 기록장",
+  "name": "층층일기 · LayerDay",
+  "short_name": "층층일기",
+  "description": "오늘을 만나, 한 층씩 열리는 하루 기록장 (Open your day, layer by layer)",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#FBF8F3",
-  "theme_color": "#2F4536",
+  "background_color": "#F8F5EF",
+  "theme_color": "#3F5A45",
   "lang": "ko",
   "icons": [
     {
