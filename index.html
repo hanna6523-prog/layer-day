@@ -6,31 +6,29 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FBF8F3" />
-  <title>하루 · 월간 루틴 체크리스트</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%234A5D4E'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='54'>🌿</text></svg>" />
+  <title>오늘의 만나 · 하루와 월간 루틴</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%234A5D4E'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='54'>🌾</text></svg>" />
   <style>
     :root {
       --bg: #FBF8F3;
       --surface: #FFFFFF;
-      --surface-soft: #F5EFE6;
-      --border: #E8DFD3;
-      --text: #3A332C;
-      --text-muted: #7C7267;
+      --surface-soft: #F4EEE4;
+      --border: #E7DDD0;
+      --text: #38312A;
+      --text-muted: #7B7065;
       --primary: #4A5D4E;
-      --primary-light: #EBF1EC;
+      --primary-soft: #EAF1EC;
       --amber: #C98A3E;
-      --amber-light: #FDF3E4;
-      --leaf: #6A8E6E;
-      --leaf-light: #EDF5EE;
-      --danger: #B85C5C;
-      --shadow: 0 4px 16px rgba(61, 54, 48, 0.06);
+      --amber-soft: #FDF2E2;
+      --leaf: #5F8A64;
+      --leaf-soft: #ECF5ED;
+      --danger: #B85A5A;
+      --danger-soft: #FDF2F2;
+      --shadow: 0 4px 16px rgba(58, 49, 42, 0.06);
       --radius: 16px;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     body {
       margin: 0;
@@ -38,102 +36,161 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding-bottom: 48px;
+      padding-bottom: 56px;
     }
 
-    .container {
-      max-width: 780px;
-      margin: 0 auto;
-      padding: 16px;
+    .container { max-width: 820px; margin: 0 auto; padding: 14px 16px; }
+
+    .inapp-banner {
+      display: none;
+      background: #FFF4E5;
+      border: 1px solid #F0CFA0;
+      color: #7D4E10;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      margin-bottom: 12px;
     }
 
+    /* Header */
     header {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 1.28rem;
       font-weight: 800;
       letter-spacing: -0.02em;
-      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 0.8rem;
-      color: var(--text-muted);
+    .brand p { margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
+
+    .sync-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sync-pill.ok { background: var(--leaf-soft); color: var(--primary); }
+    .sync-pill.busy { background: var(--amber-soft); color: #9A5E14; }
 
     .btn {
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      border-radius: 12px;
-      padding: 8px 12px;
-      font-size: 0.84rem;
-      font-weight: 600;
+      border-radius: 11px;
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
-      transition: all 0.15s ease;
+      transition: transform 0.12s ease, background 0.15s ease;
     }
-
     .btn:active { transform: scale(0.97); }
-    .btn-primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-soft { background: var(--surface-soft); border-color: transparent; }
+    .btn-danger { color: var(--danger); border-color: #EBCACA; background: var(--danger-soft); }
+    .btn-sm { padding: 5px 9px; font-size: 0.75rem; border-radius: 9px; }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
     }
-    .btn-soft {
-      background: var(--surface-soft);
-      border-color: transparent;
-    }
-    .btn-danger {
-      color: var(--danger);
-      border-color: #E8CACA;
-      background: #FFF7F7;
+    .user-avatar {
+      width: 22px; height: 22px; border-radius: 50%; object-fit: cover;
+      background: var(--primary-soft); display: inline-flex; align-items: center; justify-content: center;
     }
 
-    /* Tabs */
-    .tabs {
+    /* Main Nav */
+    .main-nav {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 6px;
       background: var(--surface-soft);
       padding: 5px;
       border-radius: 14px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
-
-    .tab-btn {
+    .nav-btn {
       border: none;
       background: transparent;
       color: var(--text-muted);
       font-size: 0.82rem;
-      font-weight: 700;
-      padding: 9px 6px;
+      font-weight: 800;
+      padding: 9px 4px;
       border-radius: 10px;
       cursor: pointer;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
       transition: all 0.15s ease;
+      white-space: nowrap;
     }
-
-    .tab-btn.active {
+    .nav-btn.active {
       background: var(--surface);
       color: var(--primary);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     }
 
-    /* Date bar */
+    /* Sub-tab horizontal pills */
+    .sub-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .sub-tabs::-webkit-scrollbar { display: none; }
+
+    .sub-tab-btn {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sub-tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* Date Bar */
     .date-bar {
       display: flex;
       align-items: center;
@@ -142,40 +199,21 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 10px 12px;
-      margin-bottom: 14px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
       box-shadow: var(--shadow);
     }
-
-    .date-nav {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
+    .date-nav { display: flex; align-items: center; gap: 6px; }
     .icon-btn {
-      width: 34px;
-      height: 34px;
+      width: 34px; height: 34px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
-      font-size: 1rem;
-      font-weight: 700;
+      font-size: 1rem; font-weight: 700;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: flex; align-items: center; justify-content: center;
     }
-
-    .date-display {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 700;
-      font-size: 0.96rem;
-    }
-
     .date-picker {
       border: 1px solid var(--border);
       background: var(--bg);
@@ -183,539 +221,251 @@
       border-radius: 8px;
       padding: 4px 8px;
       font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 600;
+      font-size: 0.86rem;
+      font-weight: 700;
     }
 
-    /* Summary & Recovery */
+    /* Summary Card */
     .summary-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 14px 16px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       box-shadow: var(--shadow);
     }
-
-    .summary-card.recovery-on {
-      background: var(--leaf-light);
-      border-color: #C7DEC9;
-    }
-
+    .summary-card.recovery-on { background: var(--leaf-soft); border-color: #C3DCC6; }
     .summary-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 9px;
     }
-
-    .summary-stats {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-    }
-
-    .stat-big {
-      font-size: 1.2rem;
-      font-weight: 800;
-      color: var(--primary);
-    }
-
-    .stat-sub {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
+    .stat-big { font-size: 1.18rem; font-weight: 800; color: var(--primary); }
+    .stat-sub { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; margin-left: 8px; }
 
     .recovery-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 11px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--bg);
+      font-size: 0.78rem; font-weight: 700; color: var(--text-muted); cursor: pointer;
     }
-
-    .recovery-toggle.active {
-      background: var(--leaf);
-      border-color: var(--leaf);
-      color: #fff;
-    }
+    .recovery-toggle.active { background: var(--leaf); border-color: var(--leaf); color: #fff; }
 
     .progress-track {
-      height: 8px;
-      background: var(--surface-soft);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 8px;
+      height: 8px; background: var(--surface-soft);
+      border-radius: 999px; overflow: hidden; margin-bottom: 8px;
     }
+    .progress-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s ease; }
+    .summary-msg { margin: 0; font-size: 0.8rem; color: var(--text-muted); }
 
-    .progress-fill {
-      height: 100%;
-      background: var(--primary);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-
-    .summary-msg {
-      margin: 0;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    /* Section */
+    /* Routine List */
     .section-title {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin: 18px 2px 10px;
-      font-size: 0.88rem;
-      font-weight: 800;
-      color: var(--text-muted);
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 16px 2px 8px;
+      font-size: 0.84rem; font-weight: 800; color: var(--text-muted);
     }
+    .legend-hint { font-size: 0.73rem; font-weight: 500; }
 
-    .legend-hint {
-      font-size: 0.75rem;
-      font-weight: 500;
-    }
-
-    .routine-list {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-
+    .routine-list { display: flex; flex-direction: column; gap: 8px; }
     .routine-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      user-select: none;
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 11px 13px;
+      cursor: pointer; transition: all 0.14s ease; user-select: none;
     }
-
     .routine-item:active { transform: scale(0.99); }
-    .routine-item.status-O {
-      background: #F7FAF7;
-      border-color: #C7D8C9;
-    }
-    .routine-item.status-T {
-      background: #FFFAF2;
-      border-color: #EBD3B0;
-    }
+    .routine-item.status-O { background: #F5FAF6; border-color: #C3D7C6; }
+    .routine-item.status-T { background: #FFFAF1; border-color: #ECD3AE; }
 
     .status-badge {
-      width: 38px;
-      height: 38px;
-      flex-shrink: 0;
-      border-radius: 12px;
-      border: 2px solid var(--border);
-      background: var(--bg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: transparent;
-      transition: all 0.15s ease;
+      width: 36px; height: 36px; flex-shrink: 0;
+      border-radius: 11px; border: 2px solid var(--border); background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; font-weight: 800; color: transparent;
     }
+    .routine-item.status-O .status-badge { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .routine-item.status-T .status-badge { background: var(--amber); border-color: var(--amber); color: #fff; }
 
-    .routine-item.status-O .status-badge {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-    }
-
-    .routine-item.status-T .status-badge {
-      background: var(--amber);
-      border-color: var(--amber);
-      color: #fff;
-    }
-
-    .routine-content {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .routine-top {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .routine-label {
-      font-size: 0.94rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .routine-item.status-O .routine-label {
-      color: var(--primary);
-    }
-
-    .routine-sub {
-      margin-top: 2px;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
+    .routine-content { flex: 1; min-width: 0; }
+    .routine-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .routine-label { font-size: 0.92rem; font-weight: 700; }
+    .routine-item.status-O .routine-label { color: var(--primary); }
+    .routine-sub { margin-top: 2px; font-size: 0.77rem; color: var(--text-muted); }
 
     .pill {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: var(--surface-soft);
-      color: var(--text-muted);
+      display: inline-block; font-size: 0.69rem; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px;
+      background: var(--surface-soft); color: var(--text-muted);
     }
+    .pill-today { background: #FDE9CE; color: #9A5E14; }
+    .pill-short { background: #E9F2FB; color: #2E6499; }
+    .pill-long { background: #F2ECFA; color: #67419C; }
+    .pill-done { background: var(--leaf-soft); color: var(--primary); }
 
-    .pill-today {
-      background: #FDE9CE;
-      color: #9A5E14;
-    }
-
-    /* Memo box */
-    .memo-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-      margin-top: 18px;
-    }
-
+    /* Memo Grid */
+    .memo-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 18px; }
     .memo-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 13px;
     }
-
-    .memo-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-
-    .memo-header label {
-      font-size: 0.86rem;
-      font-weight: 800;
-      color: var(--text);
-    }
-
-    .save-status {
-      font-size: 0.74rem;
-      color: var(--leaf);
-      font-weight: 600;
-    }
-
+    .memo-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+    .memo-header label { font-size: 0.85rem; font-weight: 800; }
+    .save-status { font-size: 0.72rem; color: var(--leaf); font-weight: 700; }
     .memo-textarea {
-      width: 100%;
-      min-height: 70px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-family: inherit;
-      font-size: 0.88rem;
-      color: var(--text);
-      background: var(--bg);
-      resize: vertical;
-      outline: none;
+      width: 100%; min-height: 78px;
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 11px; font-family: inherit; font-size: 0.86rem;
+      color: var(--text); background: var(--bg); resize: vertical; outline: none;
     }
+    .memo-textarea:focus { border-color: var(--primary); background: #fff; }
 
-    .memo-textarea:focus {
-      border-color: var(--primary);
-      background: #fff;
+    /* Controls / Cards / Table */
+    .controls-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 11px 13px; margin-bottom: 12px;
     }
-
-    /* Monthly table */
-    .monthly-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 14px;
-      margin-bottom: 14px;
-    }
-
     .seg-control {
-      display: inline-flex;
-      background: var(--surface-soft);
-      padding: 3px;
-      border-radius: 10px;
-      gap: 4px;
+      display: inline-flex; background: var(--surface-soft);
+      padding: 3px; border-radius: 10px; gap: 3px; flex-wrap: wrap;
     }
-
     .seg-btn {
-      border: none;
-      background: transparent;
-      padding: 6px 11px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      cursor: pointer;
+      border: none; background: transparent; padding: 6px 10px;
+      border-radius: 8px; font-size: 0.78rem; font-weight: 700;
+      color: var(--text-muted); cursor: pointer;
     }
-
-    .seg-btn.active {
-      background: var(--surface);
-      color: var(--primary);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-    }
+    .seg-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
 
     .table-wrap {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow-x: auto;
-      box-shadow: var(--shadow);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow-x: auto; box-shadow: var(--shadow);
     }
-
-    table.monthly-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.76rem;
-      min-width: 720px;
-    }
-
-    .monthly-table th, .monthly-table td {
-      border: 1px solid #EDE5DA;
-      text-align: center;
-      padding: 6px 3px;
-    }
-
-    .monthly-table th {
-      background: var(--surface-soft);
-      font-weight: 700;
-      color: var(--text);
-    }
-
+    table.monthly-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; min-width: 720px; }
+    .monthly-table th, .monthly-table td { border: 1px solid #EDE5DA; text-align: center; padding: 6px 3px; }
+    .monthly-table th { background: var(--surface-soft); font-weight: 700; }
     .monthly-table th.col-label, .monthly-table td.col-label {
-      position: sticky;
-      left: 0;
-      z-index: 2;
-      background: var(--surface);
-      text-align: left;
-      padding: 7px 10px;
-      min-width: 155px;
-      max-width: 190px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      position: sticky; left: 0; z-index: 2; background: var(--surface);
+      text-align: left; padding: 7px 10px; min-width: 155px; max-width: 190px;
+      font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       border-right: 2px solid var(--border);
     }
-
-    .monthly-table th.col-label {
-      background: var(--surface-soft);
-      z-index: 3;
-    }
-
+    .monthly-table th.col-label { background: var(--surface-soft); z-index: 3; }
     .wknd { background: #FAF5EE; }
     .cell-O { color: var(--primary); font-weight: 800; background: #EFF5F0; }
     .cell-T { color: var(--amber); font-weight: 800; background: #FFF7EB; }
-    .cell-rec { background: #F1F7F2; }
+    .cell-rec { background: #EFF7F0; }
+    .monthly-cell { cursor: pointer; }
 
-    .monthly-cell {
-      cursor: pointer;
+    /* Planning (Habits / Goals / Bucket) */
+    .plan-form {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 14px;
+      display: flex; flex-direction: column; gap: 8px;
     }
-
-    /* Memo Archive */
-    .archive-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    .plan-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .plan-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 13px 14px;
+      display: flex; flex-direction: column; gap: 8px;
     }
+    .plan-card.done { background: #F7FAF7; border-color: #C7DAC9; }
+    .plan-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .plan-title { font-size: 0.94rem; font-weight: 800; }
+    .plan-card.done .plan-title { color: var(--primary); text-decoration: line-through; }
+    .plan-note { font-size: 0.8rem; color: var(--text-muted); white-space: pre-wrap; }
+    .plan-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
+    /* Archive */
+    .archive-list { display: flex; flex-direction: column; gap: 10px; }
     .archive-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 13px 15px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 13px 15px;
     }
-
     .archive-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 6px;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 6px; font-size: 0.78rem; color: var(--text-muted); font-weight: 700;
     }
-
-    .archive-body {
-      font-size: 0.9rem;
-      white-space: pre-wrap;
-      color: var(--text);
-    }
+    .archive-body { font-size: 0.89rem; white-space: pre-wrap; }
 
     .empty-state {
-      text-align: center;
-      padding: 36px 16px;
-      color: var(--text-muted);
-      font-size: 0.88rem;
-      background: var(--surface);
-      border: 1px dashed var(--border);
-      border-radius: var(--radius);
+      text-align: center; padding: 32px 16px; color: var(--text-muted);
+      font-size: 0.86rem; background: var(--surface);
+      border: 1px dashed var(--border); border-radius: var(--radius);
     }
 
-    /* Modal */
+    /* Form & Modal */
+    .input, select.input {
+      width: 100%; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; font-family: inherit; font-size: 0.85rem;
+      color: var(--text); background: var(--bg);
+    }
+    .input:focus { outline: none; border-color: var(--primary); background: #fff; }
+
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(34, 29, 25, 0.45);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 100;
-      padding: 12px;
+      position: fixed; inset: 0; background: rgba(34, 29, 25, 0.48);
+      display: none; align-items: flex-end; justify-content: center;
+      z-index: 100; padding: 10px;
     }
-
     .modal-backdrop.open { display: flex; }
-
     .modal {
-      background: var(--surface);
-      width: 100%;
-      max-width: 620px;
-      max-height: 88vh;
-      border-radius: 20px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+      background: var(--surface); width: 100%; max-width: 650px; max-height: 90vh;
+      border-radius: 20px; overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.22);
     }
-
     .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 15px 18px;
-      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
     }
+    .modal-header h2 { margin: 0; font-size: 1.02rem; }
+    .modal-body { padding: 15px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 
-    .modal-header h2 {
-      margin: 0;
-      font-size: 1.05rem;
-    }
-
-    .modal-body {
-      padding: 16px 18px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .form-group label {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
-
-    .input {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-family: inherit;
-      font-size: 0.88rem;
-      color: var(--text);
-      background: var(--bg);
-    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); }
 
     .edit-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--bg);
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 12px; background: var(--bg);
     }
+    .edit-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .edit-row-title { font-size: 0.86rem; font-weight: 700; }
+    .edit-row-meta { font-size: 0.73rem; color: var(--text-muted); }
 
-    .edit-row-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .edit-row-title {
-      font-size: 0.86rem;
-      font-weight: 700;
-    }
-
-    .edit-row-meta {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-    }
-
-    .day-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
+    .day-chips { display: flex; flex-wrap: wrap; gap: 5px; }
     .day-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 5px 9px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 0.76rem; font-weight: 600; cursor: pointer;
     }
+
+    /* Onboarding Cards */
+    .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .choice-card {
+      border: 2px solid var(--border); background: var(--bg);
+      border-radius: 14px; padding: 12px; text-align: left; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .choice-card.selected { border-color: var(--primary); background: var(--primary-soft); }
+    .choice-card strong { display: block; font-size: 0.88rem; margin-bottom: 3px; }
+    .choice-card span { font-size: 0.75rem; color: var(--text-muted); }
 
     .print-only-header { display: none; }
 
-    /* Print A4 Landscape */
     @media print {
       @page { size: A4 landscape; margin: 8mm; }
       body { background: #fff; padding: 0; }
-      header, .tabs, .monthly-controls, .no-print, .modal-backdrop { display: none !important; }
+      header, .main-nav, .controls-bar, .no-print, .modal-backdrop, .inapp-banner { display: none !important; }
       .container { max-width: 100%; padding: 0; }
       .print-only-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        margin-bottom: 8px;
-        border-bottom: 2px solid #3A332C;
-        padding-bottom: 4px;
+        display: flex; justify-content: space-between; align-items: baseline;
+        margin-bottom: 8px; border-bottom: 2px solid #38312A; padding-bottom: 4px;
       }
       .print-only-header h2 { margin: 0; font-size: 14pt; }
       .print-only-header span { font-size: 9pt; color: #555; }
       .table-wrap { border: none; box-shadow: none; overflow: visible; }
-      table.monthly-table { min-width: 0; width: 100%; font-size: 7.5pt; }
+      table.monthly-table { min-width: 0; width: 100%; font-size: 7.4pt; }
       .monthly-table th, .monthly-table td { padding: 4px 2px; border: 1px solid #bbb; }
       .monthly-table th.col-label, .monthly-table td.col-label {
-        position: static;
-        min-width: 130px;
-        max-width: 165px;
-        white-space: normal;
-        font-size: 7.5pt;
+        position: static; min-width: 130px; max-width: 165px; white-space: normal; font-size: 7.4pt;
       }
     }
 
@@ -727,69 +477,214 @@
 </head>
 <body>
   <div class="container">
+    <div class="inapp-banner" id="inappBanner">
+      ⚠️ 카카오톡 등 앱 내부 브라우저에서는 구글 로그인과 저장이 제한될 수 있습니다. 오른쪽 메뉴에서 <strong>외부 브라우저(크롬·삼성 인터넷·Safari)</strong>로 열어 사용해 주세요.
+    </div>
+
     <header>
       <div class="brand">
-        <h1 id="appTitle">하루 · 월간 루틴</h1>
-        <p>완벽하지 않아도, 0점이 아닌 하루를 쌓아가요</p>
+        <h1 id="appTitle">🌾 오늘의 만나</h1>
+        <p id="appSubtitle">완벽하지 않아도, 오늘치 분량을 성실히 채워요</p>
       </div>
-      <button class="btn" id="openSettingsBtn" type="button">⚙️ 루틴 편집/백업</button>
+      <div class="header-actions">
+        <span class="sync-pill" id="syncStatus">로컬 저장</span>
+        <div id="authArea"></div>
+        <button class="btn" id="openSettingsBtn" type="button">⚙️ 편집</button>
+      </div>
     </header>
 
-    <nav class="tabs" id="mainTabs">
-      <button class="tab-btn active" data-tab="me" id="tabBtnMe" type="button">나의 하루 루틴</button>
-      <button class="tab-btn" data-tab="kids" id="tabBtnKids" type="button">아이들과 함께</button>
-      <button class="tab-btn" data-tab="monthly" type="button">월간 표</button>
-      <button class="tab-btn" data-tab="memos" type="button">메모 모아보기</button>
+    <nav class="main-nav" id="mainNav">
+      <button class="nav-btn active" data-nav="daily" type="button">오늘 체크</button>
+      <button class="nav-btn" data-nav="monthly" type="button">월간 표</button>
+      <button class="nav-btn" data-nav="planning" type="button">목표 · 버킷</button>
+      <button class="nav-btn" data-nav="memos" type="button">메모 모음</button>
     </nav>
 
     <main id="appMain"></main>
   </div>
 
-  <!-- Settings / Backup Modal -->
+  <!-- Settings Modal -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
     <div class="modal">
       <div class="modal-header">
-        <h2>⚙️ 루틴 편집 및 백업</h2>
-        <button class="btn btn-soft" id="closeSettingsBtn" type="button">닫기</button>
+        <h2>⚙️ 나의 루틴 · 탭 · 설정 편집</h2>
+        <button class="btn btn-soft btn-sm" id="closeSettingsBtn" type="button">닫기</button>
       </div>
       <div class="modal-body" id="settingsBody"></div>
     </div>
   </div>
 
-  <script>
-    const STORAGE_KEY = 'daily_monthly_routine_shared_v1';
+  <!-- Onboarding Modal -->
+  <div class="modal-backdrop" id="onboardingModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🌾 오늘의 만나 시작하기</h2>
+      </div>
+      <div class="modal-body" id="onboardingBody"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDPTUbknQY_kMc9BgMJ-kZwEhHh3K7ofR0",
+      authDomain: "manna-today-27fb1.firebaseapp.com",
+      projectId: "manna-today-27fb1",
+      storageBucket: "manna-today-27fb1.firebasestorage.app",
+      messagingSenderId: "68267614068",
+      appId: "1:68267614068:web:48227574c5a97d2ca65621",
+      measurementId: "G-8PBKXD1W48"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    const STORAGE_KEY = 'manna_today_cloud_v2';
     const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
 
-    const DEFAULT_CONFIG = {
-      appTitle: '하루 · 월간 루틴',
-      tabNames: {
-        me: '나의 하루 루틴',
-        kids: '아이들과 함께'
-      },
-      routines: {
-        me: [
-          { id: 'm1', label: '말씀 1구절 필사 + 한 줄 기도', sub: '짧게라도 매일 마음 중심 잡기', category: '말씀·마음', type: 'core', days: [] },
-          { id: 'm2', label: '오늘 지킨 것 1가지 감사 기록', sub: '자책 대신 오늘 해낸 작은 한 가지 적기', category: '말씀·마음', type: 'core', days: [] },
-          { id: 'm3', label: '운동 최소선 (스쿼트 20~30개 또는 10분 걷기)', sub: '컨디션 좋은 날은 홈트·유산소로 확장', category: '운동·건강', type: 'core', days: [] },
-          { id: 'm4', label: '간식(과자·빵) 최소화', sub: '정해진 양 1회만, 채소·단백질 먼저', category: '식단', type: 'core', days: [] },
-          { id: 'm5', label: '웹툰·게임·SNS 최소화', sub: '시간 제한 & 취침 1시간 전 끄기', category: '디지털', type: 'core', days: [] },
-          { id: 'm6', label: '싱크대 비우기 & 빨래 개기', sub: '완벽한 정리 대신 최소선만 지키기', category: '가사', type: 'core', days: [] },
-          { id: 'm7', label: '나를 위한 독서 10~20분 & 짧은 필사', sub: '좋은 문장 1단락 옮겨 적기', category: '자기계발', type: 'flex', days: [1, 2, 3, 4, 5] },
-          { id: 'm8', label: '음악 · 미술 · 공부 중 1가지 15~20분', sub: '피아노, 드로잉, 외국어·전공 공부 등 그날 고르기', category: '자기계발', type: 'flex', days: [1, 3, 5, 6] }
-        ],
-        kids: [
-          { id: 'k1', label: '잠자리 10분 책 읽기 & 감정 묻기', sub: '"오늘 가장 좋았던 일·속상했던 일은?" 대화 나누기', category: '독서·마음', type: 'core', days: [] },
-          { id: 'k2', label: '영어책 읽기 1권', sub: '함께 소리 내어 읽거나 음원 듣기', category: '영어', type: 'core', days: [] },
-          { id: 'k3', label: '아이와 함께 짧은 필사 1~2줄', sub: '그림책·성경·좋은 글귀 따라 쓰기', category: '필사', type: 'core', days: [] },
-          { id: 'k4', label: '수학 문제 풀기 (소량 꾸준히)', sub: '부담 없는 분량으로 매일 리듬 유지', category: '수학', type: 'core', days: [] },
-          { id: 'k5', label: '함께 정리정돈 & 내일 준비 5분', sub: '장난감·책 제자리에 두고 잠자리 준비', category: '생활', type: 'core', days: [] },
-          { id: 'k6', label: '하브루타 질문 대화 & 책 구상 메모', sub: '성경 인물·고전 이야기 읽고 서로 질문 나누기', category: '하브루타', type: 'flex', days: [1, 3, 5] },
-          { id: 'k7', label: '함께하는 체육 놀이 10~20분', sub: '줄넘기, 산책, 스트레칭, 공놀이 등', category: '체육', type: 'flex', days: [1, 3, 6] },
-          { id: 'k8', label: '함께하는 음악 놀이 10~15분', sub: '피아노, 리듬 악기, 노래 부르기', category: '음악', type: 'flex', days: [2, 4, 6] },
-          { id: 'k9', label: '함께하는 미술 놀이 15~20분', sub: '그림 그리기, 종이접기, 클레이 만들기', category: '미술', type: 'flex', days: [2, 5, 0] }
-        ]
+    const deepClone = (obj) => JSON.parse(JSON.stringify(obj));
+
+    function getDietRoutines(dietMode) {
+      if (dietMode === 'diet') {
+        return [
+          { id: 'h_diet1', tabId: 'health', label: '공복 시간 지키기', sub: '저녁 7~8시 이후 금식 / 간헐적 단식 유지', type: 'core', days: [], tag: 'diet' },
+          { id: 'h_diet2', tabId: 'health', label: '정제 탄수화물·과자·빵 끊기', sub: '단백질·식이섬유 위주 클린 식단 (△: 소량 절제)', type: 'core', days: [], tag: 'diet' },
+          { id: 'h_diet3', tabId: 'health', label: '식단 기록 & 아침 공복 체중 체크', sub: '매일 몸의 변화와 식사량 점검하기', type: 'core', days: [], tag: 'diet' }
+        ];
       }
-    };
+      return [
+        { id: 'h_norm1', tabId: 'health', label: '채소·단백질 먼저 먹기', sub: '거꾸로 식사법으로 혈당과 컨디션 관리', type: 'core', days: [], tag: 'diet' },
+        { id: 'h_norm2', tabId: 'health', label: '가공식품·단 음료·야식 줄이기', sub: '간식은 정해진 양만, 건강한 간식으로 대체', type: 'core', days: [], tag: 'diet' },
+        { id: 'h_norm3', tabId: 'health', label: '제때 균형 잡힌 식사 & 영양 챙기기', sub: '규칙적 식사, 영양제·건강 주스 등 챙기기', type: 'core', days: [], tag: 'diet' }
+      ];
+    }
+
+    function buildPresetConfig(lifestyle = 'solo', dietMode = 'normal') {
+      const isFamily = lifestyle === 'family';
+      const tabs = [
+        { id: 'spirit', name: '✨ 영 · 감사' },
+        { id: 'health', name: '💪 건강 · 식단' },
+        { id: 'study', name: '📚 공부 · 업무' },
+        { id: 'life', name: isFamily ? '🏠 가정 · 아이와 함께' : '🏠 생활 · 관계' },
+        { id: 'hobby', name: '🎨 취미 · 즐거움' }
+      ];
+
+      const lifeRoutines = isFamily ? [
+        { id: 'l_f1', tabId: 'life', label: '집안일 최소선 지키기', sub: '싱크대 비우기·빨래 개기·10분 정돈', type: 'core', days: [] },
+        { id: 'l_f2', tabId: 'life', label: '잠자리 10분 책 읽기 & 감정 묻기', sub: '"오늘 가장 좋았던 일·속상했던 일은?" 대화 나누기', type: 'core', days: [] },
+        { id: 'l_f3', tabId: 'life', label: '함께하는 작은 배움', sub: '영어책 1권 · 수학 소량 · 짧은 필사 1~2줄', type: 'core', days: [] },
+        { id: 'l_f4', tabId: 'life', label: '하브루타 질문 대화 & 메모', sub: '이야기 읽고 서로 질문 나누기', type: 'flex', days: [1, 3, 5] },
+        { id: 'l_f5', tabId: 'life', label: '함께하는 예체능 놀이 15분', sub: '체육(줄넘기·산책)·음악(피아노·리듬)·미술 놀이', type: 'flex', days: [2, 4, 6, 0] }
+      ] : [
+        { id: 'l_s1', tabId: 'life', label: '공간 정돈 10분', sub: '설거지·빨래·책상 정리 등 생활 최소선', type: 'core', days: [] },
+        { id: 'l_s2', tabId: 'life', label: '소중한 사람에게 안부·따뜻한 말 건네기', sub: '가족·친구·동료에게 먼저 마음 전하기', type: 'core', days: [] },
+        { id: 'l_s3', tabId: 'life', label: '소비·가계부 3분 점검', sub: '오늘 지출 기록하고 불필요한 소비 돌아보기', type: 'flex', days: [1, 3, 5, 0] },
+        { id: 'l_s4', tabId: 'life', label: '저녁 마무리 & 내일 준비', sub: '내일 일정·준비물 챙기고 편안히 하루 닫기', type: 'core', days: [] }
+      ];
+
+      const routines = [
+        // 영 · 감사
+        { id: 's1', tabId: 'spirit', label: '말씀 묵상·필사 & 한 줄 기도', sub: '매일 마음 중심 잡기 (△: 말씀 1구절 읽기)', type: 'core', days: [] },
+        { id: 's2', tabId: 'spirit', label: '오늘의 감사 3가지 기록', sub: '자책 대신 감사의 시선 훈련 (△: 1가지라도 적기)', type: 'core', days: [] },
+        { id: 's3', tabId: 'spirit', label: '마음 돌봄 & 디지털 절제', sub: '웹툰·SNS·게임 시간 제한, 5분 고요히 멈춤', type: 'core', days: [] },
+        // 건강 · 식단
+        { id: 'h1', tabId: 'health', label: '유산소 운동 30분 이상', sub: '빠르게 걷기·러닝·자전거·7,000보↑ (△: 10~15분)', type: 'core', days: [] },
+        { id: 'h2', tabId: 'health', label: '근력 운동 20분', sub: '하체·코어·상체 홈트 (△: 스쿼트 20~30개)', type: 'core', days: [] },
+        { id: 'h3', tabId: 'health', label: '스트레칭 · 유연성 10분', sub: '아침 또는 취침 전 굳은 몸 풀기', type: 'flex', days: [0, 1, 2, 3, 4, 5, 6] },
+        { id: 'h4', tabId: 'health', label: '물 1.5~2L 마시기 & 수면 7시간', sub: '취침 1시간 전 스마트폰 내려놓기', type: 'core', days: [] },
+        ...getDietRoutines(dietMode),
+        // 공부 · 업무
+        { id: 'w1', tabId: 'study', label: '오늘의 핵심 할 일 1가지(One Thing)', sub: '가장 중요한 일 1개 먼저 끝내기', type: 'core', days: [] },
+        { id: 'w2', tabId: 'study', label: '집중 공부 · 독서 20~30분', sub: '전공·어학·책 읽기 (△: 10분만이라도)', type: 'core', days: [] },
+        { id: 'w3', tabId: 'study', label: '좋은 문장 필사 & 생각 정리', sub: '인상 깊은 1단락 옮겨 적고 내 생각 덧붙이기', type: 'flex', days: [1, 3, 5] },
+        { id: 'w4', tabId: 'study', label: '업무·일정 5분 마감 정리', sub: '오늘 마무리 점검 및 내일 우선순위 정하기', type: 'flex', days: [1, 2, 3, 4, 5] },
+        // 가정 / 생활
+        ...lifeRoutines,
+        // 취미 · 즐거움
+        { id: 'b1', tabId: 'hobby', label: '나를 채우는 취미 20분', sub: '음악·악기, 미술·드로잉, 글쓰기·창작 등', type: 'flex', days: [1, 3, 5, 6] },
+        { id: 'b2', tabId: 'hobby', label: '온전한 휴식·재충전', sub: '산책, 차 한 잔, 좋아하는 콘텐츠 즐기기', type: 'flex', days: [0, 2, 4, 6] }
+      ];
+
+      return {
+        appTitle: '🌾 오늘의 만나',
+        appSubtitle: '완벽하지 않아도, 오늘치 분량을 성실히 채워요',
+        lifestyle,
+        dietMode,
+        onboarded: false,
+        memoTitles: {
+          m1: '🙏 오늘의 감사 3가지',
+          m2: isFamily ? '📖 하브루타 대화 · 아이 기록' : '💡 생각 · 배움 · 아이디어 메모'
+        },
+        tabs,
+        routines
+      };
+    }
+
+    function buildDefaultPlanning() {
+      return {
+        habits: [
+          { id: 'hb1', title: '아침 기상 후 미지근한 물 한 잔 + 5분 스트레칭', horizon: 'short', tabId: 'health', note: '컨디션이 안정되면 매일 루틴으로 옮기기', done: false, doneDate: '' },
+          { id: 'hb2', title: '매일 영어 원서·오디오북 15분 노출', horizon: 'long', tabId: 'study', note: '1년 이상 길게 가져갈 평생 습관', done: false, doneDate: '' }
+        ],
+        goals: [
+          { id: 'gl1', title: '한 달에 책 2권 이상 완독하고 핵심 문장 남기기', horizon: 'short', area: '공부·업무', deadline: '이번 분기', status: 'doing', note: '완벽한 독후감보다 짧은 생각 3줄', doneDate: '' },
+          { id: 'gl2', title: '건강한 체력·체지방 유지하며 지치지 않는 리듬 만들기', horizon: 'long', area: '건강·식단', deadline: '올해 말', status: 'todo', note: '주 4회 이상 유산소+근력 병행', doneDate: '' }
+        ],
+        buckets: [
+          { id: 'bk1', title: '나만의 에세이 또는 기록집 한 권 완성해 보기', category: '창작', note: '매일 쌓인 감사·생각 메모를 모아 엮기', done: false, doneDate: '', reflection: '' },
+          { id: 'bk2', title: '좋아하는 악기·노래 한 곡 멋지게 연주해 녹음하기', category: '취미', note: '천천히 연습해서 나만의 기록으로 남기기', done: false, doneDate: '', reflection: '' }
+        ]
+      };
+    }
+
+    function createEmptyStore() {
+      return {
+        config: buildPresetConfig('solo', 'normal'),
+        records: {},
+        planning: buildDefaultPlanning(),
+        updatedAt: 0
+      };
+    }
+
+    function normalizeStore(raw) {
+      const base = createEmptyStore();
+      if (!raw || typeof raw !== 'object') return base;
+      const cfg = raw.config || {};
+      const mergedConfig = {
+        ...base.config,
+        ...cfg,
+        memoTitles: { ...base.config.memoTitles, ...(cfg.memoTitles || {}) },
+        tabs: Array.isArray(cfg.tabs) && cfg.tabs.length ? cfg.tabs : base.config.tabs,
+        routines: Array.isArray(cfg.routines) ? cfg.routines : base.config.routines
+      };
+      const pl = raw.planning || {};
+      return {
+        config: mergedConfig,
+        records: raw.records && typeof raw.records === 'object' ? raw.records : {},
+        planning: {
+          habits: Array.isArray(pl.habits) ? pl.habits : base.planning.habits,
+          goals: Array.isArray(pl.goals) ? pl.goals : base.planning.goals,
+          buckets: Array.isArray(pl.buckets) ? pl.buckets : base.planning.buckets
+        },
+        updatedAt: Number(raw.updatedAt || 0)
+      };
+    }
+
+    function loadLocalStore() {
+      try {
+        const s = localStorage.getItem(STORAGE_KEY);
+        if (!s) return createEmptyStore();
+        return normalizeStore(JSON.parse(s));
+      } catch {
+        return createEmptyStore();
+      }
+    }
 
     function getLocalDateStr(dateObj = new Date()) {
       const y = dateObj.getFullYear();
@@ -803,9 +698,9 @@
       return new Date(y, m - 1, d);
     }
 
-    function shiftDate(str, deltaDays) {
+    function shiftDate(str, delta) {
       const d = parseDateStr(str);
-      d.setDate(d.getDate() + deltaDays);
+      d.setDate(d.getDate() + delta);
       return getLocalDateStr(d);
     }
 
@@ -818,105 +713,227 @@
         .replace(/'/g, '&#39;');
     }
 
-    function loadData() {
+    let store = loadLocalStore();
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let saveTimer = null;
+    let pendingCloudSave = false;
+
+    const state = {
+      nav: 'daily', // daily | monthly | planning | memos
+      selectedDate: getLocalDateStr(),
+      dailyTab: 'all',
+      monthlyYear: new Date().getFullYear(),
+      monthlyMonth: new Date().getMonth() + 1,
+      monthlyTab: 'all',
+      planTab: 'habits', // habits | goals | buckets
+      planFilter: 'all',
+      memoFilter: 'all',
+      settingsTab: 'general', // general | tabs | routines | backup
+      settingsRoutineTab: null,
+      editingItemId: null,
+      onboardLifestyle: store.config.lifestyle || 'solo',
+      onboardDiet: store.config.dietMode || 'normal'
+    };
+
+    // Detect in-app browser
+    const ua = navigator.userAgent || '';
+    if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line/i.test(ua)) {
+      document.getElementById('inappBanner').style.display = 'block';
+    }
+
+    function setSyncBadge(text, mode = '') {
+      const el = document.getElementById('syncStatus');
+      el.textContent = text;
+      el.className = 'sync-pill' + (mode ? ' ' + mode : '');
+    }
+
+    function saveStore({ immediateCloud = false } = {}) {
+      store.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      if (!currentUser) {
+        setSyncBadge('로컬 저장');
+        return;
+      }
+      pendingCloudSave = true;
+      setSyncBadge('동기화 중...', 'busy');
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => flushCloudSave(), immediateCloud ? 50 : 650);
+    }
+
+    async function flushCloudSave() {
+      if (!currentUser || !pendingCloudSave) return;
+      pendingCloudSave = false;
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { config: structuredClone(DEFAULT_CONFIG), records: {} };
-        const parsed = JSON.parse(raw);
-        return {
-          config: {
-            appTitle: parsed.config?.appTitle || DEFAULT_CONFIG.appTitle,
-            tabNames: { ...DEFAULT_CONFIG.tabNames, ...(parsed.config?.tabNames || {}) },
-            routines: {
-              me: Array.isArray(parsed.config?.routines?.me) ? parsed.config.routines.me : structuredClone(DEFAULT_CONFIG.routines.me),
-              kids: Array.isArray(parsed.config?.routines?.kids) ? parsed.config.routines.kids : structuredClone(DEFAULT_CONFIG.routines.kids)
-            }
-          },
-          records: parsed.records || {}
-        };
-      } catch (e) {
-        return { config: structuredClone(DEFAULT_CONFIG), records: {} };
+        const cleanPayload = JSON.parse(JSON.stringify(store));
+        await setDoc(doc(db, 'users', currentUser.uid), cleanPayload);
+        setSyncBadge('☁️ 동기화됨', 'ok');
+      } catch (err) {
+        console.error('Cloud save error:', err);
+        setSyncBadge('동기화 오류', 'busy');
       }
     }
 
-    let store = loadData();
-    let state = {
-      activeTab: 'me',
-      selectedDate: getLocalDateStr(),
-      monthlyScope: 'me',
-      monthlyYear: new Date().getFullYear(),
-      monthlyMonth: new Date().getMonth() + 1,
-      memoFilter: 'all',
-      settingsScope: 'me'
-    };
-
-    function saveData() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-    }
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && pendingCloudSave) flushCloudSave();
+    });
 
     function getDayRecord(dateStr) {
       if (!store.records[dateStr]) {
-        store.records[dateStr] = { checks: {}, recovery: false, gratitude: '', havruta: '' };
+        store.records[dateStr] = { checks: {}, recovery: false, m1: '', m2: '' };
       }
-      return store.records[dateStr];
+      // Compatibility with older keys if imported
+      const r = store.records[dateStr];
+      if (r.gratitude && !r.m1) r.m1 = r.gratitude;
+      if (r.havruta && !r.m2) r.m2 = r.havruta;
+      return r;
     }
 
-    function cycleStatus(dateStr, itemId) {
+    function cycleCheck(dateStr, itemId) {
       const rec = getDayRecord(dateStr);
       const cur = rec.checks[itemId] || '';
       const next = cur === '' ? 'O' : cur === 'O' ? 'T' : '';
       if (next === '') delete rec.checks[itemId];
       else rec.checks[itemId] = next;
-      saveData();
+      saveStore();
       render();
     }
 
-    function toggleRecovery(dateStr) {
-      const rec = getDayRecord(dateStr);
-      rec.recovery = !rec.recovery;
-      saveData();
-      render();
+    function renderAuthArea() {
+      const area = document.getElementById('authArea');
+      if (currentUser) {
+        const name = escapeHtml(currentUser.displayName || currentUser.email?.split('@')[0] || '내 계정');
+        const photo = currentUser.photoURL
+          ? `<img class="user-avatar" src="${escapeHtml(currentUser.photoURL)}" alt="" referrerpolicy="no-referrer" />`
+          : `<span class="user-avatar">👤</span>`;
+        area.innerHTML = `<button class="user-chip" id="logoutBtn" type="button" title="클릭하여 로그아웃">${photo}<span>${name}</span></button>`;
+        document.getElementById('logoutBtn').onclick = async () => {
+          if (confirm(`${currentUser.displayName || '현재'} 계정에서 로그아웃할까요? (클라우드에 저장된 기록은 안전하게 유지됩니다)`)) {
+            await flushCloudSave();
+            await signOut(auth);
+          }
+        };
+      } else {
+        area.innerHTML = `<button class="btn btn-primary" id="loginBtn" type="button">☁️ 구글 로그인</button>`;
+        document.getElementById('loginBtn').onclick = async () => {
+          try {
+            await signInWithPopup(auth, provider);
+          } catch (err) {
+            console.error(err);
+            if (err.code === 'auth/popup-blocked') {
+              alert('팝업이 차단되었습니다. 브라우저 팝업 허용 후 다시 시도해 주세요.');
+            } else if (err.code === 'auth/unauthorized-domain') {
+              alert('승인되지 않은 도메인입니다. Firebase Authentication > 설정 > 승인된 도메인에 현재 주소를 추가해 주세요.');
+            } else if (err.code !== 'auth/popup-closed-by-user') {
+              alert('로그인에 실패했습니다. 카카오톡 내부 브라우저라면 크롬/Safari/삼성 인터넷으로 열어 시도해 주세요.\n(' + err.code + ')');
+            }
+          }
+        };
+      }
     }
 
-    function updateHeaderAndTabs() {
+    onAuthStateChanged(auth, async (user) => {
+      if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+      currentUser = user;
+      renderAuthArea();
+
+      if (!user) {
+        setSyncBadge('로컬 저장');
+        return;
+      }
+
+      setSyncBadge('불러오는 중...', 'busy');
+      const userRef = doc(db, 'users', user.uid);
+      try {
+        const snap = await getDoc(userRef);
+        if (snap.exists()) {
+          const remote = normalizeStore(snap.data());
+          // If local has onboarded data and remote is older/empty, keep whichever is newer or remote if local untouched
+          if (!store.config.onboarded || remote.updatedAt >= store.updatedAt) {
+            store = remote;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+          } else {
+            await setDoc(userRef, JSON.parse(JSON.stringify(store)));
+          }
+        } else {
+          store.updatedAt = Date.now();
+          await setDoc(userRef, JSON.parse(JSON.stringify(store)));
+        }
+        setSyncBadge('☁️ 동기화됨', 'ok');
+        render();
+        if (!store.config.onboarded) openOnboarding();
+
+        unsubscribeSnapshot = onSnapshot(userRef, (docSnap) => {
+          if (!docSnap.exists() || docSnap.metadata.hasPendingWrites) return;
+          const remote = normalizeStore(docSnap.data());
+          if (remote.updatedAt > store.updatedAt) {
+            store = remote;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+            const active = document.activeElement;
+            const isTyping = active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT');
+            if (!isTyping) render();
+          }
+        });
+      } catch (err) {
+        console.error('Firestore init error:', err);
+        setSyncBadge('연결 확인 필요', 'busy');
+      }
+    });
+
+    function updateHeader() {
       document.getElementById('appTitle').textContent = store.config.appTitle;
+      document.getElementById('appSubtitle').textContent = store.config.appSubtitle;
       document.title = store.config.appTitle;
-      document.getElementById('tabBtnMe').textContent = store.config.tabNames.me;
-      document.getElementById('tabBtnKids').textContent = store.config.tabNames.kids;
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+      document.querySelectorAll('#mainNav .nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === state.nav);
       });
     }
 
-    function renderDailyView(scope) {
-      const dateStr = state.selectedDate;
-      const dateObj = parseDateStr(dateStr);
-      const dow = dateObj.getDay();
-      const rec = getDayRecord(dateStr);
-      const items = store.config.routines[scope] || [];
+    function getTabMap() {
+      const map = {};
+      store.config.tabs.forEach(t => { map[t.id] = t.name; });
+      return map;
+    }
 
-      const coreItems = items.filter(i => i.type === 'core');
-      const flexItems = items.filter(i => i.type !== 'core');
+    /* ==================== DAILY VIEW ==================== */
+    function renderDaily() {
+      const dateStr = state.selectedDate;
+      const dow = parseDateStr(dateStr).getDay();
+      const rec = getDayRecord(dateStr);
+      const tabs = store.config.tabs;
+      const tabMap = getTabMap();
+
+      if (state.dailyTab !== 'all' && !tabs.some(t => t.id === state.dailyTab)) {
+        state.dailyTab = 'all';
+      }
+
+      const allItems = store.config.routines;
+      const visibleItems = state.dailyTab === 'all'
+        ? allItems
+        : allItems.filter(r => r.tabId === state.dailyTab);
 
       let countO = 0, countT = 0;
-      items.forEach(i => {
+      visibleItems.forEach(i => {
         if (rec.checks[i.id] === 'O') countO++;
         else if (rec.checks[i.id] === 'T') countT++;
       });
-      const total = items.length || 1;
+      const total = visibleItems.length || 1;
       const doneAny = countO + countT;
       const pct = Math.round(((countO + countT * 0.5) / total) * 100);
 
-      let msg = '하나만 체크해도 오늘의 리듬이 이어집니다.';
+      let msg = '오늘치 분량 하나만 채워도 충분한 시작입니다.';
       if (rec.recovery) {
-        msg = '🌿 오늘은 회복 모드예요. 무리하지 말고 1가지만 가볍게 지켜도 충분합니다.';
+        msg = '🌿 오늘은 회복 모드예요. 무리하지 말고 딱 1~2가지만 가볍게 지켜도 훌륭합니다.';
       } else if (doneAny === 0) {
-        msg = '가볍게 첫 항목을 눌러 오늘을 시작해 보세요. (1번 탭: O · 2번 탭: △)';
+        msg = '가볍게 첫 항목을 눌러 시작해 보세요. (1번 터치: O 완료 · 2번 터치: △ 최소선)';
       } else if (pct >= 80) {
-        msg = '정말 잘해내셨어요! 오늘의 꾸준함에 박수를 보냅니다.';
+        msg = '오늘치 만나를 풍성히 채우셨어요! 꾸준한 하루에 박수를 보냅니다.';
       } else if (doneAny >= Math.ceil(total / 2)) {
-        msg = '절반 이상 해내셨어요! 이미 충분히 훌륭한 하루입니다.';
+        msg = '절반 이상 해내셨어요! 흔들리지 않고 아주 잘 가고 있습니다.';
       }
+
+      const coreItems = visibleItems.filter(i => i.type === 'core');
+      const flexItems = visibleItems.filter(i => i.type !== 'core');
 
       const renderItem = (item) => {
         const status = rec.checks[item.id] || '';
@@ -924,11 +941,11 @@
         const isTodayRec = Array.isArray(item.days) && item.days.includes(dow);
         return `
           <div class="routine-item ${status ? 'status-' + status : ''}" data-item-id="${escapeHtml(item.id)}">
-            <div class="status-badge" aria-label="상태">${symbol}</div>
+            <div class="status-badge">${symbol}</div>
             <div class="routine-content">
               <div class="routine-top">
                 <span class="routine-label">${escapeHtml(item.label)}</span>
-                ${item.category ? `<span class="pill">${escapeHtml(item.category)}</span>` : ''}
+                ${state.dailyTab === 'all' && tabMap[item.tabId] ? `<span class="pill">${escapeHtml(tabMap[item.tabId])}</span>` : ''}
                 ${isTodayRec ? `<span class="pill pill-today">✨ 오늘 추천</span>` : ''}
               </div>
               ${item.sub ? `<div class="routine-sub">${escapeHtml(item.sub)}</div>` : ''}
@@ -939,103 +956,114 @@
 
       const main = document.getElementById('appMain');
       main.innerHTML = `
+        <div class="sub-tabs" id="dailySubTabs">
+          <button class="sub-tab-btn ${state.dailyTab === 'all' ? 'active' : ''}" data-sub="all" type="button">전체 (${allItems.length})</button>
+          ${tabs.map(t => `<button class="sub-tab-btn ${state.dailyTab === t.id ? 'active' : ''}" data-sub="${escapeHtml(t.id)}" type="button">${escapeHtml(t.name)}</button>`).join('')}
+        </div>
+
         <div class="date-bar">
           <div class="date-nav">
-            <button class="icon-btn" id="prevDayBtn" type="button" aria-label="이전 날">‹</button>
-            <div class="date-display">
-              <input class="date-picker" id="datePicker" type="date" value="${dateStr}" />
-              <span>(${DAYS_KR[dow]})</span>
-            </div>
-            <button class="icon-btn" id="nextDayBtn" type="button" aria-label="다음 날">›</button>
+            <button class="icon-btn" id="prevDayBtn" type="button">‹</button>
+            <input class="date-picker" id="datePicker" type="date" value="${dateStr}" />
+            <strong style="font-size:0.9rem;">(${DAYS_KR[dow]})</strong>
+            <button class="icon-btn" id="nextDayBtn" type="button">›</button>
           </div>
-          <button class="btn btn-soft" id="todayBtn" type="button">오늘</button>
+          <button class="btn btn-soft btn-sm" id="todayBtn" type="button">오늘</button>
         </div>
 
         <div class="summary-card ${rec.recovery ? 'recovery-on' : ''}">
           <div class="summary-top">
-            <div class="summary-stats">
-              <span class="stat-big">${doneAny} / ${items.length}</span>
+            <div>
+              <span class="stat-big">${doneAny} / ${visibleItems.length}</span>
               <span class="stat-sub">완료 O ${countO} · 최소선 △ ${countT}</span>
             </div>
             <button class="recovery-toggle ${rec.recovery ? 'active' : ''}" id="recoveryBtn" type="button">
               🌿 회복 모드 ${rec.recovery ? 'ON' : 'OFF'}
             </button>
           </div>
-          <div class="progress-track">
-            <div class="progress-fill" style="width:${Math.min(100, pct)}%"></div>
-          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, pct)}%"></div></div>
           <p class="summary-msg">${msg}</p>
         </div>
 
         <div class="section-title">
-          <span>매일 최소 코어 (${coreItems.length})</span>
+          <span>매일 핵심 루틴 (${coreItems.length})</span>
           <span class="legend-hint">터치: O → △ → 해제</span>
         </div>
         <div class="routine-list">
-          ${coreItems.length ? coreItems.map(renderItem).join('') : '<div class="empty-state">등록된 매일 코어 항목이 없습니다.</div>'}
+          ${coreItems.length ? coreItems.map(renderItem).join('') : '<div class="empty-state">이 탭에 매일 핵심 루틴이 없습니다. 오른쪽 위 ⚙️ 편집에서 추가해 보세요.</div>'}
         </div>
 
         ${flexItems.length ? `
           <div class="section-title">
             <span>요일 순환 · 여유 루틴 (${flexItems.length})</span>
-            <span class="legend-hint">가능한 날만 가볍게</span>
+            <span class="legend-hint">컨디션에 따라 가볍게</span>
           </div>
-          <div class="routine-list">
-            ${flexItems.map(renderItem).join('')}
-          </div>
+          <div class="routine-list">${flexItems.map(renderItem).join('')}</div>
         ` : ''}
 
         <div class="memo-grid">
           <div class="memo-card">
             <div class="memo-header">
-              <label for="gratitudeInput">🙏 오늘의 감사 · 지킨 것 한 줄</label>
-              <span class="save-status" id="gratitudeSaved">자동 저장</span>
+              <label for="memo1Input">${escapeHtml(store.config.memoTitles.m1)}</label>
+              <span class="save-status" id="m1Saved">자동 저장</span>
             </div>
-            <textarea class="memo-textarea" id="gratitudeInput" placeholder="오늘 잘 지킨 1가지나 감사한 순간을 짧게 남겨보세요.">${escapeHtml(rec.gratitude || '')}</textarea>
+            <textarea class="memo-textarea" id="memo1Input" placeholder="1. &#10;2. &#10;3. 오늘 감사했던 일이나 지킨 작은 한 가지를 적어보세요.">${escapeHtml(rec.m1 || '')}</textarea>
           </div>
           <div class="memo-card">
             <div class="memo-header">
-              <label for="havrutaInput">📖 하브루타 대화 · 책 구상 메모</label>
-              <span class="save-status" id="havrutaSaved">자동 저장</span>
+              <label for="memo2Input">${escapeHtml(store.config.memoTitles.m2)}</label>
+              <span class="save-status" id="m2Saved">자동 저장</span>
             </div>
-            <textarea class="memo-textarea" id="havrutaInput" placeholder="함께 나눈 질문, 아이의 인상 깊은 말, 책 아이디어를 기록해 두세요.">${escapeHtml(rec.havruta || '')}</textarea>
+            <textarea class="memo-textarea" id="memo2Input" placeholder="오늘 떠오른 생각, 배움, 대화 기록을 편하게 남겨두세요.">${escapeHtml(rec.m2 || '')}</textarea>
           </div>
         </div>
       `;
 
+      main.querySelectorAll('#dailySubTabs .sub-tab-btn').forEach(btn => {
+        btn.onclick = () => { state.dailyTab = btn.dataset.sub; render(); };
+      });
       document.getElementById('prevDayBtn').onclick = () => { state.selectedDate = shiftDate(state.selectedDate, -1); render(); };
       document.getElementById('nextDayBtn').onclick = () => { state.selectedDate = shiftDate(state.selectedDate, 1); render(); };
       document.getElementById('todayBtn').onclick = () => { state.selectedDate = getLocalDateStr(); render(); };
       document.getElementById('datePicker').onchange = (e) => { if (e.target.value) { state.selectedDate = e.target.value; render(); } };
-      document.getElementById('recoveryBtn').onclick = () => toggleRecovery(dateStr);
-
+      document.getElementById('recoveryBtn').onclick = () => {
+        const r = getDayRecord(dateStr);
+        r.recovery = !r.recovery;
+        saveStore();
+        render();
+      };
       main.querySelectorAll('.routine-item').forEach(el => {
-        el.onclick = () => cycleStatus(dateStr, el.dataset.itemId);
+        el.onclick = () => cycleCheck(dateStr, el.dataset.itemId);
       });
 
-      const bindMemo = (id, key, statusId) => {
-        const el = document.getElementById(id);
-        const st = document.getElementById(statusId);
-        el.addEventListener('input', () => {
+      const bindMemo = (inputId, key, badgeId) => {
+        const input = document.getElementById(inputId);
+        const badge = document.getElementById(badgeId);
+        input.addEventListener('input', () => {
           const r = getDayRecord(dateStr);
-          r[key] = el.value;
-          saveData();
-          st.textContent = '저장됨 ✓';
-          clearTimeout(el._t);
-          el._t = setTimeout(() => { st.textContent = '자동 저장'; }, 1200);
+          r[key] = input.value;
+          saveStore();
+          badge.textContent = '저장됨 ✓';
+          clearTimeout(input._t);
+          input._t = setTimeout(() => { badge.textContent = '자동 저장'; }, 1200);
         });
       };
-      bindMemo('gratitudeInput', 'gratitude', 'gratitudeSaved');
-      bindMemo('havrutaInput', 'havruta', 'havrutaSaved');
+      bindMemo('memo1Input', 'm1', 'm1Saved');
+      bindMemo('memo2Input', 'm2', 'm2Saved');
     }
 
-    function renderMonthlyView() {
+    /* ==================== MONTHLY VIEW ==================== */
+    function renderMonthly() {
       const y = state.monthlyYear;
       const m = state.monthlyMonth;
       const daysInMonth = new Date(y, m, 0).getDate();
-      const scope = state.monthlyScope;
-      const items = store.config.routines[scope] || [];
-      const scopeLabel = store.config.tabNames[scope];
+      const tabs = store.config.tabs;
+      if (state.monthlyTab !== 'all' && !tabs.some(t => t.id === state.monthlyTab)) state.monthlyTab = 'all';
+
+      const items = state.monthlyTab === 'all'
+        ? store.config.routines
+        : store.config.routines.filter(r => r.tabId === state.monthlyTab);
+      const scopeLabel = state.monthlyTab === 'all' ? '전체 루틴' : (tabs.find(t => t.id === state.monthlyTab)?.name || '');
 
       const dayHeaders = [];
       for (let d = 1; d <= daysInMonth; d++) {
@@ -1043,67 +1071,55 @@
         const isWknd = dow === 0 || dow === 6;
         const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const isRec = store.records[dateStr]?.recovery;
-        dayHeaders.push(`<th class="${isWknd ? 'wknd' : ''} ${isRec ? 'cell-rec' : ''}">${d}<br><span style="font-size:0.65rem;font-weight:500;">${isRec ? '🌿' : DAYS_KR[dow]}</span></th>`);
+        dayHeaders.push(`<th class="${isWknd ? 'wknd' : ''} ${isRec ? 'cell-rec' : ''}">${d}<br><span style="font-size:0.64rem;font-weight:500;">${isRec ? '🌿' : DAYS_KR[dow]}</span></th>`);
       }
 
       const rows = items.map(item => {
-        let countO = 0, countT = 0;
+        let sum = 0;
         const cells = [];
         for (let d = 1; d <= daysInMonth; d++) {
           const dow = new Date(y, m - 1, d).getDay();
           const isWknd = dow === 0 || dow === 6;
           const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const st = store.records[dateStr]?.checks?.[item.id] || '';
-          if (st === 'O') countO++;
-          if (st === 'T') countT++;
+          if (st === 'O' || st === 'T') sum++;
           const cls = st === 'O' ? 'cell-O' : st === 'T' ? 'cell-T' : (isWknd ? 'wknd' : '');
           cells.push(`<td class="monthly-cell ${cls}" data-date="${dateStr}" data-item="${escapeHtml(item.id)}">${st === 'T' ? '△' : st}</td>`);
         }
-        return `
-          <tr>
-            <td class="col-label" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</td>
-            ${cells.join('')}
-            <td style="font-weight:700;background:#FAF7F2;">${countO + countT}</td>
-          </tr>
-        `;
+        return `<tr><td class="col-label" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</td>${cells.join('')}<td style="font-weight:700;background:#FAF7F2;">${sum}</td></tr>`;
       }).join('');
 
       const main = document.getElementById('appMain');
       main.innerHTML = `
         <div class="print-only-header">
-          <h2>${y}년 ${m}월 ${escapeHtml(scopeLabel)} 월간 체크표</h2>
-          <span>O: 완료 &nbsp;|&nbsp; △: 최소선 &nbsp;|&nbsp; 🌿: 회복 모드</span>
+          <h2>${escapeHtml(store.config.appTitle)} · ${y}년 ${m}월 (${escapeHtml(scopeLabel)})</h2>
+          <span>O: 완료 | △: 최소선 | 🌿: 회복 모드</span>
         </div>
 
-        <div class="monthly-controls">
+        <div class="controls-bar">
           <div class="date-nav">
             <button class="icon-btn" id="prevMonthBtn" type="button">‹</button>
-            <strong style="font-size:0.98rem;min-width:96px;text-align:center;">${y}년 ${m}월</strong>
+            <strong style="min-width:92px;text-align:center;">${y}년 ${m}월</strong>
             <button class="icon-btn" id="nextMonthBtn" type="button">›</button>
           </div>
-          <div class="seg-control">
-            <button class="seg-btn ${scope === 'me' ? 'active' : ''}" data-scope="me" type="button">${escapeHtml(store.config.tabNames.me)}</button>
-            <button class="seg-btn ${scope === 'kids' ? 'active' : ''}" data-scope="kids" type="button">${escapeHtml(store.config.tabNames.kids)}</button>
-          </div>
-          <button class="btn btn-primary" id="printBtn" type="button">🖨️ A4 가로 인쇄</button>
+          <button class="btn btn-primary btn-sm" id="printBtn" type="button">🖨️ A4 가로 인쇄</button>
+        </div>
+
+        <div class="sub-tabs no-print" id="monthlySubTabs">
+          <button class="sub-tab-btn ${state.monthlyTab === 'all' ? 'active' : ''}" data-mtab="all" type="button">전체</button>
+          ${tabs.map(t => `<button class="sub-tab-btn ${state.monthlyTab === t.id ? 'active' : ''}" data-mtab="${escapeHtml(t.id)}" type="button">${escapeHtml(t.name)}</button>`).join('')}
         </div>
 
         <div class="table-wrap">
           <table class="monthly-table">
             <thead>
-              <tr>
-                <th class="col-label">루틴 항목 (칸을 눌러 바로 체크)</th>
-                ${dayHeaders.join('')}
-                <th>합계</th>
-              </tr>
+              <tr><th class="col-label">루틴 항목 (칸을 눌러 바로 체크)</th>${dayHeaders.join('')}<th>합계</th></tr>
             </thead>
-            <tbody>
-              ${rows || '<tr><td colspan="33" style="padding:24px;">등록된 항목이 없습니다.</td></tr>'}
-            </tbody>
+            <tbody>${rows || '<tr><td colspan="33" style="padding:24px;">등록된 항목이 없습니다.</td></tr>'}</tbody>
           </table>
         </div>
-        <p class="no-print" style="font-size:0.78rem;color:var(--text-muted);margin:10px 4px 0;">
-          💡 표의 날짜 칸을 터치해도 바로 O / △ 체크가 저장됩니다. 종이로 붙여두고 싶을 때는 위 <strong>A4 가로 인쇄</strong> 버튼을 눌러주세요.
+        <p class="no-print" style="font-size:0.76rem;color:var(--text-muted);margin:10px 4px 0;">
+          💡 표의 날짜 칸을 터치해도 바로 O / △ 체크가 저장됩니다.
         </p>
       `;
 
@@ -1118,252 +1134,861 @@
         render();
       };
       document.getElementById('printBtn').onclick = () => window.print();
-      main.querySelectorAll('.seg-btn').forEach(btn => {
-        btn.onclick = () => { state.monthlyScope = btn.dataset.scope; render(); };
+      main.querySelectorAll('#monthlySubTabs .sub-tab-btn').forEach(btn => {
+        btn.onclick = () => { state.monthlyTab = btn.dataset.mtab; render(); };
       });
       main.querySelectorAll('.monthly-cell').forEach(cell => {
-        cell.onclick = () => cycleStatus(cell.dataset.date, cell.dataset.item);
+        cell.onclick = () => cycleCheck(cell.dataset.date, cell.dataset.item);
       });
     }
 
-    function renderMemosView() {
+    /* ==================== PLANNING VIEW (HABITS / GOALS / BUCKETS) ==================== */
+    function renderPlanning() {
+      const pTab = state.planTab;
+      const filter = state.planFilter;
+      const tabs = store.config.tabs;
+      const tabMap = getTabMap();
+      const main = document.getElementById('appMain');
+
+      let formHtml = '';
+      let filterHtml = '';
+      let listHtml = '';
+
+      if (pTab === 'habits') {
+        filterHtml = `
+          <div class="seg-control">
+            <button class="seg-btn ${filter === 'all' ? 'active' : ''}" data-pfilter="all" type="button">전체</button>
+            <button class="seg-btn ${filter === 'short' ? 'active' : ''}" data-pfilter="short" type="button">단기 (1~3개월)</button>
+            <button class="seg-btn ${filter === 'long' ? 'active' : ''}" data-pfilter="long" type="button">장기 (1년·평생)</button>
+            <button class="seg-btn ${filter === 'done' ? 'active' : ''}" data-pfilter="done" type="button">정착 완료</button>
+          </div>`;
+        formHtml = `
+          <div class="plan-form">
+            <strong style="font-size:0.86rem;">🌱 앞으로 들이고 싶은 습관 추가</strong>
+            <input class="input" id="hbTitle" placeholder="예: 취침 전 10분 종이책 읽기, 하루 1만 보 걷기" />
+            <div class="plan-grid-2">
+              <select class="input" id="hbHorizon">
+                <option value="short">단기 습관 (1~3개월)</option>
+                <option value="long">장기 습관 (1년·평생)</option>
+              </select>
+              <select class="input" id="hbTabId">
+                ${tabs.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('')}
+              </select>
+            </div>
+            <input class="input" id="hbNote" placeholder="메모·실천 팁 (선택)" />
+            <button class="btn btn-primary" id="addHabitBtn" type="button">습관 목록에 담기</button>
+          </div>`;
+
+        const list = store.planning.habits.filter(h => {
+          if (filter === 'short') return !h.done && h.horizon === 'short';
+          if (filter === 'long') return !h.done && h.horizon === 'long';
+          if (filter === 'done') return h.done;
+          return true;
+        });
+
+        listHtml = list.length ? list.map(h => `
+          <div class="plan-card ${h.done ? 'done' : ''}">
+            <div class="plan-card-top">
+              <div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px;">
+                  <span class="pill ${h.horizon === 'short' ? 'pill-short' : 'pill-long'}">${h.horizon === 'short' ? '단기 습관' : '장기 습관'}</span>
+                  ${tabMap[h.tabId] ? `<span class="pill">${escapeHtml(tabMap[h.tabId])}</span>` : ''}
+                  ${h.done ? `<span class="pill pill-done">✓ 정착 완료 ${escapeHtml(h.doneDate || '')}</span>` : ''}
+                </div>
+                <div class="plan-title">${escapeHtml(h.title)}</div>
+                ${h.note ? `<div class="plan-note">${escapeHtml(h.note)}</div>` : ''}
+              </div>
+            </div>
+            <div class="plan-actions">
+              <button class="btn btn-sm btn-primary" data-promote-hb="${escapeHtml(h.id)}" type="button">+ 오늘 루틴으로 보내기</button>
+              <button class="btn btn-sm" data-toggle-hb="${escapeHtml(h.id)}" type="button">${h.done ? '다시 진행 중' : '✓ 정착 완료'}</button>
+              <button class="btn btn-sm btn-danger" data-del-hb="${escapeHtml(h.id)}" type="button">삭제</button>
+            </div>
+          </div>
+        `).join('') : '<div class="empty-state">등록된 습관 항목이 없습니다. 부담 없이 들이고 싶은 습관을 먼저 담아두세요.</div>';
+      } else if (pTab === 'goals') {
+        const statusLabel = { todo: '준비 중', doing: '진행 중', done: '달성 완료' };
+        filterHtml = `
+          <div class="seg-control">
+            <button class="seg-btn ${filter === 'all' ? 'active' : ''}" data-pfilter="all" type="button">전체</button>
+            <button class="seg-btn ${filter === 'short' ? 'active' : ''}" data-pfilter="short" type="button">단기 목표</button>
+            <button class="seg-btn ${filter === 'long' ? 'active' : ''}" data-pfilter="long" type="button">장기 목표</button>
+            <button class="seg-btn ${filter === 'done' ? 'active' : ''}" data-pfilter="done" type="button">달성 완료</button>
+          </div>`;
+        formHtml = `
+          <div class="plan-form">
+            <strong style="font-size:0.86rem;">🎯 단기 · 장기 목표 추가</strong>
+            <input class="input" id="glTitle" placeholder="이루고 싶은 목표를 적어주세요" />
+            <div class="plan-grid-2">
+              <select class="input" id="glHorizon">
+                <option value="short">단기 목표 (이번 달·올해)</option>
+                <option value="long">장기 목표 (1~5년·비전)</option>
+              </select>
+              <input class="input" id="glArea" placeholder="영역 (예: 영·건강·공부·재정·가정)" />
+            </div>
+            <div class="plan-grid-2">
+              <input class="input" id="glDeadline" placeholder="목표 시점 (예: 2027년 6월)" />
+              <input class="input" id="glNote" placeholder="핵심 실행 전략 (선택)" />
+            </div>
+            <button class="btn btn-primary" id="addGoalBtn" type="button">목표 추가하기</button>
+          </div>`;
+
+        const list = store.planning.goals.filter(g => {
+          if (filter === 'short') return g.status !== 'done' && g.horizon === 'short';
+          if (filter === 'long') return g.status !== 'done' && g.horizon === 'long';
+          if (filter === 'done') return g.status === 'done';
+          return true;
+        });
+
+        listHtml = list.length ? list.map(g => `
+          <div class="plan-card ${g.status === 'done' ? 'done' : ''}">
+            <div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px;">
+                <span class="pill ${g.horizon === 'short' ? 'pill-short' : 'pill-long'}">${g.horizon === 'short' ? '단기 목표' : '장기 목표'}</span>
+                ${g.area ? `<span class="pill">${escapeHtml(g.area)}</span>` : ''}
+                ${g.deadline ? `<span class="pill">🗓️ ${escapeHtml(g.deadline)}</span>` : ''}
+                <span class="pill ${g.status === 'done' ? 'pill-done' : 'pill-today'}">${statusLabel[g.status] || '준비 중'}${g.doneDate ? ' · ' + escapeHtml(g.doneDate) : ''}</span>
+              </div>
+              <div class="plan-title">${escapeHtml(g.title)}</div>
+              ${g.note ? `<div class="plan-note">${escapeHtml(g.note)}</div>` : ''}
+            </div>
+            <div class="plan-actions">
+              <button class="btn btn-sm btn-primary" data-cycle-gl="${escapeHtml(g.id)}" type="button">상태 변경 (${statusLabel[g.status] || '준비 중'} →)</button>
+              <button class="btn btn-sm btn-danger" data-del-gl="${escapeHtml(g.id)}" type="button">삭제</button>
+            </div>
+          </div>
+        `).join('') : '<div class="empty-state">등록된 목표가 없습니다.</div>';
+      } else {
+        filterHtml = `
+          <div class="seg-control">
+            <button class="seg-btn ${filter === 'all' ? 'active' : ''}" data-pfilter="all" type="button">전체</button>
+            <button class="seg-btn ${filter === 'open' ? 'active' : ''}" data-pfilter="open" type="button">하고 싶은 일</button>
+            <button class="seg-btn ${filter === 'done' ? 'active' : ''}" data-pfilter="done" type="button">이룬 것 ✨</button>
+          </div>`;
+        formHtml = `
+          <div class="plan-form">
+            <strong style="font-size:0.86rem;">✨ 버킷리스트 · 하고 싶은 일 추가</strong>
+            <input class="input" id="bkTitle" placeholder="취미, 배우고 싶은 것, 가보고 싶은 곳, 창작 등" />
+            <div class="plan-grid-2">
+              <select class="input" id="bkCat">
+                <option value="취미">🎨 취미</option>
+                <option value="배움">📚 배움</option>
+                <option value="여행">✈️ 여행</option>
+                <option value="창작">✍️ 창작</option>
+                <option value="함께하기">💛 함께하기</option>
+                <option value="기타">🌿 기타</option>
+              </select>
+              <input class="input" id="bkNote" placeholder="짧은 메모 (선택)" />
+            </div>
+            <button class="btn btn-primary" id="addBucketBtn" type="button">버킷리스트 추가</button>
+          </div>`;
+
+        const list = store.planning.buckets.filter(b => {
+          if (filter === 'open') return !b.done;
+          if (filter === 'done') return b.done;
+          return true;
+        });
+
+        listHtml = list.length ? list.map(b => `
+          <div class="plan-card ${b.done ? 'done' : ''}">
+            <div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px;">
+                <span class="pill">${escapeHtml(b.category || '기타')}</span>
+                ${b.done ? `<span class="pill pill-done">✨ 달성 ${escapeHtml(b.doneDate || '')}</span>` : ''}
+              </div>
+              <div class="plan-title">${escapeHtml(b.title)}</div>
+              ${b.note ? `<div class="plan-note">${escapeHtml(b.note)}</div>` : ''}
+              ${b.reflection ? `<div class="plan-note" style="color:var(--primary);margin-top:4px;">💬 소감: ${escapeHtml(b.reflection)}</div>` : ''}
+            </div>
+            <div class="plan-actions">
+              <button class="btn btn-sm ${b.done ? '' : 'btn-primary'}" data-toggle-bk="${escapeHtml(b.id)}" type="button">${b.done ? '달성 취소' : '✨ 이루었어요!'}</button>
+              <button class="btn btn-sm" data-reflect-bk="${escapeHtml(b.id)}" type="button">소감 메모</button>
+              <button class="btn btn-sm btn-danger" data-del-bk="${escapeHtml(b.id)}" type="button">삭제</button>
+            </div>
+          </div>
+        `).join('') : '<div class="empty-state">아직 담긴 버킷리스트가 없습니다. 언젠가 꼭 해보고 싶은 일을 적어보세요!</div>';
+      }
+
+      main.innerHTML = `
+        <div class="sub-tabs" id="planSubTabs">
+          <button class="sub-tab-btn ${pTab === 'habits' ? 'active' : ''}" data-ptab="habits" type="button">🌱 들이고 싶은 습관 (${store.planning.habits.length})</button>
+          <button class="sub-tab-btn ${pTab === 'goals' ? 'active' : ''}" data-ptab="goals" type="button">🎯 단기 · 장기 목표 (${store.planning.goals.length})</button>
+          <button class="sub-tab-btn ${pTab === 'buckets' ? 'active' : ''}" data-ptab="buckets" type="button">✨ 버킷리스트 (${store.planning.buckets.length})</button>
+        </div>
+        ${formHtml}
+        <div class="controls-bar">${filterHtml}</div>
+        <div class="routine-list">${listHtml}</div>
+      `;
+
+      main.querySelectorAll('#planSubTabs .sub-tab-btn').forEach(btn => {
+        btn.onclick = () => { state.planTab = btn.dataset.ptab; state.planFilter = 'all'; render(); };
+      });
+      main.querySelectorAll('[data-pfilter]').forEach(btn => {
+        btn.onclick = () => { state.planFilter = btn.dataset.pfilter; render(); };
+      });
+
+      // Habit handlers
+      const addHb = document.getElementById('addHabitBtn');
+      if (addHb) {
+        addHb.onclick = () => {
+          const title = document.getElementById('hbTitle').value.trim();
+          if (!title) return alert('습관 내용을 입력해 주세요.');
+          store.planning.habits.unshift({
+            id: 'hb_' + Date.now(),
+            title,
+            horizon: document.getElementById('hbHorizon').value,
+            tabId: document.getElementById('hbTabId').value,
+            note: document.getElementById('hbNote').value.trim(),
+            done: false,
+            doneDate: ''
+          });
+          saveStore();
+          render();
+        };
+      }
+      main.querySelectorAll('[data-promote-hb]').forEach(btn => {
+        btn.onclick = () => {
+          const h = store.planning.habits.find(x => x.id === btn.dataset.promoteHb);
+          if (!h) return;
+          const targetTab = tabs.some(t => t.id === h.tabId) ? h.tabId : tabs[0].id;
+          store.config.routines.push({
+            id: 'r_' + Date.now(),
+            tabId: targetTab,
+            label: h.title,
+            sub: h.note || '들이고 싶은 습관에서 추가됨',
+            type: 'core',
+            days: []
+          });
+          saveStore();
+          alert(`"${h.title}" 항목이 [${tabMap[targetTab] || '오늘 체크'}] 탭의 매일 루틴에 추가되었습니다!`);
+        };
+      });
+      main.querySelectorAll('[data-toggle-hb]').forEach(btn => {
+        btn.onclick = () => {
+          const h = store.planning.habits.find(x => x.id === btn.dataset.toggleHb);
+          if (!h) return;
+          h.done = !h.done;
+          h.doneDate = h.done ? getLocalDateStr() : '';
+          saveStore();
+          render();
+        };
+      });
+      main.querySelectorAll('[data-del-hb]').forEach(btn => {
+        btn.onclick = () => {
+          if (!confirm('이 습관 항목을 삭제할까요?')) return;
+          store.planning.habits = store.planning.habits.filter(x => x.id !== btn.dataset.delHb);
+          saveStore();
+          render();
+        };
+      });
+
+      // Goal handlers
+      const addGl = document.getElementById('addGoalBtn');
+      if (addGl) {
+        addGl.onclick = () => {
+          const title = document.getElementById('glTitle').value.trim();
+          if (!title) return alert('목표를 입력해 주세요.');
+          store.planning.goals.unshift({
+            id: 'gl_' + Date.now(),
+            title,
+            horizon: document.getElementById('glHorizon').value,
+            area: document.getElementById('glArea').value.trim() || '성장',
+            deadline: document.getElementById('glDeadline').value.trim(),
+            note: document.getElementById('glNote').value.trim(),
+            status: 'todo',
+            doneDate: ''
+          });
+          saveStore();
+          render();
+        };
+      }
+      main.querySelectorAll('[data-cycle-gl]').forEach(btn => {
+        btn.onclick = () => {
+          const g = store.planning.goals.find(x => x.id === btn.dataset.cycleGl);
+          if (!g) return;
+          g.status = g.status === 'todo' ? 'doing' : g.status === 'doing' ? 'done' : 'todo';
+          g.doneDate = g.status === 'done' ? getLocalDateStr() : '';
+          saveStore();
+          render();
+        };
+      });
+      main.querySelectorAll('[data-del-gl]').forEach(btn => {
+        btn.onclick = () => {
+          if (!confirm('이 목표를 삭제할까요?')) return;
+          store.planning.goals = store.planning.goals.filter(x => x.id !== btn.dataset.delGl);
+          saveStore();
+          render();
+        };
+      });
+
+      // Bucket handlers
+      const addBk = document.getElementById('addBucketBtn');
+      if (addBk) {
+        addBk.onclick = () => {
+          const title = document.getElementById('bkTitle').value.trim();
+          if (!title) return alert('버킷리스트 내용을 입력해 주세요.');
+          store.planning.buckets.unshift({
+            id: 'bk_' + Date.now(),
+            title,
+            category: document.getElementById('bkCat').value,
+            note: document.getElementById('bkNote').value.trim(),
+            done: false,
+            doneDate: '',
+            reflection: ''
+          });
+          saveStore();
+          render();
+        };
+      }
+      main.querySelectorAll('[data-toggle-bk]').forEach(btn => {
+        btn.onclick = () => {
+          const b = store.planning.buckets.find(x => x.id === btn.dataset.toggleBk);
+          if (!b) return;
+          b.done = !b.done;
+          b.doneDate = b.done ? getLocalDateStr() : '';
+          saveStore();
+          render();
+        };
+      });
+      main.querySelectorAll('[data-reflect-bk]').forEach(btn => {
+        btn.onclick = () => {
+          const b = store.planning.buckets.find(x => x.id === btn.dataset.reflectBk);
+          if (!b) return;
+          const text = prompt('이 버킷리스트에 대한 소감이나 진행 메모를 적어주세요:', b.reflection || '');
+          if (text !== null) {
+            b.reflection = text.trim();
+            saveStore();
+            render();
+          }
+        };
+      });
+      main.querySelectorAll('[data-del-bk]').forEach(btn => {
+        btn.onclick = () => {
+          if (!confirm('이 버킷리스트를 삭제할까요?')) return;
+          store.planning.buckets = store.planning.buckets.filter(x => x.id !== btn.dataset.delBk);
+          saveStore();
+          render();
+        };
+      });
+    }
+
+    /* ==================== MEMO ARCHIVE VIEW ==================== */
+    function renderMemos() {
       const filter = state.memoFilter;
+      const t1 = store.config.memoTitles.m1;
+      const t2 = store.config.memoTitles.m2;
+
       const entries = Object.keys(store.records)
         .sort((a, b) => b.localeCompare(a))
-        .map(dateStr => ({ dateStr, ...store.records[dateStr] }))
+        .map(dateStr => ({ dateStr, ...getDayRecord(dateStr) }))
         .filter(r => {
-          const hasG = (r.gratitude || '').trim().length > 0;
-          const hasH = (r.havruta || '').trim().length > 0;
-          if (filter === 'gratitude') return hasG;
-          if (filter === 'havruta') return hasH;
-          return hasG || hasH;
+          const has1 = (r.m1 || '').trim().length > 0;
+          const has2 = (r.m2 || '').trim().length > 0;
+          if (filter === 'm1') return has1;
+          if (filter === 'm2') return has2;
+          return has1 || has2;
         });
 
       const cards = entries.map(e => {
         const dow = DAYS_KR[parseDateStr(e.dateStr).getDay()];
-        const showG = (filter === 'all' || filter === 'gratitude') && (e.gratitude || '').trim();
-        const showH = (filter === 'all' || filter === 'havruta') && (e.havruta || '').trim();
+        const show1 = (filter === 'all' || filter === 'm1') && (e.m1 || '').trim();
+        const show2 = (filter === 'all' || filter === 'm2') && (e.m2 || '').trim();
         return `
           <div class="archive-card">
             <div class="archive-meta">
               <span>📅 ${e.dateStr} (${dow}) ${e.recovery ? '🌿 회복 모드' : ''}</span>
-              <button class="btn btn-soft" data-jump="${e.dateStr}" type="button" style="padding:4px 9px;font-size:0.74rem;">그날로 이동</button>
+              <button class="btn btn-soft btn-sm" data-jump="${e.dateStr}" type="button">그날로 이동</button>
             </div>
-            ${showG ? `<div style="margin-bottom:${showH ? '10px' : '0'};"><div style="font-size:0.76rem;font-weight:700;color:var(--primary);margin-bottom:2px;">🙏 감사 · 지킨 것</div><div class="archive-body">${escapeHtml(e.gratitude)}</div></div>` : ''}
-            ${showH ? `<div><div style="font-size:0.76rem;font-weight:700;color:var(--amber);margin-bottom:2px;">📖 하브루타 · 책 구상</div><div class="archive-body">${escapeHtml(e.havruta)}</div></div>` : ''}
+            ${show1 ? `<div style="margin-bottom:${show2 ? '10px' : '0'};"><div style="font-size:0.75rem;font-weight:800;color:var(--primary);margin-bottom:2px;">${escapeHtml(t1)}</div><div class="archive-body">${escapeHtml(e.m1)}</div></div>` : ''}
+            ${show2 ? `<div><div style="font-size:0.75rem;font-weight:800;color:var(--amber);margin-bottom:2px;">${escapeHtml(t2)}</div><div class="archive-body">${escapeHtml(e.m2)}</div></div>` : ''}
           </div>
         `;
       }).join('');
 
       const main = document.getElementById('appMain');
       main.innerHTML = `
-        <div class="monthly-controls">
+        <div class="controls-bar">
           <div class="seg-control">
-            <button class="seg-btn ${filter === 'all' ? 'active' : ''}" data-filter="all" type="button">전체</button>
-            <button class="seg-btn ${filter === 'gratitude' ? 'active' : ''}" data-filter="gratitude" type="button">🙏 감사 한 줄</button>
-            <button class="seg-btn ${filter === 'havruta' ? 'active' : ''}" data-filter="havruta" type="button">📖 하브루타·구상</button>
+            <button class="seg-btn ${filter === 'all' ? 'active' : ''}" data-mfilter="all" type="button">전체</button>
+            <button class="seg-btn ${filter === 'm1' ? 'active' : ''}" data-mfilter="m1" type="button">${escapeHtml(t1)}</button>
+            <button class="seg-btn ${filter === 'm2' ? 'active' : ''}" data-mfilter="m2" type="button">${escapeHtml(t2)}</button>
           </div>
-          <span style="font-size:0.8rem;color:var(--text-muted);font-weight:600;">총 ${entries.length}일의 기록</span>
+          <span style="font-size:0.78rem;color:var(--text-muted);font-weight:700;">총 ${entries.length}일</span>
         </div>
         <div class="archive-list">
-          ${cards || '<div class="empty-state">아직 작성된 메모가 없습니다.<br>하루 루틴 하단 메모 칸에 짧은 한 줄을 남겨보세요!</div>'}
+          ${cards || '<div class="empty-state">아직 작성된 메모가 없습니다.<br>오늘 체크 화면 아래의 감사·메모 칸에 짧은 한 줄을 남겨보세요!</div>'}
         </div>
       `;
 
-      main.querySelectorAll('.seg-btn').forEach(btn => {
-        btn.onclick = () => { state.memoFilter = btn.dataset.filter; render(); };
+      main.querySelectorAll('[data-mfilter]').forEach(btn => {
+        btn.onclick = () => { state.memoFilter = btn.dataset.mfilter; render(); };
       });
       main.querySelectorAll('[data-jump]').forEach(btn => {
         btn.onclick = () => {
           state.selectedDate = btn.dataset.jump;
-          state.activeTab = 'me';
+          state.nav = 'daily';
           render();
         };
       });
     }
 
+    /* ==================== SETTINGS MODAL ==================== */
     function renderSettings() {
       const body = document.getElementById('settingsBody');
-      const scope = state.settingsScope;
-      const items = store.config.routines[scope] || [];
+      const sTab = state.settingsTab;
+      const tabs = store.config.tabs;
+      if (!state.settingsRoutineTab || !tabs.some(t => t.id === state.settingsRoutineTab)) {
+        state.settingsRoutineTab = tabs[0]?.id || '';
+      }
 
-      body.innerHTML = `
-        <div class="form-group">
-          <label>상단 제목 및 탭 이름 바꾸기 (공유받은 분도 자유롭게 수정 가능)</label>
-          <input class="input" id="cfgAppTitle" value="${escapeHtml(store.config.appTitle)}" placeholder="앱 제목" />
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
-            <input class="input" id="cfgTabMe" value="${escapeHtml(store.config.tabNames.me)}" placeholder="첫 번째 탭 이름" />
-            <input class="input" id="cfgTabKids" value="${escapeHtml(store.config.tabNames.kids)}" placeholder="두 번째 탭 이름" />
-          </div>
-          <button class="btn btn-primary" id="saveNamesBtn" type="button" style="align-self:flex-end;margin-top:4px;">이름 저장</button>
-        </div>
-
-        <hr style="border:none;border-top:1px solid var(--border);margin:0;" />
-
-        <div class="form-group">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <label style="margin:0;">루틴 항목 관리</label>
-            <div class="seg-control">
-              <button class="seg-btn ${scope === 'me' ? 'active' : ''}" data-cfg-scope="me" type="button">${escapeHtml(store.config.tabNames.me)}</button>
-              <button class="seg-btn ${scope === 'kids' ? 'active' : ''}" data-cfg-scope="kids" type="button">${escapeHtml(store.config.tabNames.kids)}</button>
+      let content = '';
+      if (sTab === 'general') {
+        content = `
+          <div class="form-group">
+            <label>건강 · 식단 모드 원터치 전환 (기존 기록 유지)</label>
+            <div class="choice-grid">
+              <button class="choice-card ${store.config.dietMode === 'normal' ? 'selected' : ''}" id="setDietNormal" type="button">
+                <strong>🥗 일반 건강식단</strong>
+                <span>혈당·컨디션·균형 식사</span>
+              </button>
+              <button class="choice-card ${store.config.dietMode === 'diet' ? 'selected' : ''}" id="setDietFocus" type="button">
+                <strong>🔥 다이어트 집중</strong>
+                <span>공복·정제탄수 절제·체중 체크</span>
+              </button>
             </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
-            ${items.map((item, idx) => `
-              <div class="edit-row">
-                <div class="edit-row-info">
-                  <div class="edit-row-title">${escapeHtml(item.label)}</div>
-                  <div class="edit-row-meta">${item.type === 'core' ? '매일 코어' : '요일 순환'} · ${escapeHtml(item.category || '기타')}${item.days?.length ? ' · ' + item.days.map(d => DAYS_KR[d]).join(',') : ''}</div>
+          <div class="form-group">
+            <label>상단 제목 · 부제목 & 메모 칸 이름</label>
+            <input class="input" id="cfgTitle" value="${escapeHtml(store.config.appTitle)}" placeholder="앱 제목" />
+            <input class="input" id="cfgSub" value="${escapeHtml(store.config.appSubtitle)}" placeholder="부제목" />
+            <input class="input" id="cfgM1" value="${escapeHtml(store.config.memoTitles.m1)}" placeholder="첫 번째 메모 칸 이름" />
+            <input class="input" id="cfgM2" value="${escapeHtml(store.config.memoTitles.m2)}" placeholder="두 번째 메모 칸 이름" />
+            <button class="btn btn-primary" id="saveGeneralBtn" type="button" style="align-self:flex-end;">기본 설정 저장</button>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:0;" />
+
+          <div class="form-group">
+            <label>라이프스타일 기본 구성 다시 고르기</label>
+            <button class="btn" id="reopenOnboardBtn" type="button">✨ 나만의 일상 / 아이와 함께 프리셋 다시 선택</button>
+          </div>
+        `;
+      } else if (sTab === 'tabs') {
+        content = `
+          <div class="form-group">
+            <label>탭(영역) 이름 수정 · 순서 변경 · 삭제</label>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${tabs.map((t, idx) => `
+                <div class="edit-row">
+                  <div class="edit-row-head">
+                    <input class="input" data-tab-rename="${escapeHtml(t.id)}" value="${escapeHtml(t.name)}" style="flex:1;" />
+                    <button class="btn btn-sm" data-tab-up="${idx}" type="button" ${idx === 0 ? 'disabled' : ''}>▲</button>
+                    <button class="btn btn-sm" data-tab-down="${idx}" type="button" ${idx === tabs.length - 1 ? 'disabled' : ''}>▼</button>
+                    <button class="btn btn-sm btn-danger" data-tab-del="${escapeHtml(t.id)}" type="button" ${tabs.length <= 1 ? 'disabled' : ''}>삭제</button>
+                  </div>
                 </div>
-                <button class="btn btn-danger" data-del-idx="${idx}" type="button" style="padding:5px 9px;font-size:0.76rem;">삭제</button>
-              </div>
-            `).join('')}
+              `).join('')}
+            </div>
+            <button class="btn btn-primary" id="saveTabNamesBtn" type="button" style="align-self:flex-end;">탭 이름 저장</button>
           </div>
-        </div>
 
-        <div class="form-group" style="background:var(--bg);padding:12px;border-radius:12px;border:1px solid var(--border);">
-          <label>+ 새 루틴 항목 추가 (${escapeHtml(store.config.tabNames[scope])})</label>
-          <input class="input" id="newLabel" placeholder="항목 이름 (예: 영어 쉐도잉 10분)" />
-          <input class="input" id="newSub" placeholder="보조 설명 (선택)" />
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <input class="input" id="newCat" placeholder="카테고리 (예: 자기계발)" />
-            <select class="input" id="newType">
-              <option value="core">매일 최소 코어</option>
-              <option value="flex">요일 순환 · 여유</option>
+          <div class="form-group" style="background:var(--bg);padding:12px;border-radius:12px;border:1px solid var(--border);">
+            <label>+ 새 탭 추가 (예: 💰 재정 · 가계부, 💼 사이드 프로젝트)</label>
+            <div style="display:flex;gap:8px;">
+              <input class="input" id="newTabName" placeholder="새 탭 이름 입력" style="flex:1;" />
+              <button class="btn btn-primary" id="addTabBtn" type="button">추가</button>
+            </div>
+          </div>
+        `;
+      } else if (sTab === 'routines') {
+        const curTabId = state.settingsRoutineTab;
+        const tabItems = store.config.routines.filter(r => r.tabId === curTabId);
+        content = `
+          <div class="sub-tabs" style="margin-bottom:4px;">
+            ${tabs.map(t => `<button class="sub-tab-btn ${curTabId === t.id ? 'active' : ''}" data-srtab="${escapeHtml(t.id)}" type="button">${escapeHtml(t.name)}</button>`).join('')}
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${tabItems.length ? tabItems.map((item, idx) => {
+              const isEdit = state.editingItemId === item.id;
+              if (isEdit) {
+                return `
+                  <div class="edit-row" style="background:#fff;border-color:var(--primary);">
+                    <input class="input" id="edLabel" value="${escapeHtml(item.label)}" placeholder="항목 이름" />
+                    <input class="input" id="edSub" value="${escapeHtml(item.sub || '')}" placeholder="보조 설명" />
+                    <div class="plan-grid-2">
+                      <select class="input" id="edTab">
+                        ${tabs.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === item.tabId ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
+                      </select>
+                      <select class="input" id="edType">
+                        <option value="core" ${item.type === 'core' ? 'selected' : ''}>매일 핵심 루틴</option>
+                        <option value="flex" ${item.type !== 'core' ? 'selected' : ''}>요일 순환 · 여유</option>
+                      </select>
+                    </div>
+                    <div class="day-chips" id="edDays">
+                      ${DAYS_KR.map((d, di) => `<label class="day-chip"><input type="checkbox" value="${di}" ${item.days?.includes(di) ? 'checked' : ''} /> ${d}</label>`).join('')}
+                    </div>
+                    <div style="display:flex;gap:6px;justify-content:flex-end;">
+                      <button class="btn btn-sm" id="cancelEditItemBtn" type="button">취소</button>
+                      <button class="btn btn-sm btn-primary" data-save-item="${escapeHtml(item.id)}" type="button">수정 완료</button>
+                    </div>
+                  </div>
+                `;
+              }
+              return `
+                <div class="edit-row">
+                  <div class="edit-row-head">
+                    <div style="flex:1;min-width:0;">
+                      <div class="edit-row-title">${escapeHtml(item.label)}</div>
+                      <div class="edit-row-meta">${item.type === 'core' ? '매일 핵심' : '요일 순환'}${item.days?.length ? ' · ' + item.days.map(d => DAYS_KR[d]).join(',') : ''}</div>
+                    </div>
+                    <div style="display:flex;gap:4px;">
+                      <button class="btn btn-sm" data-move-item="${escapeHtml(item.id)}" data-dir="-1" type="button" ${idx === 0 ? 'disabled' : ''}>▲</button>
+                      <button class="btn btn-sm" data-move-item="${escapeHtml(item.id)}" data-dir="1" type="button" ${idx === tabItems.length - 1 ? 'disabled' : ''}>▼</button>
+                      <button class="btn btn-sm" data-edit-item="${escapeHtml(item.id)}" type="button">수정</button>
+                      <button class="btn btn-sm btn-danger" data-del-item="${escapeHtml(item.id)}" type="button">삭제</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div class="empty-state">이 탭에 항목이 없습니다. 아래에서 새 항목을 추가해 주세요.</div>'}
+          </div>
+
+          <div class="form-group" style="background:var(--bg);padding:12px;border-radius:12px;border:1px solid var(--border);">
+            <label>+ 이 탭에 새 루틴 항목 추가</label>
+            <input class="input" id="newItemLabel" placeholder="항목 이름 (예: 영어 쉐도잉 15분)" />
+            <input class="input" id="newItemSub" placeholder="보조 설명 · 최소선 팁 (선택)" />
+            <select class="input" id="newItemType">
+              <option value="core">매일 핵심 루틴</option>
+              <option value="flex">요일 순환 · 여유 루틴</option>
             </select>
+            <div class="day-chips" id="newItemDays">
+              ${DAYS_KR.map((d, di) => `<label class="day-chip"><input type="checkbox" value="${di}" /> ${d}</label>`).join('')}
+            </div>
+            <button class="btn btn-primary" id="addRoutineItemBtn" type="button">항목 추가</button>
           </div>
-          <div class="day-chips" id="newDaysWrap">
-            ${DAYS_KR.map((d, i) => `<label class="day-chip"><input type="checkbox" value="${i}" /> ${d}</label>`).join('')}
+        `;
+      } else {
+        content = `
+          <div class="form-group">
+            <label>☁️ 클라우드 동기화 상태</label>
+            <div class="edit-row">
+              <div style="font-size:0.84rem;">
+                ${currentUser
+                  ? `<strong>${escapeHtml(currentUser.displayName || currentUser.email)}</strong> 계정으로 자동 동기화 중입니다.`
+                  : '현재 이 기기에만 저장 중입니다. 상단의 <strong>☁️ 구글 로그인</strong>을 누르면 모든 기기에서 자동 동기화됩니다.'}
+              </div>
+              ${currentUser ? `<button class="btn btn-primary btn-sm" id="manualSyncBtn" type="button" style="align-self:flex-start;">지금 바로 동기화</button>` : ''}
+            </div>
           </div>
-          <button class="btn btn-primary" id="addItemBtn" type="button">항목 추가하기</button>
-        </div>
 
-        <hr style="border:none;border-top:1px solid var(--border);margin:0;" />
-
-        <div class="form-group">
-          <label>데이터 백업 · 복원 (기기 내부 저장 보호용)</label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button class="btn" id="exportBtn" type="button">💾 백업 파일 저장</button>
-            <label class="btn" style="cursor:pointer;">
-              📂 백업 불러오기
-              <input type="file" id="importInput" accept=".json" style="display:none;" />
-            </label>
-            <button class="btn btn-danger" id="resetBtn" type="button">기본 항목 초기화</button>
+          <div class="form-group">
+            <label>💾 파일 백업 및 복원 (JSON)</label>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn" id="exportJsonBtn" type="button">💾 백업 파일 내려받기</button>
+              <label class="btn" style="cursor:pointer;">
+                📂 백업 파일 불러오기
+                <input type="file" id="importJsonInput" accept=".json" style="display:none;" />
+              </label>
+            </div>
           </div>
+        `;
+      }
+
+      body.innerHTML = `
+        <div class="seg-control" style="width:100%;justify-content:space-between;">
+          <button class="seg-btn ${sTab === 'general' ? 'active' : ''}" data-stab="general" type="button" style="flex:1;">기본·식단</button>
+          <button class="seg-btn ${sTab === 'tabs' ? 'active' : ''}" data-stab="tabs" type="button" style="flex:1;">탭 편집</button>
+          <button class="seg-btn ${sTab === 'routines' ? 'active' : ''}" data-stab="routines" type="button" style="flex:1;">항목 편집</button>
+          <button class="seg-btn ${sTab === 'backup' ? 'active' : ''}" data-stab="backup" type="button" style="flex:1;">동기화·백업</button>
         </div>
+        ${content}
       `;
 
-      document.getElementById('saveNamesBtn').onclick = () => {
-        store.config.appTitle = document.getElementById('cfgAppTitle').value.trim() || DEFAULT_CONFIG.appTitle;
-        store.config.tabNames.me = document.getElementById('cfgTabMe').value.trim() || DEFAULT_CONFIG.tabNames.me;
-        store.config.tabNames.kids = document.getElementById('cfgTabKids').value.trim() || DEFAULT_CONFIG.tabNames.kids;
-        saveData();
-        render();
-        renderSettings();
-        alert('이름이 저장되었습니다.');
-      };
-
-      body.querySelectorAll('[data-cfg-scope]').forEach(btn => {
-        btn.onclick = () => { state.settingsScope = btn.dataset.cfgScope; renderSettings(); };
+      body.querySelectorAll('[data-stab]').forEach(btn => {
+        btn.onclick = () => { state.settingsTab = btn.dataset.stab; state.editingItemId = null; renderSettings(); };
       });
 
-      body.querySelectorAll('[data-del-idx]').forEach(btn => {
-        btn.onclick = () => {
-          const idx = Number(btn.dataset.delIdx);
-          if (confirm('이 루틴 항목을 삭제할까요?')) {
-            store.config.routines[scope].splice(idx, 1);
-            saveData();
-            render();
-            renderSettings();
-          }
-        };
-      });
-
-      document.getElementById('addItemBtn').onclick = () => {
-        const label = document.getElementById('newLabel').value.trim();
-        if (!label) { alert('항목 이름을 입력해 주세요.'); return; }
-        const sub = document.getElementById('newSub').value.trim();
-        const category = document.getElementById('newCat').value.trim() || '루틴';
-        const type = document.getElementById('newType').value;
-        const days = Array.from(body.querySelectorAll('#newDaysWrap input:checked')).map(c => Number(c.value));
-        store.config.routines[scope].push({
-          id: 'c_' + Date.now(),
-          label,
-          sub,
-          category,
-          type,
-          days
-        });
-        saveData();
-        render();
-        renderSettings();
-      };
-
-      document.getElementById('exportBtn').onclick = () => {
-        const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `routine_backup_${getLocalDateStr()}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-      };
-
-      document.getElementById('importInput').onchange = (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const parsed = JSON.parse(reader.result);
-            if (!parsed.config || !parsed.records) throw new Error('형식 오류');
-            store = parsed;
-            saveData();
-            render();
-            renderSettings();
-            alert('백업 데이터를 성공적으로 불러왔습니다.');
-          } catch {
-            alert('올바른 백업 JSON 파일이 아닙니다.');
-          }
-        };
-        reader.readAsText(file);
-      };
-
-      document.getElementById('resetBtn').onclick = () => {
-        if (confirm('루틴 항목 구성을 처음 기본값으로 되돌릴까요? (기존 날짜별 기록은 유지됩니다)')) {
-          store.config = structuredClone(DEFAULT_CONFIG);
-          saveData();
+      // General tab handlers
+      if (sTab === 'general') {
+        const applyDiet = (mode) => {
+          if (store.config.dietMode === mode) return;
+          store.config.dietMode = mode;
+          const healthTabId = store.config.tabs.some(t => t.id === 'health') ? 'health' : store.config.tabs[0].id;
+          // Remove old preset diet items and add new ones
+          store.config.routines = store.config.routines.filter(r => r.tag !== 'diet');
+          const newDiet = getDietRoutines(mode).map(r => ({ ...r, tabId: healthTabId }));
+          // Insert after last health item
+          let lastHealthIdx = -1;
+          store.config.routines.forEach((r, i) => { if (r.tabId === healthTabId) lastHealthIdx = i; });
+          store.config.routines.splice(lastHealthIdx + 1, 0, ...newDiet);
+          saveStore();
           render();
           renderSettings();
-        }
+          alert(mode === 'diet' ? '🔥 다이어트 집중 식단 항목으로 전환되었습니다.' : '🥗 일반 건강식단 항목으로 전환되었습니다.');
+        };
+        document.getElementById('setDietNormal').onclick = () => applyDiet('normal');
+        document.getElementById('setDietFocus').onclick = () => applyDiet('diet');
+        document.getElementById('saveGeneralBtn').onclick = () => {
+          store.config.appTitle = document.getElementById('cfgTitle').value.trim() || '🌾 오늘의 만나';
+          store.config.appSubtitle = document.getElementById('cfgSub').value.trim();
+          store.config.memoTitles.m1 = document.getElementById('cfgM1').value.trim() || '🙏 오늘의 감사 3가지';
+          store.config.memoTitles.m2 = document.getElementById('cfgM2').value.trim() || '💡 생각 · 메모';
+          saveStore();
+          render();
+          alert('기본 설정이 저장되었습니다.');
+        };
+        document.getElementById('reopenOnboardBtn').onclick = () => {
+          closeSettings();
+          openOnboarding(true);
+        };
+      }
+
+      // Tabs editor handlers
+      if (sTab === 'tabs') {
+        document.getElementById('saveTabNamesBtn').onclick = () => {
+          body.querySelectorAll('[data-tab-rename]').forEach(inp => {
+            const tab = store.config.tabs.find(t => t.id === inp.dataset.tabRename);
+            if (tab && inp.value.trim()) tab.name = inp.value.trim();
+          });
+          saveStore();
+          render();
+          renderSettings();
+          alert('탭 이름이 저장되었습니다.');
+        };
+        body.querySelectorAll('[data-tab-up]').forEach(btn => {
+          btn.onclick = () => {
+            const idx = Number(btn.dataset.tabUp);
+            if (idx <= 0) return;
+            [store.config.tabs[idx - 1], store.config.tabs[idx]] = [store.config.tabs[idx], store.config.tabs[idx - 1]];
+            saveStore(); render(); renderSettings();
+          };
+        });
+        body.querySelectorAll('[data-tab-down]').forEach(btn => {
+          btn.onclick = () => {
+            const idx = Number(btn.dataset.tabDown);
+            if (idx >= store.config.tabs.length - 1) return;
+            [store.config.tabs[idx + 1], store.config.tabs[idx]] = [store.config.tabs[idx], store.config.tabs[idx + 1]];
+            saveStore(); render(); renderSettings();
+          };
+        });
+        body.querySelectorAll('[data-tab-del]').forEach(btn => {
+          btn.onclick = () => {
+            const tid = btn.dataset.tabDel;
+            if (store.config.tabs.length <= 1) return;
+            if (!confirm('이 탭과 탭 안의 루틴 항목을 삭제할까요? (기존 날짜 기록 데이터는 유지됩니다)')) return;
+            store.config.tabs = store.config.tabs.filter(t => t.id !== tid);
+            store.config.routines = store.config.routines.filter(r => r.tabId !== tid);
+            saveStore(); render(); renderSettings();
+          };
+        });
+        document.getElementById('addTabBtn').onclick = () => {
+          const name = document.getElementById('newTabName').value.trim();
+          if (!name) return alert('새 탭 이름을 입력해 주세요.');
+          store.config.tabs.push({ id: 'tab_' + Date.now(), name });
+          saveStore(); render(); renderSettings();
+        };
+      }
+
+      // Routines editor handlers
+      if (sTab === 'routines') {
+        body.querySelectorAll('[data-srtab]').forEach(btn => {
+          btn.onclick = () => { state.settingsRoutineTab = btn.dataset.srtab; state.editingItemId = null; renderSettings(); };
+        });
+        body.querySelectorAll('[data-edit-item]').forEach(btn => {
+          btn.onclick = () => { state.editingItemId = btn.dataset.editItem; renderSettings(); };
+        });
+        const cancelBtn = document.getElementById('cancelEditItemBtn');
+        if (cancelBtn) cancelBtn.onclick = () => { state.editingItemId = null; renderSettings(); };
+
+        body.querySelectorAll('[data-save-item]').forEach(btn => {
+          btn.onclick = () => {
+            const item = store.config.routines.find(r => r.id === btn.dataset.saveItem);
+            if (!item) return;
+            const label = document.getElementById('edLabel').value.trim();
+            if (!label) return alert('항목 이름을 입력해 주세요.');
+            item.label = label;
+            item.sub = document.getElementById('edSub').value.trim();
+            item.tabId = document.getElementById('edTab').value;
+            item.type = document.getElementById('edType').value;
+            item.days = Array.from(body.querySelectorAll('#edDays input:checked')).map(c => Number(c.value));
+            state.editingItemId = null;
+            saveStore(); render(); renderSettings();
+          };
+        });
+        body.querySelectorAll('[data-move-item]').forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.dataset.moveItem;
+            const dir = Number(btn.dataset.dir);
+            const curTabId = state.settingsRoutineTab;
+            const indices = [];
+            store.config.routines.forEach((r, i) => { if (r.tabId === curTabId) indices.push(i); });
+            const pos = indices.findIndex(i => store.config.routines[i].id === id);
+            const targetPos = pos + dir;
+            if (targetPos < 0 || targetPos >= indices.length) return;
+            const a = indices[pos], b = indices[targetPos];
+            [store.config.routines[a], store.config.routines[b]] = [store.config.routines[b], store.config.routines[a]];
+            saveStore(); render(); renderSettings();
+          };
+        });
+        body.querySelectorAll('[data-del-item]').forEach(btn => {
+          btn.onclick = () => {
+            if (!confirm('이 루틴 항목을 삭제할까요?')) return;
+            store.config.routines = store.config.routines.filter(r => r.id !== btn.dataset.delItem);
+            saveStore(); render(); renderSettings();
+          };
+        });
+        document.getElementById('addRoutineItemBtn').onclick = () => {
+          const label = document.getElementById('newItemLabel').value.trim();
+          if (!label) return alert('항목 이름을 입력해 주세요.');
+          const days = Array.from(body.querySelectorAll('#newItemDays input:checked')).map(c => Number(c.value));
+          store.config.routines.push({
+            id: 'r_' + Date.now(),
+            tabId: state.settingsRoutineTab,
+            label,
+            sub: document.getElementById('newItemSub').value.trim(),
+            type: document.getElementById('newItemType').value,
+            days
+          });
+          saveStore(); render(); renderSettings();
+        };
+      }
+
+      // Backup tab handlers
+      if (sTab === 'backup') {
+        const msBtn = document.getElementById('manualSyncBtn');
+        if (msBtn) msBtn.onclick = () => { saveStore({ immediateCloud: true }); };
+        document.getElementById('exportJsonBtn').onclick = () => {
+          const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `manna_today_backup_${getLocalDateStr()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+        document.getElementById('importJsonInput').onchange = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (!parsed.config || !parsed.records) throw new Error('invalid');
+              store = normalizeStore(parsed);
+              store.config.onboarded = true;
+              saveStore({ immediateCloud: true });
+              render(); renderSettings();
+              alert('백업 데이터를 불러왔습니다.');
+            } catch {
+              alert('올바른 백업 JSON 파일이 아닙니다.');
+            }
+          };
+          reader.readAsText(file);
+        };
+      }
+    }
+
+    /* ==================== ONBOARDING MODAL ==================== */
+    function openOnboarding(isReset = false) {
+      state.onboardLifestyle = store.config.lifestyle || 'solo';
+      state.onboardDiet = store.config.dietMode || 'normal';
+      const modal = document.getElementById('onboardingModal');
+      const renderOnboard = () => {
+        document.getElementById('onboardingBody').innerHTML = `
+          <p style="margin:0;font-size:0.85rem;color:var(--text-muted);">
+            나에게 맞는 시작 구성을 골라주세요. 시작한 뒤에도 <strong>⚙️ 편집</strong>에서 모든 탭과 항목을 자유롭게 바꿀 수 있습니다.
+          </p>
+          <div class="form-group">
+            <label>1. 현재 나의 라이프스타일은?</label>
+            <div class="choice-grid">
+              <button class="choice-card ${state.onboardLifestyle === 'solo' ? 'selected' : ''}" data-ob-life="solo" type="button">
+                <strong>🙋‍♀️ 나만의 일상</strong>
+                <span>미혼 · 1인 · 부부 중심 생활</span>
+              </button>
+              <button class="choice-card ${state.onboardLifestyle === 'family' ? 'selected' : ''}" data-ob-life="family" type="button">
+                <strong>👨‍👩‍👧‍👦 아이와 함께</strong>
+                <span>가정 · 독서·배움·하브루타 포함</span>
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>2. 건강 · 식단 관리 방향은?</label>
+            <div class="choice-grid">
+              <button class="choice-card ${state.onboardDiet === 'normal' ? 'selected' : ''}" data-ob-diet="normal" type="button">
+                <strong>🥗 일반 건강식단</strong>
+                <span>체중 유지 · 혈당·컨디션 관리</span>
+              </button>
+              <button class="choice-card ${state.onboardDiet === 'diet' ? 'selected' : ''}" data-ob-diet="diet" type="button">
+                <strong>🔥 다이어트 집중</strong>
+                <span>공복 유지 · 정제탄수 절제 · 체중 체크</span>
+              </button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+            ${isReset ? `<button class="btn" id="cancelOnboardBtn" type="button">취소</button>` : ''}
+            <button class="btn btn-primary" id="applyOnboardBtn" type="button">이 구성으로 시작하기</button>
+          </div>
+        `;
+        document.querySelectorAll('[data-ob-life]').forEach(b => {
+          b.onclick = () => { state.onboardLifestyle = b.dataset.obLife; renderOnboard(); };
+        });
+        document.querySelectorAll('[data-ob-diet]').forEach(b => {
+          b.onclick = () => { state.onboardDiet = b.dataset.obDiet; renderOnboard(); };
+        });
+        const cancelB = document.getElementById('cancelOnboardBtn');
+        if (cancelB) cancelB.onclick = () => modal.classList.remove('open');
+        document.getElementById('applyOnboardBtn').onclick = () => {
+          if (isReset && !confirm('선택한 프리셋으로 기본 탭과 루틴 항목을 재구성할까요? (기존에 체크한 날짜별 기록과 메모는 유지됩니다)')) return;
+          const fresh = buildPresetConfig(state.onboardLifestyle, state.onboardDiet);
+          fresh.onboarded = true;
+          store.config = fresh;
+          state.dailyTab = 'all';
+          saveStore({ immediateCloud: true });
+          modal.classList.remove('open');
+          render();
+        };
       };
+      renderOnboard();
+      modal.classList.add('open');
+    }
+
+    function openSettings() {
+      state.editingItemId = null;
+      renderSettings();
+      document.getElementById('settingsModal').classList.add('open');
+    }
+    function closeSettings() {
+      document.getElementById('settingsModal').classList.remove('open');
     }
 
     function render() {
-      updateHeaderAndTabs();
-      if (state.activeTab === 'me') renderDailyView('me');
-      else if (state.activeTab === 'kids') renderDailyView('kids');
-      else if (state.activeTab === 'monthly') renderMonthlyView();
-      else renderMemosView();
+      updateHeader();
+      if (state.nav === 'daily') renderDaily();
+      else if (state.nav === 'monthly') renderMonthly();
+      else if (state.nav === 'planning') renderPlanning();
+      else renderMemos();
     }
 
-    document.getElementById('mainTabs').addEventListener('click', (e) => {
-      const btn = e.target.closest('.tab-btn');
+    document.getElementById('mainNav').addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-btn');
       if (!btn) return;
-      state.activeTab = btn.dataset.tab;
+      state.nav = btn.dataset.nav;
       render();
     });
 
-    const modal = document.getElementById('settingsModal');
-    document.getElementById('openSettingsBtn').onclick = () => {
-      renderSettings();
-      modal.classList.add('open');
-    };
-    document.getElementById('closeSettingsBtn').onclick = () => modal.classList.remove('open');
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+    document.getElementById('openSettingsBtn').onclick = openSettings;
+    document.getElementById('closeSettingsBtn').onclick = closeSettings;
+    document.getElementById('settingsModal').addEventListener('click', (e) => {
+      if (e.target.id === 'settingsModal') closeSettings();
+    });
 
+    renderAuthArea();
     render();
+    if (!store.config.onboarded) {
+      openOnboarding(false);
+    }
   </script>
 </body>
 </html>
