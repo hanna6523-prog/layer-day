@@ -1,0 +1,20 @@
+{
+  "name": "만나투데이 · 매일의 기록",
+  "short_name": "만나투데이",
+  "description": "오늘을 만나고, 하루를 적는 개인 루틴·독서·묵상 기록장",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FBF8F3",
+  "theme_color": "#2F4536",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
