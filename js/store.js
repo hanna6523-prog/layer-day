@@ -1,7 +1,10 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { DECOR_ITEMS, DEFAULT_ROUTINES_BY_FLOOR, FLOOR_ORDER, PET_TYPES, ROOF_ITEMS, buildPreset, getPlantStage, itemObj, makeDefaultRoom, roofItemObj } from './config.js';
+import {
+  DECOR_ITEMS, DEFAULT_HOME_TIPS, DEFAULT_ROUTINES_BY_FLOOR, FLOOR_ORDER, PET_TYPES,
+  ROOF_ITEMS, buildPreset, getPlantStage, itemObj, makeDefaultRoom, roofItemObj
+} from './config.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDPTUbknQY_kMc9BgMJ-kZwEhHh3K7ofR0',
@@ -19,7 +22,7 @@ export const db = getFirestore(app);
 export const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
-const LOCAL_KEY = 'layer_day_v6';
+const LOCAL_KEY = 'layer_day_v7';
 const DAILY_COIN_CAP = 150;
 
 export const getLocalDateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -42,8 +45,35 @@ export function playDing() {
   } catch {}
 }
 
+// 구버전 고정 slots → 자유 드래그 placed 배열 자동 변환
+function migrateRoomPlaced(floorId, roomObj, plantsMap, petsMap) {
+  if (Array.isArray(roomObj?.placed)) return roomObj;
+  const fresh = makeDefaultRoom(floorId);
+  if (!roomObj?.slots) return { mood: roomObj?.mood || fresh.mood, placed: fresh.placed };
+
+  const zoneCoords = {
+    rug: { x: 50, y: 15, z: 1 },
+    large: { x: 63, y: 33, z: 2 },
+    sub: { x: 37, y: 31, z: 3 },
+    center: { x: 50, y: 20, z: 4 },
+    lamp: { x: 75, y: 28, z: 5 },
+    ceiling: { x: 50, y: 66, z: 6 },
+    wallL: { x: 31, y: 52, z: 2 },
+    wallR: { x: 72, y: 54, z: 2 }
+  };
+  const placed = [];
+  Object.entries(roomObj.slots).forEach(([zone, val]) => {
+    if (!val?.itemId) return;
+    const c = zoneCoords[zone] || { x: 50, y: 25, z: 3 };
+    placed.push({ id: genId('ob'), kind: 'item', itemId: val.itemId, x: c.x, y: c.y, scale: 1.0, flip: Boolean(val.flip), z: c.z });
+  });
+  if (plantsMap?.[floorId]) placed.push({ id: genId('pl'), kind: 'plant', itemId: plantsMap[floorId].type || 'monstera', x: 30, y: 24, scale: 0.95, flip: false, z: 5 });
+  if (petsMap?.[floorId]) placed.push({ id: genId('pt'), kind: 'pet', itemId: petsMap[floorId], x: 62, y: 15, scale: 0.95, flip: false, z: 6 });
+  return { mood: roomObj.mood || null, placed: placed.length ? placed : fresh.placed };
+}
+
 export function createEmptyStore() {
-  return { schemaVersion: 6, updatedAt: 0, ...buildPreset(), daysByMonth: {}, notesByMonth: {}, books: {}, mailbox: [], expensesByMonth: {} };
+  return { schemaVersion: 7, updatedAt: 0, ...buildPreset(), daysByMonth: {}, notesByMonth: {}, books: {}, mailbox: [], expensesByMonth: {} };
 }
 
 function hydrateStore(rawObj) {
@@ -58,21 +88,27 @@ function hydrateStore(rawObj) {
       unlockedRoof: Array.from(new Set([...base.decor.unlockedRoof, ...(rawObj.decor?.unlockedRoof || [])])),
       unlockedPets: Array.from(new Set([...base.decor.unlockedPets, ...(rawObj.decor?.unlockedPets || [])])),
       rooftop: { ...base.decor.rooftop, ...(rawObj.decor?.rooftop || {}), slots: { ...base.decor.rooftop.slots, ...(rawObj.decor?.rooftop?.slots || {}) } },
-      rooms: { ...base.decor.rooms, ...(rawObj.decor?.rooms || {}) },
+      rooms: { ...(rawObj.decor?.rooms || {}) },
       claimedBoxes: rawObj.decor?.claimedBoxes || {},
-      bonusClaims: rawObj.decor?.bonusClaims || {}
+      bonusClaims: rawObj.decor?.bonusClaims || {},
+      plants: rawObj.decor?.plants || base.decor.plants
     },
+    homeTips: Array.isArray(rawObj.homeTips) && rawObj.homeTips.length ? rawObj.homeTips : [...DEFAULT_HOME_TIPS],
+    customQuotes: Array.isArray(rawObj.customQuotes) ? rawObj.customQuotes : [],
+    customHobbies: Array.isArray(rawObj.customHobbies) ? rawObj.customHobbies : [],
     daysByMonth: rawObj.daysByMonth || {}, notesByMonth: rawObj.notesByMonth || {},
     books: rawObj.books || {}, mailbox: rawObj.mailbox || [],
     expensesByMonth: rawObj.expensesByMonth || {}, prayers: rawObj.prayers || []
   };
-  FLOOR_ORDER.forEach(fid => { if (!merged.decor.rooms[fid]?.slots) merged.decor.rooms[fid] = makeDefaultRoom(fid); });
+  FLOOR_ORDER.forEach(fid => {
+    merged.decor.rooms[fid] = migrateRoomPlaced(fid, merged.decor.rooms[fid], merged.decor.plants, rawObj.decor?.activePetByFloor || {});
+  });
   return merged;
 }
 
 function loadLocal() {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY) || localStorage.getItem('layer_day_v5');
+    const raw = localStorage.getItem(LOCAL_KEY) || localStorage.getItem('layer_day_v6') || localStorage.getItem('layer_day_v5');
     if (raw) return hydrateStore(JSON.parse(raw));
   } catch {}
   return createEmptyStore();
@@ -80,12 +116,11 @@ function loadLocal() {
 
 export let store = loadLocal();
 export let currentUser = null;
-let onSyncBadge = () => {}, onRemoteUpdate = () => {}, onToast = () => {};
+let onSyncBadge = () => {}, onToast = () => {};
 let cfgTimer = null;
 
-export function bindStoreCallbacks({ syncBadge, remoteUpdate, toast }) {
+export function bindStoreCallbacks({ syncBadge, toast }) {
   if (syncBadge) onSyncBadge = syncBadge;
-  if (remoteUpdate) onRemoteUpdate = remoteUpdate;
   if (toast) onToast = toast;
 }
 
@@ -184,7 +219,7 @@ export function waterPlant(floorId) {
   if (floorId === 'RF') {
     d.rooftop.water = (d.rooftop.water || 0) + 1;
     playDing(); saveConfig({ immediate: true });
-    onToast(`🌻 옥상정원에 물을 줬어요! (${d.rooftop.water}💧)`);
+    onToast(`🌻 옥상 정원에 물을 줬어요! (${d.rooftop.water}💧)`);
     return d.rooftop.water;
   }
   if (!d.plants[floorId]) d.plants[floorId] = { type: 'monstera', water: 0 };
@@ -215,6 +250,65 @@ export function buyDecorItem(kind, id) {
   return true;
 }
 
+// 살림팁 / 나만의 명언 / 나만의 취미 CRUD
+export function addHomeTip(cat, text) {
+  if (!text.trim()) return;
+  store.homeTips.unshift({ id: genId('ht'), cat, text: text.trim(), fav: false });
+  saveConfig({ immediate: true });
+}
+export function toggleHomeTipFav(id) {
+  const t = store.homeTips.find(x => x.id === id);
+  if (t) { t.fav = !t.fav; saveConfig({ immediate: true }); }
+}
+export function deleteHomeTip(id) {
+  store.homeTips = store.homeTips.filter(x => x.id !== id);
+  saveConfig({ immediate: true });
+}
+export function addCustomQuote(text, src) {
+  if (!text.trim()) return;
+  store.customQuotes.unshift({ id: genId('cq'), ko: text.trim(), src: (src || '나의 문장').trim() });
+  saveConfig({ immediate: true });
+}
+export function deleteCustomQuote(id) {
+  store.customQuotes = store.customQuotes.filter(x => x.id !== id);
+  saveConfig({ immediate: true });
+}
+export function addCustomHobby(name) {
+  const v = (name || '').trim();
+  if (!v) return;
+  if (!store.customHobbies.includes(v)) store.customHobbies.push(v);
+  saveConfig({ immediate: true });
+}
+export function deleteCustomHobby(name) {
+  store.customHobbies = store.customHobbies.filter(x => x !== name);
+  saveConfig({ immediate: true });
+}
+
+// 방 꾸미기 비우기 & 전체 초기화
+export function clearRoomDecor(floorId) {
+  if (store.decor.rooms[floorId]) store.decor.rooms[floorId].placed = [];
+  saveConfig({ immediate: true });
+}
+export async function resetAllData() {
+  try {
+    ['layer_day_v7', 'layer_day_v6', 'layer_day_v5', 'layer_day_v4'].forEach(k => localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k => k.startsWith('layer_day_gcal_ev_')).forEach(k => localStorage.removeItem(k));
+    sessionStorage.removeItem('layer_day_gcal_tok');
+  } catch {}
+  store = createEmptyStore();
+  store.updatedAt = Date.now();
+  persistLocal();
+  if (currentUser) {
+    try {
+      await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
+        schemaVersion: 7, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        digitalRules: store.digitalRules, prayers: [], homeTips: store.homeTips,
+        customQuotes: [], customHobbies: [], mailbox: [], expensesByMonth: {}, decor: store.decor
+      })));
+    } catch {}
+  }
+}
+
 export function addMailboxLetter({ date, stampId, text, mode }) {
   const entry = { id: genId('ml'), date, stampId, text: text.trim(), mode: mode || 'keep', createdAt: Date.now() };
   store.mailbox.unshift(entry);
@@ -231,7 +325,6 @@ export function addExpense({ date, catId, amount, memo, mood }) {
   rewardHabitAction({ floorId: '7F', kind: 'expense', dateStr: date });
   saveConfig({ immediate: true });
 }
-
 export function deleteExpense(date, exId) {
   const ym = getYM(date);
   if (!store.expensesByMonth[ym]) return;
@@ -249,41 +342,31 @@ export function countOpenedDays(ym) {
   return set.size;
 }
 
-// 주간(7일) / 월간(30일) 통합 건강 습관·소비·아이·우체통 분석
 export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const dates = [];
   for (let i = 0; i < daysCount; i++) dates.push(shiftDate(baseDate, -i));
   const floorHits = {}; let litDays = 0, bodyDays = 0, mindDays = 0, restDays = 0;
   const kidTotals = { health: 0, study: 0, art: 0, heart: 0 };
-
   dates.forEach(ds => {
-    const rec = getDayRec(ds);
-    const ax = getHealthAxesStatus(ds);
+    const rec = getDayRec(ds); const ax = getHealthAxesStatus(ds);
     if (ax.body) bodyDays++; if (ax.mind) mindDays++; if (ax.rest) restDays++;
     if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) litDays++;
     Object.entries(rec.checks || {}).forEach(([rid, st]) => {
-      if (st === 'O' || st === 'T') {
-        const rt = store.routines.find(x => x.id === rid);
-        if (rt) floorHits[rt.floorId] = (floorHits[rt.floorId] || 0) + 1;
-      }
+      if (st === 'O' || st === 'T') { const rt = store.routines.find(x => x.id === rid); if (rt) floorHits[rt.floorId] = (floorHits[rt.floorId] || 0) + 1; }
     });
     if ((rec.walkTier || 0) > 0) floorHits['3F'] = (floorHits['3F'] || 0) + 1;
-    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => {
-      if (v) { const pillar = k.split(':')[1]; if (kidTotals[pillar] !== undefined) kidTotals[pillar]++; }
-    });
+    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => { if (v) { const p = k.split(':')[1]; if (kidTotals[p] !== undefined) kidTotals[p]++; } });
   });
-
   const bestFloor = Object.entries(floorHits).sort((a, b) => b[1] - a[1])[0]?.[0] || '3F';
   const yms = Array.from(new Set(dates.map(getYM)));
   const exList = yms.flatMap(ym => store.expensesByMonth[ym] || []).filter(e => dates.includes(e.date));
   const totalSpend = exList.reduce((s, e) => s + (e.amount || 0), 0);
   const byCat = {}; exList.forEach(e => { byCat[e.catId] = (byCat[e.catId] || 0) + (e.amount || 0); });
   const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const goodSpendCnt = exList.filter(e => e.mood === 'good' || e.mood === 'need').length;
-  const goodSpendPct = exList.length ? Math.round((goodSpendCnt / exList.length) * 100) : 100;
+  const goodCnt = exList.filter(e => e.mood === 'good' || e.mood === 'need').length;
+  const goodSpendPct = exList.length ? Math.round((goodCnt / exList.length) * 100) : 100;
   const warmLetters = (store.mailbox || []).filter(m => dates.includes(m.date) && m.mode === 'keep');
-
-  return { daysCount, litDays, bodyDays, mindDays, restDays, bestFloor, floorHits, totalSpend, topCats, goodSpendPct, kidTotals, warmLetter: warmLetters[0] || null };
+  return { daysCount, litDays, bodyDays, mindDays, restDays, bestFloor, totalSpend, topCats, goodSpendPct, kidTotals, warmLetter: warmLetters[0] || null };
 }
 
 export function saveConfig({ immediate = false } = {}) {
@@ -294,9 +377,10 @@ export function saveConfig({ immediate = false } = {}) {
   cfgTimer = setTimeout(async () => {
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
-        schemaVersion: 6, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
-        digitalRules: store.digitalRules, prayers: store.prayers, mailbox: store.mailbox,
-        expensesByMonth: store.expensesByMonth, decor: store.decor
+        schemaVersion: 7, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        digitalRules: store.digitalRules, prayers: store.prayers, homeTips: store.homeTips,
+        customQuotes: store.customQuotes, customHobbies: store.customHobbies,
+        mailbox: store.mailbox, expensesByMonth: store.expensesByMonth, decor: store.decor
       })));
       onSyncBadge('synced', 'ok');
     } catch (e) { console.error(e); onSyncBadge('syncErr', 'busy'); }
