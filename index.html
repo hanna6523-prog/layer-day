@@ -10,8 +10,8 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" href="./icon.png" />
-  <link rel="preload" as="image" href="./assets/items/room_bg_iso.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="preload" as="image" href="./assets/items/room_bg_wide.png" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
   <script>
     (function () {
       try {
@@ -50,7 +50,6 @@
     <main id="appMain"></main>
   </div>
 
-  <!-- 엘리베이터 전환 오버레이 -->
   <div class="elevator-overlay" id="elevatorOverlay" aria-hidden="true">
     <div class="elevator-cab">
       <div class="elevator-door left"></div>
@@ -63,9 +62,9 @@
     </div>
   </div>
 
-  <!-- 하단 5탭: 앱 전체 공통 기능 5가지 (아이콘·글씨 대폭 확대) -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Navigation">
     <button class="bnav-btn active" data-bnav="1F" type="button">
+      <span class="nav-dot" id="dotLobby" style="display:none;"></span>
       <span class="bnav-ico"><img src="./assets/items/nav_lobby.png" alt="로비" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🏠</em></span>
       <span class="bnav-lbl" id="bn1F">로비</span>
     </button>
@@ -74,10 +73,12 @@
       <span class="bnav-lbl" id="bnElev">층 이동</span>
     </button>
     <button class="bnav-btn" data-bnav="decor" type="button">
+      <span class="nav-dot" id="dotDecor" style="display:none;"></span>
       <span class="bnav-ico"><img src="./assets/items/nav_decor.png" alt="꾸미기" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛋️</em></span>
       <span class="bnav-lbl" id="bnDecor">꾸미기</span>
     </button>
     <button class="bnav-btn" data-bnav="report" type="button">
+      <span class="nav-dot mail" id="dotMail" style="display:none;"></span>
       <span class="bnav-ico"><img src="./assets/items/mailbox_open.png" alt="우편함" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">💌</em></span>
       <span class="bnav-lbl" id="bnReport">우편함</span>
     </button>
@@ -87,7 +88,6 @@
     </button>
   </nav>
 
-  <!-- 모달 6종 -->
   <div class="modal-backdrop" id="elevatorModal"><div class="modal">
     <div class="modal-header"><h2 id="elevModalTitle">🛗 층 이동</h2><button class="btn btn-soft btn-sm" id="closeElevatorBtn" type="button">닫기</button></div>
     <div class="modal-body" id="elevatorBody"></div>
@@ -119,6 +119,6 @@
   </div></div>
 
   <div class="toast-pop" id="toastPop" aria-live="polite"></div>
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=14"></script>
 </body>
 </html>
