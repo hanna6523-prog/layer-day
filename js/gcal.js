@@ -1,5 +1,5 @@
 import { GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { auth, shiftDate } from './store.js';
+import { auth, getLocalDateStr, shiftDate } from './store.js';
 
 export const GCAL_SCOPES = [
   'https://www.googleapis.com/auth/calendar.readonly',
@@ -52,13 +52,15 @@ export async function connectGcal() {
   return cred.accessToken;
 }
 
+// GET/DELETE 요청에는 Content-Type 헤더를 빼서 깔끔히 전송
 async function gcalFetch(path, options = {}) {
   const tok = readTokenObj();
   if (!tok) { const err = new Error('TOKEN_EXPIRED'); err.code = 'TOKEN_EXPIRED'; throw err; }
-  const res = await fetch(`https://www.googleapis.com/calendar/v3${path}`, {
-    ...options,
-    headers: { Authorization: `Bearer ${tok.token}`, 'Content-Type': 'application/json', ...(options.headers || {}) }
-  });
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = { Authorization: `Bearer ${tok.token}`, ...(options.headers || {}) };
+  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+
+  const res = await fetch(`https://www.googleapis.com/calendar/v3${path}`, { ...options, method, headers });
   if (res.status === 401) {
     disconnectGcal();
     const err = new Error('TOKEN_EXPIRED'); err.code = 'TOKEN_EXPIRED'; throw err;
@@ -72,8 +74,10 @@ async function gcalFetch(path, options = {}) {
 export async function listCalendars() {
   const data = await gcalFetch('/users/me/calendarList?minAccessRole=reader');
   return (data.items || []).map(c => ({
-    id: c.id, summary: c.summary || c.id, primary: Boolean(c.primary),
-    bg: c.backgroundColor || '#3F5A45', canWrite: c.accessRole === 'owner' || c.accessRole === 'writer'
+    id: c.id, summary: c.summaryOverride || c.summary || c.id,
+    primary: Boolean(c.primary), selected: c.selected !== false,
+    bg: c.backgroundColor || '#3F5A45',
+    canWrite: c.accessRole === 'owner' || c.accessRole === 'writer'
   }));
 }
 
@@ -81,38 +85,71 @@ export function getCachedEvents(dateStr) {
   try { return JSON.parse(localStorage.getItem(CACHE_PREFIX + dateStr) || '[]'); } catch { return []; }
 }
 
-export async function fetchEventsForDate(dateStr, calendarIds = ['primary']) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const start = new Date(y, m - 1, d, 0, 0, 0, 0).toISOString();
-  const end = new Date(y, m - 1, d, 23, 59, 59, 999).toISOString();
-  const ids = (calendarIds && calendarIds.length) ? calendarIds : ['primary'];
+export async function fetchEventsForDate(dateStr, calendarIds = []) {
+  // 지정된 캘린더가 비어 있으면 계정의 모든 활성 캘린더 자동 조회 (가족·공유 달력 포함)
+  let ids = Array.isArray(calendarIds) ? calendarIds.filter(Boolean) : [];
+  let fetchedCals = [];
+  if (!ids.length) {
+    fetchedCals = await listCalendars();
+    ids = fetchedCals.filter(c => c.selected || c.primary).map(c => c.id);
+    if (!ids.length && fetchedCals.length) ids = fetchedCals.map(c => c.id);
+    if (!ids.length) ids = ['primary'];
+  }
+
+  // 시차/종일 경계 누락 방지: 앞뒤 하루 여유 있게 가져온 뒤 로컬 날짜로 정확히 필터링
+  const timeMin = new Date(shiftDate(dateStr, -1) + 'T00:00:00').toISOString();
+  const timeMax = new Date(shiftDate(dateStr, 2) + 'T00:00:00').toISOString();
+  let lastErr = '';
 
   const results = await Promise.all(ids.map(async (cid) => {
     try {
-      const q = new URLSearchParams({ timeMin: start, timeMax: end, singleEvents: 'true', orderBy: 'startTime', maxResults: '30' });
+      const q = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
       const data = await gcalFetch(`/calendars/${encodeURIComponent(cid)}/events?${q}`);
       return (data.items || []).filter(ev => ev.status !== 'cancelled').map(ev => {
         const allDay = Boolean(ev.start?.date && !ev.start?.dateTime);
-        const startTime = allDay ? '' : new Date(ev.start.dateTime).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
-        const endTime = allDay ? '' : new Date(ev.end.dateTime).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+        if (allDay) {
+          const sd = ev.start.date;
+          const ed = ev.end?.date || shiftDate(sd, 1);
+          if (!(sd <= dateStr && dateStr < ed)) return null;
+          return {
+            id: `${cid}:${ev.id}`, rawId: ev.id, calendarId: cid,
+            title: ev.summary || '(제목 없음)', allDay: true,
+            startTime: '', endTime: '', sortKey: '00:00',
+            location: ev.location || '', htmlLink: ev.htmlLink || ''
+          };
+        }
+        const stObj = new Date(ev.start.dateTime);
+        const enObj = new Date(ev.end?.dateTime || ev.start.dateTime);
+        const stDay = getLocalDateStr(stObj);
+        const enDay = getLocalDateStr(enObj);
+        if (!(stDay <= dateStr && dateStr <= enDay)) return null;
+        const startTime = stDay === dateStr ? stObj.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '00:00';
+        const endTime = enDay === dateStr ? enObj.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '23:59';
         return {
-          id: ev.id, calendarId: cid, title: ev.summary || '(제목 없음)',
-          allDay, startTime, endTime, sortKey: allDay ? '00:00' : startTime,
+          id: `${cid}:${ev.id}`, rawId: ev.id, calendarId: cid,
+          title: ev.summary || '(제목 없음)', allDay: false,
+          startTime, endTime, sortKey: startTime,
           location: ev.location || '', htmlLink: ev.htmlLink || ''
         };
-      });
+      }).filter(Boolean);
     } catch (e) {
       if (e.code === 'TOKEN_EXPIRED') throw e;
+      lastErr = e.message || String(e);
       return [];
     }
   }));
 
-  const merged = results.flat().sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  const seen = new Set();
+  const merged = results.flat().filter(ev => {
+    const k = `${ev.allDay}:${ev.startTime}:${ev.title}`;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  }).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+
   try { localStorage.setItem(CACHE_PREFIX + dateStr, JSON.stringify(merged)); } catch {}
-  return merged;
+  return { events: merged, calendarCount: ids.length, discoveredIds: fetchedCals.length ? ids : null, error: lastErr };
 }
 
-// 2차 양방향 연동: 할 일 → 구글 캘린더 등록 / 완료 표시 / 삭제
 export async function syncTodoToGcal(todo, dateStr, calendarId = 'primary') {
   const summary = `${todo.done ? '[✓] ' : ''}${todo.text}`;
   let body;
