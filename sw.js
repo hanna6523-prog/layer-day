@@ -1,4 +1,4 @@
-const CACHE_NAME = 'layer-day-pwa-v9';
+const CACHE_NAME = 'layer-day-pwa-v11';
 const APP_SHELL = [
   './', './index.html', './manifest.json', './styles.css', './icon.png',
   './js/config.js', './js/gcal.js', './js/store.js', './js/decor.js',
