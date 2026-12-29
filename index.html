@@ -119,6 +119,17 @@
   </div></div>
 
   <div class="toast-pop" id="toastPop" aria-live="polite"></div>
-  <script type="module" src="./js/app.js?v=14"></script>
+    <script>
+    window.addEventListener('error', function (e) {
+      var m = document.getElementById('appMain');
+      if (m) m.innerHTML = '<div style="padding:14px;background:#fff;border:2px solid #b45353;border-radius:12px;color:#2f2923;font-size:14px;white-space:pre-wrap;">에러: ' + (e.message || '') + '\n' + (e.filename || '') + ':' + (e.lineno || '') + '</div>';
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      var m = document.getElementById('appMain');
+      if (m) m.innerHTML = '<div style="padding:14px;background:#fff;border:2px solid #b45353;border-radius:12px;color:#2f2923;font-size:14px;white-space:pre-wrap;">비동기 에러: ' + (e.reason && (e.reason.message || e.reason)) + '</div>';
+    });
+  </script>
+  <script type="module" src="./js/app.js?v=15" onerror="var m=document.getElementById('appMain');if(m)m.innerHTML='<div style=&quot;padding:14px;background:#fff;border:2px solid #b45353;border-radius:12px;color:#2f2923;font-size:14px;&quot;>app.js 파일을 불러오지 못했어요. 파일명과 경로를 확인해 주세요.</div>';"></script>
+
 </body>
 </html>
