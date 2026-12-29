@@ -17,27 +17,39 @@ function dateBarHtml(dateStr) {
   const rec = getDayRec(dateStr);
   const opened = countOpenedDays(getYM(dateStr));
   return `
-    <section class="card" style="padding:10px 12px;">
+    <section class="card date-card">
       <div class="date-bar">
         <div class="date-nav">
           <button class="icon-btn" data-shift-date="-1" type="button">‹</button>
           <input class="date-picker" id="datePickerInput" type="date" value="${dateStr}" />
-          <span style="font-size:0.84rem;font-weight:800;">(${wk})</span>
+          <span class="date-wk">(${wk})</span>
           <button class="icon-btn" data-shift-date="1" type="button">›</button>
         </div>
-        <div style="display:flex;gap:5px;align-items:center;">
+        <div style="display:flex;gap:6px;align-items:center;">
           <button class="btn btn-soft btn-sm" data-go-today="1" type="button">오늘</button>
           <button class="btn ${rec.restDay ? 'btn-primary' : 'btn-soft'} btn-sm" data-toggle-rest="1" type="button">🌿 쉬어가는 날</button>
         </div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;gap:6px;flex-wrap:wrap;">
         <span class="pill pill-amber">🪟 이번 달 불 켜진 날 ${opened}일</span>
-        <button class="btn btn-soft btn-sm" data-open-report="7" type="button">💌 주간·월간 우편함</button>
+        <button class="btn btn-soft btn-sm" data-open-resource-guide="1" type="button">💡 코인·물·씨앗 안내</button>
       </div>
     </section>`;
 }
 
-// 명언 카드: 사용자가 정한 1곳(기본 B1 밤 쉼터)에만 표시 + 날짜별 자동 순환 + 직접 문구 추가
+function floorHeroHtml(floorId) {
+  const f = FLOOR_MAP[floorId];
+  if (!f?.roomImg) return '';
+  return `
+    <div class="floor-hero-card">
+      <img class="floor-hero-img" src="${ASSET_BASE}${f.roomImg}" alt="${esc(f.ko)}" onerror="this.parentElement.style.display='none';" />
+      <div class="floor-hero-bar">
+        <span class="hero-title">${f.icon} ${floorId} ${esc(f.ko)}</span>
+        <button class="btn btn-primary btn-sm" data-quick-decor="${floorId}" type="button">🛋️ 이 방 꾸미기</button>
+      </div>
+    </div>`;
+}
+
 function wisdomCardHtml(ctx, floorId) {
   const loc = store.config.wisdomLocation || 'B1';
   if (loc !== floorId) return '';
@@ -51,7 +63,7 @@ function wisdomCardHtml(ctx, floorId) {
   return `
     <div class="wisdom-card">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:0.74rem;font-weight:800;color:var(--amber-text);margin-bottom:3px;">✨ 오늘의 한 줄</div>
+        <div style="font-size:0.76rem;font-weight:800;color:var(--amber-text);margin-bottom:3px;">✨ 오늘의 한 줄</div>
         <div class="wisdom-text">“${esc(q.ko)}”</div>
         <div class="wisdom-src">— ${esc(q.src)}</div>
       </div>
@@ -87,72 +99,76 @@ function routineRowsHtml(floorId, roomId, dateStr, title, hideAdd = false) {
     </section>`;
 }
 
-// 일러스트 집 건물(tower_shell.png) 복원 + 엘리베이터 + 추가 층 칩
-function shellTowerHtml(ctx, dateStr) {
+// 겹침 제로 · 전 층 표시 일체형 풀-타워 (각 층 2.5D 방 일러스트 + 내 가구 + 엘리베이터)
+function fullTowerHtml(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const enabled = FLOOR_ORDER.filter(id => id !== 'RF' && isFloorEnabled(id));
-  const shellFloors = enabled.slice(-6);
-  const extraFloors = enabled.slice(0, Math.max(0, enabled.length - 6));
-  const rf = store.decor.rooftop;
-  const rfCount = Object.values(rf.slots || {}).filter(Boolean).length;
+  const rf = store.decor.rooftop || { water: 0, birdVisits: 0 };
+  const rfCount = (store.decor.rooms?.RF?.placed || []).length;
 
   const isLit = (fid) => Object.entries(rec.checks).some(([rid, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === rid)?.floorId === fid)
     || (fid === '1F' && (Boolean(rec.wordOfDay) || Boolean(rec.oneThing)))
     || (fid === '3F' && (rec.walkTier || 0) > 0)
     || (fid === 'B1' && rec.digitalLog.bedtimeOk === 'O');
 
-  const bandsHtml = shellFloors.map(fid => {
+  const rowsHtml = enabled.map(fid => {
     const f = FLOOR_MAP[fid];
     const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
     const room = store.decor.rooms[fid] || { placed: [] };
     const miniItems = (room.placed || []).filter(o => o.kind === 'item').slice(0, 3).map(o => itemObj(o.itemId)).filter(Boolean);
     const lit = isLit(fid);
+    const bgStyle = f.roomImg ? `background-image:url('${ASSET_BASE}${f.roomImg}');` : '';
     return `
-      <div class="shell-floor-band ${lit ? 'lit' : ''} ${ctx.floor === fid ? 'active-row' : ''}" data-go-floor="${fid}">
-        <span class="shell-floor-tag">
-          <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';" />
-          ${fid} ${esc(lbl.name)}
+      <div class="ft-row ${fid === 'B1' ? 'b1-row' : ''} ${lit ? 'lit' : ''} ${ctx.floor === fid ? 'active-row' : ''}" style="${bgStyle}" data-go-floor="${fid}">
+        <span class="ft-pill">
+          <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+          <span class="ft-emo" style="display:none;">${f.icon}</span>
+          <span>${fid} ${esc(lbl.name)}</span>
           <span class="mt-lit-dot ${lit ? 'lit' : ''}"></span>
         </span>
-        <div class="shell-mini-props">
+        <div class="ft-mini-props">
           ${miniItems.map(it => `<img src="${ASSET_BASE}${it.file}" alt="" loading="lazy" onerror="this.style.display='none';" />`).join('')}
         </div>
         <button class="mt-plus-btn" data-quick-decor="${fid}" type="button" title="이 층 꾸미기">+</button>
       </div>`;
   }).join('');
 
-  const railBtns = shellFloors.map(fid => `
+  const railBtns = enabled.map(fid => `
     <button class="elev-rail-btn ${ctx.floor === fid ? 'active' : ''}" data-go-floor="${fid}" type="button">${fid}</button>`).join('');
 
-  const activeIdx = Math.max(0, shellFloors.indexOf(ctx.floor));
-  const cabTopPct = shellFloors.length > 1 ? Math.round((activeIdx / (shellFloors.length - 1)) * 78) + 3 : 10;
+  const activeIdx = Math.max(0, enabled.indexOf(ctx.floor));
+  const cabTopPct = enabled.length > 1 ? Math.round((activeIdx / (enabled.length - 1)) * 84) + 2 : 8;
 
   return `
     <section class="card tower-card">
-      <div class="shell-tower-wrap">
-        <img class="shell-tower-img" src="${ASSET_BASE}tower_shell.png" alt="층층일기 우리 집" onerror="this.onerror=null;this.src='${ASSET_BASE}Tower_shell.png';" />
-        <div class="shell-roof-hotspot" data-go-floor="RF">
-          <span class="tower-roof-badge">🌻 옥상 정원 · 식물 ${rfCount} · 새 ${rf.birdVisits || 0}</span>
-          <button class="btn btn-soft btn-sm" data-open-guide="1" type="button">🗺️ 안내도</button>
+      <div class="tower-outer-frame">
+        <div class="tower-top-bar">
+          <button class="tower-roof-pill" data-go-floor="RF" type="button">
+            <img src="${ASSET_BASE}badge_sunflower.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+            <span style="display:none;">🌻</span>
+            <span>RF 옥상 정원 · 소품 ${rfCount} · 새 ${rf.birdVisits || 0}</span>
+          </button>
+          <button class="tower-guide-btn" data-open-guide="1" type="button">🗺️ 안내도</button>
         </div>
-        <div class="shell-floors-overlay">${bandsHtml}</div>
-        <div class="shell-elev-rail">
-          <div class="mt-cab-float" style="top:${cabTopPct}%;"><img src="${ASSET_BASE}elevator_cab.png" alt="" onerror="this.style.display='none';" /></div>
-          ${railBtns}
+
+        <div class="tower-roof-cap" data-go-floor="RF">
+          <img src="${ASSET_BASE}room_rf_rooftop.png" alt="옥상 정원" onerror="this.onerror=null;this.src='${ASSET_BASE}roof_bg.png';" />
+          <span class="tower-roof-cap-label">터치해서 옥상 정원 가기 →</span>
+        </div>
+
+        <div class="full-tower-body">
+          <div class="full-tower-floors">${rowsHtml}</div>
+          <div class="ft-shaft">
+            <div class="mt-cab-float" style="top:${cabTopPct}%;"><img src="${ASSET_BASE}elevator_cab.png" alt="" onerror="this.style.display='none';" /></div>
+            ${railBtns}
+          </div>
+        </div>
+
+        <div class="tower-off-hint">
+          <span>💡 안 쓰는 방은 설정에서 끄고 나만의 층으로 줄일 수 있어요.</span>
+          <button class="btn btn-soft btn-sm" data-open-settings-floors="1" type="button">층·방 관리</button>
         </div>
       </div>
-      ${extraFloors.length ? `
-        <div class="extra-floors-bar">
-          ${extraFloors.map(fid => {
-            const f = FLOOR_MAP[fid];
-            const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
-            return `<button class="extra-floor-chip" data-go-floor="${fid}" type="button">
-              <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';" />
-              <span>${fid} ${esc(lbl.name)}</span>
-              <span class="mt-lit-dot ${isLit(fid) ? 'lit' : ''}"></span>
-            </button>`;
-          }).join('')}
-        </div>` : ''}
     </section>`;
 }
 
@@ -182,14 +198,14 @@ function renderLobby(ctx, dateStr) {
 
   return `
     ${dateBarHtml(dateStr)}
-    ${shellTowerHtml(ctx, dateStr)}
+    ${fullTowerHtml(ctx, dateStr)}
     ${wisdomCardHtml(ctx, '1F')}
 
     <section class="ticket-card">
       <div class="card-head" style="margin-bottom:4px;">
         <div class="card-title"><img class="wx-ico" src="${ASSET_BASE}${wx.file}" alt="" onerror="this.style.display='none';" /> 오늘의 하루 티켓</div>
         <div style="display:flex;gap:4px;">
-          ${WEATHERS.map(w => `<button class="chip ${rec.weather === w.id ? 'active' : ''}" data-set-weather="${w.id}" type="button" style="padding:3px 7px;">${w.icon}</button>`).join('')}
+          ${WEATHERS.map(w => `<button class="chip ${rec.weather === w.id ? 'active' : ''}" data-set-weather="${w.id}" type="button" style="padding:4px 8px;">${w.icon}</button>`).join('')}
         </div>
       </div>
       <div class="ticket-line">
@@ -216,8 +232,8 @@ function renderLobby(ctx, dateStr) {
           return `
             <button class="box-btn ${claimed ? 'claimed' : (b.ok ? 'ready' : '')}" data-claim-box="${b.tier}" ${claimed || !b.ok ? 'disabled' : ''} type="button">
               ${giftImgHtml(claimed)}
-              <div style="font-size:0.82rem;font-weight:800;">${b.title}</div>
-              <div style="font-size:0.72rem;color:var(--text-muted);">${claimed ? '받음 ✓' : b.sub}</div>
+              <div style="font-size:0.84rem;font-weight:800;">${b.title}</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);">${claimed ? '받음 ✓' : b.sub}</div>
             </button>`;
         }).join('')}
       </div>
@@ -250,7 +266,7 @@ function renderLobby(ctx, dateStr) {
 
       <div class="inline-add" style="margin-bottom:8px;">
         <input class="input" id="newTodoText" placeholder="오늘 할 일 적기" />
-        <input class="input" id="newTodoTime" type="time" style="width:112px;flex-shrink:0;" title="시간(선택)" />
+        <input class="input" id="newTodoTime" type="time" style="width:116px;flex-shrink:0;" title="시간(선택)" />
         <button class="btn btn-primary btn-sm" id="addTodoBtn" type="button">추가</button>
       </div>
       <div class="list">
@@ -294,6 +310,7 @@ function renderMindFloor(ctx, dateStr) {
 
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('2F')}
     ${wisdomCardHtml(ctx, '2F')}
 
     <section class="card">
@@ -376,8 +393,9 @@ function renderHealthFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('3F')}
     <section class="card">
-      <div class="card-head"><div class="card-title">🚶 301호 오늘 걷기 · 움직임</div><span class="pill pill-blue">체크 시 💧 물방울!</span></div>
+      <div class="card-head"><div class="card-title">🚶 301호 오늘 걷기 · 움직임</div><span class="pill pill-blue">체크 시 💧 물방울 +2!</span></div>
       <div class="choice-grid-3">
         ${[{ t: 1, l: '가볍게 3천보' }, { t: 2, l: '활기차게 6천보' }, { t: 3, l: '만보 달성!' }].map(w => `
           <button class="choice-card compact ${rec.walkTier === w.t ? 'selected' : ''}" data-set-walk="${w.t}" type="button"><b>${w.l}</b></button>`).join('')}
@@ -389,7 +407,6 @@ function renderHealthFloor(ctx, dateStr) {
   `;
 }
 
-// 4F 살림방: 안부 삭제 → 청소·정리·인테리어·가구배치 살림팁 목록화
 function renderHomeFloor(ctx, dateStr) {
   const selCat = ctx.homeTipCat || 'all';
   const tips = (store.homeTips || []).filter(t => {
@@ -400,6 +417,7 @@ function renderHomeFloor(ctx, dateStr) {
 
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('4F')}
     ${routineRowsHtml('4F', '401', dateStr, '🧹 401호 매일 청소 · 정리 습관')}
 
     <section class="card">
@@ -413,7 +431,7 @@ function renderHomeFloor(ctx, dateStr) {
         ${HOME_TIP_CATS.map(c => `<button class="chip ${selCat === c.id ? 'active' : ''}" data-home-tip-cat="${c.id}" type="button">${c.icon} ${c.ko}</button>`).join('')}
       </div>
       <div class="inline-add" style="margin-bottom:10px;">
-        <select class="input" id="newTipCat" style="width:128px;flex-shrink:0;">
+        <select class="input" id="newTipCat" style="width:130px;flex-shrink:0;">
           ${HOME_TIP_CATS.map(c => `<option value="${c.id}">${c.icon} ${c.ko}</option>`).join('')}
         </select>
         <input class="input" id="newTipText" placeholder="나만의 청소·가구배치·살림 팁 적기" />
@@ -442,6 +460,7 @@ function renderKidsFloor(ctx, dateStr) {
   const kids = store.config.children?.length ? store.config.children : [{ id: 'k1', name: '첫째' }];
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('9F')}
     ${kids.map(k => `
       <section class="card">
         <div class="card-head">
@@ -461,6 +480,7 @@ function renderKidsFloor(ctx, dateStr) {
         </div>
         <input class="input" data-kid-q="${k.id}" value="${esc(rec.kidQuestions[k.id] || '')}" placeholder="💬 오늘 ${esc(k.name)}가 던진 멋진 '왜?' 질문이나 한마디" />
       </section>`).join('')}
+    ${routineRowsHtml('9F', '', dateStr, '💛 아이와 함께 습관')}
   `;
 }
 
@@ -468,6 +488,7 @@ function renderStudyFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('5F')}
     <section class="card">
       <div class="card-head"><div class="card-title">💡 501호 천천히 생각하기 · 3줄 정리</div></div>
       <div class="form-group" style="margin-bottom:8px;">
@@ -493,6 +514,7 @@ function renderWorkFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('6F')}
     <section class="card">
       <div class="card-head"><div class="card-title">☀️ 601호 오늘 일터 제일 중요한 일 1가지</div></div>
       <input class="input" id="workOneThing" value="${esc(rec.oneThing)}" placeholder="오늘 가장 먼저 끝낼 핵심 일 1가지" />
@@ -514,6 +536,7 @@ function renderMoneyFloor(ctx, dateStr) {
 
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('7F')}
     <section class="card">
       <div class="card-head">
         <div class="card-title">🪐 701호 3초 가계부 적기</div>
@@ -550,19 +573,19 @@ function renderMoneyFloor(ctx, dateStr) {
       ${topCats.length ? topCats.map(([cid, amt]) => {
         const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
         const pct = monthSum ? Math.round((amt / monthSum) * 100) : 0;
-        return `<div style="margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;"><span>${c.icon} ${c.ko}</span><span>${amt.toLocaleString()}원 (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div></div>`;
+        return `<div style="margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;"><span>${c.icon} ${c.ko}</span><span>${amt.toLocaleString()}원 (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div></div>`;
       }).join('') : ''}
     </section>
     ${routineRowsHtml('7F', '', dateStr, '💰 알뜰 습관 체크')}
   `;
 }
 
-// 8F 취미방: 28종 취미 + 직접 추가
 function renderHobbyFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const allHobbies = Array.from(new Set([...(store.customHobbies || []), ...(store.config.hobbies || []), ...HOBBY_LIST]));
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('8F')}
     <section class="card">
       <div class="card-head"><div class="card-title">🎈 801호 오늘 즐긴 취미 톡 눌러 체크</div></div>
       <div class="inline-add" style="margin-bottom:10px;">
@@ -586,12 +609,13 @@ function renderNightFloor(ctx, dateStr) {
   const std = BEDTIME_STANDARDS.find(s => s.id === store.config.bedtimeStandard) || BEDTIME_STANDARDS[0];
   return `
     ${dateBarHtml(dateStr)}
+    ${floorHeroHtml('B1')}
     ${wisdomCardHtml(ctx, 'B1')}
     ${routineRowsHtml('B1', 'B101', dateStr, '📵 B101호 앱 시간 줄이기')}
     <section class="card">
       <div class="card-head">
         <div class="card-title">🌙 B102호 자기 전 폰 내려놓기</div>
-        <select class="input" id="bedtimeStdSelect" style="width:auto;padding:5px 8px;font-size:0.78rem;">
+        <select class="input" id="bedtimeStdSelect" style="width:auto;padding:6px 9px;font-size:0.8rem;">
           ${BEDTIME_STANDARDS.map(s => `<option value="${s.id}" ${s.id === std.id ? 'selected' : ''}>${esc(s.ko)}</option>`).join('')}
         </select>
       </div>
@@ -616,16 +640,16 @@ function renderNightFloor(ctx, dateStr) {
 
 export function renderMainView(ctx) {
   if (ctx.view === 'decor') return renderDecorView(ctx, { isFloorMode: false });
-  if (ctx.floor === 'RF') return renderDecorView(ctx, { isFloorMode: true }) + wisdomCardHtml(ctx, 'RF') + routineRowsHtml('RF', '', ctx.date, '🌻 옥상 정원 습관');
+  if (ctx.floor === 'RF') return dateBarHtml(ctx.date) + renderDecorView(ctx, { isFloorMode: true }) + wisdomCardHtml(ctx, 'RF') + routineRowsHtml('RF', '', ctx.date, '🌻 옥상 정원 습관');
   if (ctx.floor === '1F') return renderLobby(ctx, ctx.date);
   if (ctx.floor === '2F') return renderMindFloor(ctx, ctx.date);
   if (ctx.floor === '3F') return renderHealthFloor(ctx, ctx.date);
   if (ctx.floor === '4F') return renderHomeFloor(ctx, ctx.date);
-  if (ctx.floor === '4K') return renderKidsFloor(ctx, ctx.date);
   if (ctx.floor === '5F') return renderStudyFloor(ctx, ctx.date);
   if (ctx.floor === '6F') return renderWorkFloor(ctx, ctx.date);
   if (ctx.floor === '7F') return renderMoneyFloor(ctx, ctx.date);
   if (ctx.floor === '8F') return renderHobbyFloor(ctx, ctx.date);
+  if (ctx.floor === '9F') return renderKidsFloor(ctx, ctx.date);
   if (ctx.floor === 'B1') return renderNightFloor(ctx, ctx.date);
   return renderLobby(ctx, ctx.date);
 }
