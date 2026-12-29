@@ -1,217 +1,482 @@
-import { FLOORS, FLOOR_ORDER_TOWER, MOODS, ROUTINE_EXAMPLES, buildPreset, floorLabel } from './config.js';
-import { renderItemVisual } from './decor.js';
-import { store, esc, genId, getLocalDateStr, isFloorEnabled, saveBook, saveConfig, saveNote } from './store.js';
+import {
+  ASSET_BASE, EMOTION_STAMPS, EXPENSE_CATS, FLOORS, FLOOR_MAP, FLOOR_ORDER, HOBBY_LIST,
+  HOUSE_MOODS, KID_PILLARS, READING_GENRES, ROUTINE_EXAMPLES, buildPreset, computePersonality,
+  floorLabel
+} from './config.js';
+import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
+import {
+  addMailboxLetter, ensureDefaultRoutines, esc, genId, getLocalDateStr, getPeriodReport,
+  isFloorEnabled, persistLocal, saveBook, saveConfig, saveNote, store
+} from './store.js';
 
-export function openRewardModal(ctx, res) {
-  const { state, T } = ctx;
-  const body = document.getElementById('rewardBody');
-  if (res.type === 'item' && res.item) {
-    body.innerHTML = `
-      <div style="text-align:center;padding:12px 0;">
-        <div class="item-thumb" style="width:96px;height:96px;margin:0 auto 10px;">${renderItemVisual(res.item.id, 72)}</div>
-        <h3 style="margin:6px 0 4px;">${esc(res.item.ko)}</h3>
-        <p class="row-sub">새 소품을 얻었어요!</p>
-      </div>
-      <button class="btn btn-primary" id="rwPlaceBtn" type="button">${T('placeNowBtn')}</button>
-    `;
-    document.getElementById('rwPlaceBtn').onclick = () => {
-      document.getElementById('rewardModal').classList.remove('open');
-      state.decorFloor = '2F'; state.decorSlot = res.item.slot; state.floor = 'decor'; ctx.render();
-    };
-  } else {
-    body.innerHTML = `<div style="text-align:center;padding:14px 0;"><div style="font-size:2.6rem;">✨</div><h3>✦ +${res.coins}</h3><p class="row-sub">별빛 조각을 받았어요!</p></div>`;
-  }
-  document.getElementById('rewardModal').classList.add('open');
-}
+export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
+export function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
 
-export function openElevator(ctx) {
-  const { state, T, lang } = ctx;
+export function renderElevatorModal(ctx, onGoFloor) {
   const body = document.getElementById('elevatorBody');
+  const enabled = FLOOR_ORDER.filter(isFloorEnabled);
   body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;background:var(--surface-soft);padding:10px;border-radius:14px;">
+      <img class="mascot-pop" style="width:62px;height:62px;" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
+      <div class="row-sub">가고 싶은 층을 누르면 엘리베이터로 바로 이동해요!</div>
+    </div>
     <div class="elev-grid">
-      ${FLOOR_ORDER_TOWER.filter(fid => isFloorEnabled(fid)).map(fid => `
-        <button class="elev-btn ${state.floor === fid ? 'active' : ''}" data-ev="${fid}" type="button">
-          <span class="floor-num">${fid}</span><strong>${esc(floorLabel(fid, lang).name)}</strong>
-        </button>
-      `).join('')}
-    </div>
-    <button class="btn btn-soft" id="evDecorBtn" type="button">🛋️ ${T('bnDecor')}</button>
-  `;
-  body.querySelectorAll('[data-ev]').forEach(el => el.onclick = () => { document.getElementById('elevatorModal').classList.remove('open'); ctx.rideElevatorTo(el.dataset.ev); });
-  document.getElementById('evDecorBtn').onclick = () => { document.getElementById('elevatorModal').classList.remove('open'); state.floor = 'decor'; ctx.render(); };
-  document.getElementById('elevatorModal').classList.add('open');
+      ${enabled.map(id => {
+        const f = FLOOR_MAP[id];
+        const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
+        return `
+          <button class="elev-btn ${ctx.floor === id ? 'active' : ''}" data-elev-go="${id}" type="button">
+            <div style="display:flex;align-items:center;gap:6px;font-weight:900;">
+              <img src="${ASSET_BASE}${f.badge}" style="width:24px;height:24px;border-radius:6px;" onerror="this.style.display='none';" />
+              <span>${id} ${esc(lbl.name)}</span>
+            </div>
+            <div class="row-sub">${esc(lbl.desc)}</div>
+          </button>`;
+      }).join('')}
+    </div>`;
+  body.querySelectorAll('[data-elev-go]').forEach(btn => {
+    btn.onclick = () => { closeModal('elevatorModal'); onGoFloor(btn.dataset.elevGo); };
+  });
+  openModal('elevatorModal');
 }
 
-export function openRoutineAddModal(ctx, floorId, roomId) {
-  const { T } = ctx;
-  const key = roomId?.startsWith('kid_') ? 'kid' : roomId;
-  const examples = ROUTINE_EXAMPLES[key] || [];
-  const body = document.getElementById('editorBody');
-  document.getElementById('editorModalTitle').textContent = T('addItemBtn');
+export function openGuideModal(ctx, onGoFloor) {
+  const enabled = FLOOR_ORDER.filter(isFloorEnabled);
+  document.getElementById('guideModalTitle').textContent = '🗺️ 우리 집 층별 안내도';
+  const body = document.getElementById('guideBody');
   body.innerHTML = `
-    <input class="input" id="rtNewLabel" placeholder="직접 적기 (예: CCA 주스, 3줄 인출)" />
-    <label class="todo-row" style="cursor:pointer;"><span class="row-main row-title">★ 로비에 고정하기</span><input type="checkbox" id="rtNewPin" style="width:18px;height:18px;" /></label>
-    <button class="btn btn-primary" id="rtAddSave" type="button">${T('add')}</button>
-    ${examples.length ? `<div class="form-group"><label>추천 예시 (누르면 바로 추가)</label><div class="tag-pick">${examples.map(ex => `<button class="tag-btn" data-ex="${esc(ex)}" type="button">+ ${esc(ex)}</button>`).join('')}</div></div>` : ''}
-  `;
-  const addItem = (label, pin = false) => {
-    if (!label.trim()) return;
-    store.routines.push({ id: genId('rt'), floorId, roomId, label: label.trim(), pinned: pin, kidScope: roomId === 'kid_shared' ? 'shared' : 'none' });
-    saveConfig(); document.getElementById('editorModal').classList.remove('open'); ctx.render();
-  };
-  document.getElementById('rtAddSave').onclick = () => addItem(document.getElementById('rtNewLabel').value, document.getElementById('rtNewPin').checked);
-  body.querySelectorAll('[data-ex]').forEach(el => el.onclick = () => addItem(el.dataset.ex, false));
-  document.getElementById('editorModal').classList.add('open');
-}
-
-export function openRoutineEditModal(ctx, rtId) {
-  const { T } = ctx;
-  const rt = store.routines.find(r => r.id === rtId); if (!rt) return;
-  const body = document.getElementById('editorBody');
-  document.getElementById('editorModalTitle').textContent = T('edit');
-  body.innerHTML = `
-    <input class="input" id="rtEditLabel" value="${esc(rt.label)}" />
-    <label class="todo-row" style="cursor:pointer;"><span class="row-main row-title">★ 로비 고정</span><input type="checkbox" id="rtEditPin" ${rt.pinned ? 'checked' : ''} style="width:18px;height:18px;" /></label>
-    <div class="grid-2">
-      <button class="btn btn-danger" id="rtDelBtn" type="button">${T('del')}</button>
-      <button class="btn btn-primary" id="rtSaveBtn" type="button">${T('save')}</button>
+    <div style="display:flex;align-items:center;gap:10px;background:var(--amber-soft);padding:10px 12px;border-radius:14px;">
+      <img class="mascot-pop" style="width:64px;height:64px;" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
+      <div style="font-size:0.84rem;font-weight:700;">건강한 습관은 한 번에 다 하지 않고 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순서로 불을 켜면 가장 오래 가요!</div>
     </div>
-  `;
-  document.getElementById('rtSaveBtn').onclick = () => { rt.label = document.getElementById('rtEditLabel').value.trim() || rt.label; rt.pinned = document.getElementById('rtEditPin').checked; saveConfig(); document.getElementById('editorModal').classList.remove('open'); ctx.render(); };
-  document.getElementById('rtDelBtn').onclick = () => { if (!confirm(T('confirmDel'))) return; store.routines = store.routines.filter(x => x.id !== rtId); saveConfig(); document.getElementById('editorModal').classList.remove('open'); ctx.render(); };
-  document.getElementById('editorModal').classList.add('open');
+    <div class="list">
+      ${enabled.map(id => {
+        const f = FLOOR_MAP[id];
+        const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
+        return `
+          <div class="todo-row">
+            <img src="${ASSET_BASE}${f.badge}" style="width:36px;height:36px;border-radius:9px;" onerror="this.style.display='none';" />
+            <div class="row-main"><div class="row-title">${id} ${esc(lbl.name)}</div><div class="row-sub">${esc(f.tipKo)}</div></div>
+            <button class="btn btn-soft btn-sm" data-guide-go="${id}" type="button">이동</button>
+          </div>`;
+      }).join('')}
+    </div>`;
+  body.querySelectorAll('[data-guide-go]').forEach(b => {
+    b.onclick = () => { closeModal('guideModal'); onGoFloor(b.dataset.guideGo); };
+  });
+  openModal('guideModal');
 }
 
-export function openOnboarding(ctx, isReset = false) {
-  const { state, T, lang } = ctx;
-  const ob = { preset: store.config.preset || 'family', mindMode: store.config.mindMode || 'mind', fontScale: store.config.fontScale || 'normal', hasChildren: Boolean(store.config.hasChildren), kids: (store.config.children?.length ? store.config.children : [{ id: 'ch1', name: '첫째' }]) };
-  document.getElementById('closeOnboardX').style.display = isReset ? 'inline-flex' : 'none';
-  const draw = () => {
-    const body = document.getElementById('onboardingBody');
-    body.innerHTML = `
-      <div class="form-group"><label>1. 시작 스타일</label>
-        <div class="choice-stack">${Object.entries(T('presets')).map(([k, v]) => `<button class="choice-card ${ob.preset === k ? 'selected' : ''}" data-obp="${k}" type="button"><strong>${v.title}</strong><div class="row-sub">${v.desc}</div></button>`).join('')}</div>
+export function openFloorTutorial(floorId) {
+  const f = FLOOR_MAP[floorId];
+  if (!f || store.config.seenGuides?.[floorId]) return;
+  document.getElementById('guideModalTitle').textContent = `${floorId} ${f.ko} 안내`;
+  const body = document.getElementById('guideBody');
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;">
+      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
+      <div>
+        <div style="font-weight:900;font-size:1rem;margin-bottom:4px;">${f.icon} ${esc(f.ko)}에 오신 걸 환영해요!</div>
+        <div style="font-size:0.86rem;">${esc(f.tipKo)}</div>
       </div>
-      <div class="form-group"><label>2. 글자 크기</label>
-        <div class="seg">${[['normal', '보통'], ['large', '크게'], ['xlarge', '아주 크게']].map(([k, l]) => `<button class="seg-btn ${ob.fontScale === k ? 'active' : ''}" data-fs="${k}" type="button">${l}</button>`).join('')}</div>
-      </div>
-      <div class="form-group"><label>3. 마음 기록 방식</label>
-        <div class="choice-grid">
-          <button class="choice-card compact ${ob.mindMode === 'mind' ? 'selected' : ''}" data-obm="mind" type="button">🌿 마음 · 성찰</button>
-          <button class="choice-card compact ${ob.mindMode === 'faith' ? 'selected' : ''}" data-obm="faith" type="button">✝️ 신앙 · 묵상</button>
-        </div>
-      </div>
-      <div class="form-group"><label>4. 아이 호수 발급 (403호~)</label>
-        <div class="choice-grid">
-          <button class="choice-card compact ${!ob.hasChildren ? 'selected' : ''}" data-obk="no" type="button">없음</button>
-          <button class="choice-card compact ${ob.hasChildren ? 'selected' : ''}" data-obk="yes" type="button">함께해요</button>
-        </div>
-        ${ob.hasChildren ? `<div class="chip-bar" style="margin-top:6px;">${[1, 2, 3].map(n => `<button class="chip ${ob.kids.length === n ? 'active' : ''}" data-kn="${n}" type="button">${n}명</button>`).join('')}</div>${ob.kids.map((c, i) => `<input class="input" data-kname="${i}" value="${esc(c.name)}" placeholder="아이 ${i + 1} 애칭" style="margin-top:5px;" />`).join('')}` : ''}
-      </div>
-      <button class="btn btn-primary" id="obDoneBtn" type="button" style="width:100%;padding:12px;">${T('obStart')}</button>
-    `;
-    body.querySelectorAll('[data-obp]').forEach(el => el.onclick = () => { ob.preset = el.dataset.obp; if (ob.preset === 'family') ob.hasChildren = true; draw(); });
-    body.querySelectorAll('[data-fs]').forEach(el => el.onclick = () => { ob.fontScale = el.dataset.fs; document.documentElement.setAttribute('data-fontscale', ob.fontScale); draw(); });
-    body.querySelectorAll('[data-obm]').forEach(el => el.onclick = () => { ob.mindMode = el.dataset.obm; draw(); });
-    body.querySelectorAll('[data-obk]').forEach(el => el.onclick = () => { ob.hasChildren = el.dataset.obk === 'yes'; draw(); });
-    body.querySelectorAll('[data-kn]').forEach(el => el.onclick = () => { const n = Number(el.dataset.kn); while (ob.kids.length < n) ob.kids.push({ id: genId('ch'), name: `${ob.kids.length + 1}째` }); ob.kids = ob.kids.slice(0, n); draw(); });
-    document.getElementById('obDoneBtn').onclick = () => {
-      const kids = ob.hasChildren ? ob.kids.map((c, i) => ({ id: c.id || genId('ch'), name: (body.querySelector(`[data-kname="${i}"]`)?.value || '').trim() || `아이 ${i + 1}` })) : [];
-      const built = buildPreset(ob.preset, ob.mindMode, kids, lang);
-      Object.assign(store, built);
-      store.config.fontScale = ob.fontScale; store.config.onboarded = true;
-      try { localStorage.setItem('layer_day_fontscale', ob.fontScale); } catch {}
-      document.documentElement.setAttribute('data-fontscale', ob.fontScale);
-      state.floor = '1F'; saveConfig({ immediate: true });
-      document.getElementById('onboardingModal').classList.remove('open'); ctx.render();
-    };
+    </div>
+    <div class="card soft-green" style="margin:0;">
+      <div style="font-size:0.84rem;"><b>① 오늘 딱 이것만:</b> ${esc(f.actKo)}</div>
+      <div style="font-size:0.84rem;margin-top:4px;"><b>② 지키면 받는 선물:</b> ${esc(f.rewKo)}</div>
+    </div>
+    <button class="btn btn-primary" id="ackFloorTutBtn" type="button">알겠어요, 시작할게요!</button>`;
+  document.getElementById('ackFloorTutBtn').onclick = () => {
+    store.config.seenGuides = { ...(store.config.seenGuides || {}), [floorId]: true };
+    saveConfig(); closeModal('guideModal');
   };
-  draw(); document.getElementById('onboardingModal').classList.add('open');
+  openModal('guideModal');
 }
 
-export function openSettings(ctx, tab = 'spaces') {
-  const { state, T, lang } = ctx; state.settingsTab = tab;
-  const draw = () => {
-    const body = document.getElementById('settingsBody'); const st = state.settingsTab;
-    let inner = '';
-    if (st === 'spaces') {
-      inner = `<div class="list">${FLOORS.map(f => {
-        const on = isFloorEnabled(f.id); const info = floorLabel(f.id, lang);
-        return `<div class="todo-row"><span class="floor-num">${f.id}</span><div class="row-main"><div class="row-title">${f.icon} ${esc(info.name)}</div><div class="row-sub">${esc(info.desc)}</div></div>${f.alwaysOn ? `<span class="pill pill-accent">${T('alwaysOn')}</span>` : `<button class="switch ${on ? 'on' : ''}" data-sw="${f.id}" type="button"></button>`}</div>`;
-      }).join('')}</div><button class="btn btn-soft" id="reObBtn" type="button">${T('rerunOb')}</button>`;
-    } else if (st === 'routines') {
-      inner = `<div class="list">${(store.routines || []).map(r => `<div class="todo-row"><div class="row-main"><div class="row-title">${esc(r.label)}</div><div class="row-sub">${r.floorId}</div></div><button class="btn btn-sm ${r.pinned ? 'btn-primary' : 'btn-soft'}" data-sp="${r.id}" type="button">${r.pinned ? '★' : '☆'}</button><button class="btn btn-sm" data-se="${r.id}" type="button">${T('edit')}</button></div>`).join('')}</div>`;
-    } else if (st === 'display') {
-      inner = `
-        <div class="form-group"><label>${T('fontScaleLbl')}</label><div class="seg">${[['normal', '보통'], ['large', '크게'], ['xlarge', '아주 크게']].map(([k, l]) => `<button class="seg-btn ${store.config.fontScale === k ? 'active' : ''}" data-dfs="${k}" type="button">${l}</button>`).join('')}</div></div>
-        <div class="form-group"><label>${T('favTabLbl')}</label><select class="input" id="favSel">${FLOOR_ORDER_TOWER.filter(x => x !== '1F').map(fid => `<option value="${fid}" ${store.config.favFloor === fid ? 'selected' : ''}>${fid} ${esc(floorLabel(fid, lang).name)}</option>`).join('')}</select></div>
-        <div class="seg"><button class="seg-btn ${lang === 'ko' ? 'active' : ''}" data-l="ko" type="button">한국어</button><button class="seg-btn ${lang === 'en' ? 'active' : ''}" data-l="en" type="button">English</button></div>
-      `;
+export function openReportModal(daysCount = 7, onRefresh) {
+  const rep = getPeriodReport(daysCount);
+  const best = FLOOR_MAP[rep.bestFloor] || FLOOR_MAP['3F'];
+  const weatherTxt = (n) => n >= Math.ceil(daysCount * 0.6) ? '☀️ 아주 맑음' : n >= Math.ceil(daysCount * 0.3) ? '⛅ 잘 가고 있어요' : '🌧️ 쉬어가는 중';
+
+  document.getElementById('guideModalTitle').textContent = `💌 층층이의 ${daysCount === 7 ? '주간' : '월간'} 우편함`;
+  const body = document.getElementById('guideBody');
+  body.innerHTML = `
+    <div class="seg">
+      <button class="seg-btn ${daysCount === 7 ? 'active' : ''}" data-rep-days="7" type="button">최근 7일 (주간)</button>
+      <button class="seg-btn ${daysCount === 30 ? 'active' : ''}" data-rep-days="30" type="button">최근 30일 (월간)</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;background:var(--amber-soft);padding:12px;border-radius:14px;">
+      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
+      <div style="font-size:0.86rem;">
+        <b>최근 ${daysCount}일 동안 ${rep.litDays}일</b> 창문에 불이 켜졌어요!<br/>
+        가장 환했던 층은 <b>${rep.bestFloor} ${esc(best.ko)} 👑</b>이에요.
+      </div>
+    </div>
+    <div class="card" style="margin:0;">
+      <div class="card-title" style="margin-bottom:8px;">🌤️ 건강한 습관 날씨</div>
+      <div class="list" style="font-size:0.84rem;">
+        <div style="display:flex;justify-content:space-between;"><span>🏃 몸 · 건강</span><b>${rep.bodyDays}일 · ${weatherTxt(rep.bodyDays)}</b></div>
+        <div style="display:flex;justify-content:space-between;"><span>🌿 마음 · 독서</span><b>${rep.mindDays}일 · ${weatherTxt(rep.mindDays)}</b></div>
+        <div style="display:flex;justify-content:space-between;"><span>🌙 밤 쉼터</span><b>${rep.restDays}일 · ${weatherTxt(rep.restDays)}</b></div>
+      </div>
+    </div>
+    ${isFloorEnabled('7F') ? `
+      <div class="card" style="margin:0;">
+        <div class="card-title" style="margin-bottom:6px;">🪐 소비 패턴 요약</div>
+        <div class="row-sub">총 지출 <b>${rep.totalSpend.toLocaleString()}원</b> · 만족/필요 소비 비율 <b>${rep.goodSpendPct}%</b></div>
+        ${rep.topCats.map(([cid, amt]) => {
+          const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
+          return `<div style="font-size:0.82rem;margin-top:4px;">${c.icon} ${c.ko}: <b>${amt.toLocaleString()}원</b></div>`;
+        }).join('')}
+      </div>` : ''}
+    ${isFloorEnabled('4K') ? `
+      <div class="card" style="margin:0;">
+        <div class="card-title" style="margin-bottom:6px;">🧒 아이방 4대 영역 도장</div>
+        <div class="choice-grid-4">
+          ${KID_PILLARS.map(p => `<div class="pill ${p.cls}" style="justify-content:center;padding:6px;">${p.icon} ${p.ko} ${rep.kidTotals[p.id] || 0}회</div>`).join('')}
+        </div>
+      </div>` : ''}
+    ${rep.warmLetter ? `
+      <div class="card soft-green" style="margin:0;">
+        <div class="card-title" style="margin-bottom:4px;">💌 다시 꺼내보는 따뜻한 편지</div>
+        <div style="font-size:0.84rem;">${EMOTION_STAMPS.find(s => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
+      </div>` : ''}
+    <button class="btn btn-primary" id="closeRepBtn" type="button">확인했어요!</button>`;
+  body.querySelectorAll('[data-rep-days]').forEach(b => { b.onclick = () => openReportModal(Number(b.dataset.repDays), onRefresh); });
+  document.getElementById('closeRepBtn').onclick = () => closeModal('guideModal');
+  openModal('guideModal');
+}
+
+// 나이/직업 구분 없는 4단계 쓰임새 기반 입주 팝업
+export function openOnboardingModal(onDone) {
+  const ob = {
+    step: 1, fontScale: store.config.fontScale || 'md', simpleMode: Boolean(store.config.simpleMode),
+    bundle: store.config.bundle || 'health', extraFloors: [...(store.config.enabledFloors || [])],
+    devotionOn: Boolean(store.config.devotionOn), kidsCount: store.config.children?.length || 0,
+    houseMood: store.config.houseMood || 'french_wood', hobbies: [...(store.config.hobbies || ['독서', '음악감상'])],
+    readingGenres: [...(store.config.readingGenres || ['essay', 'health'])]
+  };
+  const body = document.getElementById('onboardingBody');
+
+  function draw() {
+    if (ob.step === 1) {
+      body.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img class="mascot-pop" style="width:72px;height:72px;" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
+          <div><b>1/4 · 화면을 어떤 크기로 볼까요?</b><div class="row-sub">글자와 화면 구성은 언제든 바꿀 수 있어요.</div></div>
+        </div>
+        <div class="choice-stack">
+          <button class="choice-card ${ob.fontScale === 'md' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="md:0" type="button"><b>기본 크게 보기 (추천)</b><div class="row-sub">큼직하고 편안한 글자 · 체크와 글쓰기 모두 사용</div></button>
+          <button class="choice-card ${ob.simpleMode ? 'selected' : ''}" data-ob-view="lg:1" type="button"><b>아주 크게 · 간편하게 보기</b><div class="row-sub">더 큰 글자 · 버튼 체크 위주로 단순하게</div></button>
+          <button class="choice-card ${ob.fontScale === 'sm' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="sm:0" type="button"><b>아담하게 한눈에 보기</b><div class="row-sub">한 화면에 여러 기록을 넉넉히 표시</div></button>
+        </div>
+        <button class="btn btn-primary" id="obNext" type="button">다음 →</button>`;
+    } else if (ob.step === 2) {
+      body.innerHTML = `
+        <div><b>2/4 · 어떤 하루를 가꾸고 싶나요?</b><div class="row-sub">원하는 출발 묶음을 고르면 꼭 필요한 방만 먼저 열려요.</div></div>
+        <div class="choice-stack">
+          <button class="choice-card ${ob.bundle === 'health' ? 'selected' : ''}" data-ob-bundle="health" type="button"><b>🌿 가볍게 건강부터</b><div class="row-sub">로비 · 마음/책 · 건강 · 밤 쉼터 · 옥상정원</div></button>
+          <button class="choice-card ${ob.bundle === 'study' ? 'selected' : ''}" data-ob-bundle="study" type="button"><b>✏️ 배움 · 취미 집중</b><div class="row-sub">기본 건강층 + 공부방 + 취미방</div></button>
+          <button class="choice-card ${ob.bundle === 'balance' ? 'selected' : ''}" data-ob-bundle="balance" type="button"><b>💼 일 · 돈 · 살림 균형</b><div class="row-sub">기본 건강층 + 일터 + 가계부방 + 살림·안부</div></button>
+          <button class="choice-card ${ob.bundle === 'custom' ? 'selected' : ''}" data-ob-bundle="custom" type="button"><b>🏠 다음 단계에서 직접 고르기</b><div class="row-sub">내가 원하는 방만 자유롭게 ON/OFF</div></button>
+        </div>
+        <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
+    } else if (ob.step === 3) {
+      const optFloors = ['4F', '4K', '5F', '6F', '7F', '8F'];
+      body.innerHTML = `
+        <div><b>3/4 · 우리 집에 더 열고 싶은 방을 톡 눌러주세요</b></div>
+        <div class="choice-grid">
+          ${optFloors.map(fid => {
+            const f = FLOOR_MAP[fid];
+            const on = ob.extraFloors.includes(fid);
+            return `<button class="choice-card ${on ? 'selected' : ''}" data-ob-fl="${fid}" type="button"><b>${f.icon} ${f.ko} ${on ? '✓' : ''}</b><div class="row-sub">${f.descKo}</div></button>`;
+          }).join('')}
+          <button class="choice-card ${ob.devotionOn ? 'selected' : ''}" data-ob-dev="1" type="button"><b>🙏 말씀 · 기도실 ${ob.devotionOn ? '✓' : ''}</b><div class="row-sub">2층에 묵상·기도 칸 함께 열기</div></button>
+        </div>
+        ${ob.extraFloors.includes('4K') ? `
+          <div class="form-group"><label>아이 방 개수</label>
+            <div class="choice-grid-3">${[1, 2, 3].map(n => `<button class="choice-card compact ${(ob.kidsCount || 1) === n ? 'selected' : ''}" data-ob-kids="${n}" type="button">${n}명</button>`).join('')}</div>
+          </div>` : ''}
+        <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else {
-      inner = `<button class="btn btn-sm" id="expBtn" type="button">JSON 백업 내려받기</button>`;
+      const p = computePersonality({ enabledFloors: ob.extraFloors });
+      body.innerHTML = `
+        <div><b>4/4 · 좋아하는 집 분위기와 취미 · 책 분야</b><div class="row-sub">내 성향: <b>${p.code}</b> — ${p.desc}</div></div>
+        <div class="choice-grid">
+          ${HOUSE_MOODS.map(m => `<button class="choice-card ${ob.houseMood === m.id ? 'selected' : ''}" data-ob-mood="${m.id}" type="button"><b>${m.ko}</b><div class="row-sub">${m.desc}</div></button>`).join('')}
+        </div>
+        <div class="form-group"><label>좋아하는 취미 (복수 선택)</label>
+          <div class="tag-pick">${HOBBY_LIST.map(h => `<button class="tag-btn ${ob.hobbies.includes(h) ? 'selected' : ''}" data-ob-hobby="${esc(h)}" type="button">${esc(h)}</button>`).join('')}</div>
+        </div>
+        <div class="form-group"><label>관심 독서 분야</label>
+          <div class="tag-pick">${READING_GENRES.map(g => `<button class="tag-btn ${ob.readingGenres.includes(g.id) ? 'selected' : ''}" data-ob-genre="${g.id}" type="button">${esc(g.ko)}</button>`).join('')}</div>
+        </div>
+        <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obFinish" type="button">🏠 입주 완료!</button></div>`;
     }
-    body.innerHTML = `<div class="seg">${[['spaces', T('stSpaces')], ['routines', T('stRoutines')], ['display', T('stDisplay')], ['backup', T('stBackup')]].map(([k, l]) => `<button class="seg-btn ${st === k ? 'active' : ''}" data-st="${k}" type="button">${l}</button>`).join('')}</div>${inner}`;
-    body.querySelectorAll('[data-st]').forEach(el => el.onclick = () => { state.settingsTab = el.dataset.st; draw(); });
-    body.querySelectorAll('[data-sw]').forEach(el => el.onclick = () => { const fid = el.dataset.sw; if (isFloorEnabled(fid)) store.config.enabledFloors = store.config.enabledFloors.filter(x => x !== fid); else store.config.enabledFloors.push(fid); saveConfig(); ctx.render(); draw(); });
-    const ro = document.getElementById('reObBtn'); if (ro) ro.onclick = () => { document.getElementById('settingsModal').classList.remove('open'); openOnboarding(ctx, true); };
-    body.querySelectorAll('[data-sp]').forEach(el => el.onclick = () => { const r = store.routines.find(x => x.id === el.dataset.sp); if (r) { r.pinned = !r.pinned; saveConfig(); ctx.render(); draw(); } });
-    body.querySelectorAll('[data-se]').forEach(el => el.onclick = () => { document.getElementById('settingsModal').classList.remove('open'); openRoutineEditModal(ctx, el.dataset.se); });
-    body.querySelectorAll('[data-dfs]').forEach(el => el.onclick = () => { store.config.fontScale = el.dataset.dfs; try { localStorage.setItem('layer_day_fontscale', el.dataset.dfs); } catch {} document.documentElement.setAttribute('data-fontscale', el.dataset.dfs); saveConfig(); draw(); });
-    const fs = document.getElementById('favSel'); if (fs) fs.onchange = (e) => { store.config.favFloor = e.target.value; saveConfig(); ctx.render(); };
-    body.querySelectorAll('[data-l]').forEach(el => el.onclick = () => { ctx.setLang(el.dataset.l); draw(); });
-    const eb = document.getElementById('expBtn'); if (eb) eb.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' })); a.download = `layerday_${getLocalDateStr()}.json`; a.click(); };
-  };
-  draw(); document.getElementById('settingsModal').classList.add('open');
+
+    body.querySelectorAll('[data-ob-view]').forEach(b => b.onclick = () => { const [fs, sm] = b.dataset.obView.split(':'); ob.fontScale = fs; ob.simpleMode = sm === '1'; draw(); });
+    body.querySelectorAll('[data-ob-bundle]').forEach(b => b.onclick = () => {
+      ob.bundle = b.dataset.obBundle;
+      if (ob.bundle === 'study') ob.extraFloors = Array.from(new Set([...ob.extraFloors, '5F', '8F']));
+      if (ob.bundle === 'balance') ob.extraFloors = Array.from(new Set([...ob.extraFloors, '4F', '6F', '7F']));
+      draw();
+    });
+    body.querySelectorAll('[data-ob-fl]').forEach(b => b.onclick = () => {
+      const f = b.dataset.obFl;
+      ob.extraFloors = ob.extraFloors.includes(f) ? ob.extraFloors.filter(x => x !== f) : [...ob.extraFloors, f];
+      if (f === '4K' && ob.extraFloors.includes('4K') && !ob.kidsCount) ob.kidsCount = 1;
+      draw();
+    });
+    body.querySelector('[data-ob-dev]')?.addEventListener('click', () => { ob.devotionOn = !ob.devotionOn; draw(); });
+    body.querySelectorAll('[data-ob-kids]').forEach(b => b.onclick = () => { ob.kidsCount = Number(b.dataset.obKids); draw(); });
+    body.querySelectorAll('[data-ob-mood]').forEach(b => b.onclick = () => { ob.houseMood = b.dataset.obMood; draw(); });
+    body.querySelectorAll('[data-ob-hobby]').forEach(b => b.onclick = () => { const h = b.dataset.obHobby; ob.hobbies = ob.hobbies.includes(h) ? ob.hobbies.filter(x => x !== h) : [...ob.hobbies, h]; draw(); });
+    body.querySelectorAll('[data-ob-genre]').forEach(b => b.onclick = () => { const g = b.dataset.obGenre; ob.readingGenres = ob.readingGenres.includes(g) ? ob.readingGenres.filter(x => x !== g) : [...ob.readingGenres, g]; draw(); });
+    body.querySelector('#obPrev')?.addEventListener('click', () => { ob.step--; draw(); });
+    body.querySelector('#obNext')?.addEventListener('click', () => { ob.step++; draw(); });
+    body.querySelector('#obFinish')?.addEventListener('click', () => {
+      const children = ob.extraFloors.includes('4K') ? Array.from({ length: Math.max(1, ob.kidsCount) }, (_, i) => ({ id: `k${i + 1}`, name: i === 0 ? '첫째' : i === 1 ? '둘째' : `셋째` })) : [];
+      const preset = buildPreset({ ...ob, children });
+      store.config = { ...store.config, ...preset.config, onboarded: true };
+      if (!store.routines.length) store.routines = preset.routines;
+      else store.config.enabledFloors.forEach(ensureDefaultRoutines);
+      try { localStorage.setItem('layer_day_fontscale', ob.fontScale); localStorage.setItem('layer_day_simple', ob.simpleMode ? '1' : '0'); } catch {}
+      document.documentElement.setAttribute('data-fontscale', ob.fontScale);
+      document.documentElement.setAttribute('data-simple', ob.simpleMode ? '1' : '0');
+      saveConfig({ immediate: true });
+      closeModal('onboardingModal');
+      onDone();
+    });
+  }
+  draw();
+  openModal('onboardingModal');
 }
 
-// 독서 3단 회로 (기억할 문장 → 나의 질문 → 삶에 적용 1줄)
-export function openNoteModal(ctx, existing = null, preset = {}) {
-  const { T, lang } = ctx;
+export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
+  let tab = ctx.settingsTab || 'floors';
+  const body = document.getElementById('settingsBody');
+
+  async function draw() {
+    ctx.settingsTab = tab;
+    const tabsHtml = `
+      <div class="seg">
+        <button class="seg-btn ${tab === 'floors' ? 'active' : ''}" data-stab="floors" type="button">층·방</button>
+        <button class="seg-btn ${tab === 'view' ? 'active' : ''}" data-stab="view" type="button">글자·화면</button>
+        <button class="seg-btn ${tab === 'gcal' ? 'active' : ''}" data-stab="gcal" type="button">캘린더</button>
+        <button class="seg-btn ${tab === 'backup' ? 'active' : ''}" data-stab="backup" type="button">백업</button>
+      </div>`;
+
+    if (tab === 'floors') {
+      const opt = FLOORS.filter(f => !f.alwaysOn);
+      body.innerHTML = `${tabsHtml}
+        <div class="list">
+          ${opt.map(f => {
+            const on = isFloorEnabled(f.id);
+            return `<div class="todo-row"><div class="row-main"><div class="row-title">${f.icon} ${f.id} ${esc(f.ko)}</div><div class="row-sub">${esc(f.descKo)}</div></div><button class="switch ${on ? 'on' : ''}" data-toggle-fl="${f.id}" type="button"></button></div>`;
+          }).join('')}
+          <div class="todo-row"><div class="row-main"><div class="row-title">🙏 2F 말씀 · 기도실</div><div class="row-sub">묵상과 기도 제목 함께 기록</div></div><button class="switch ${store.config.devotionOn ? 'on' : ''}" data-toggle-dev="1" type="button"></button></div>
+        </div>
+        <button class="btn btn-soft" id="reopenObBtn" type="button">🏠 입주 성향 다시 고르기</button>`;
+    } else if (tab === 'view') {
+      const fs = store.config.fontScale || 'md';
+      body.innerHTML = `${tabsHtml}
+        <div class="form-group"><label>글자 크기 (기본이 큰 글자예요)</label>
+          <div class="choice-grid-4">
+            ${[{ id: 'sm', l: '보통' }, { id: 'md', l: '기본 크게' }, { id: 'lg', l: '더 크게' }, { id: 'xl', l: '아주 크게' }].map(s => `
+              <button class="choice-card compact ${fs === s.id ? 'selected' : ''}" data-set-fs="${s.id}" type="button"><b>${s.l}</b></button>`).join('')}
+          </div>
+        </div>
+        <div class="todo-row"><div class="row-main"><div class="row-title">간편 모드 (체크 위주)</div><div class="row-sub">긴 글쓰기 칸을 접어 더 쉽게 사용</div></div><button class="switch ${store.config.simpleMode ? 'on' : ''}" data-toggle-simple="1" type="button"></button></div>
+        <div class="todo-row"><div class="row-main"><div class="row-title">엘리베이터 효과음</div></div><button class="switch ${store.config.soundOn ? 'on' : ''}" data-toggle-sound="1" type="button"></button></div>`;
+    } else if (tab === 'gcal') {
+      const connected = hasGcalToken();
+      let cals = [];
+      if (connected) { try { cals = await listCalendars(); } catch {} }
+      body.innerHTML = `${tabsHtml}
+        <div class="card soft-green" style="margin:0;">
+          <div class="row-title">📅 구글 캘린더 2차 양방향 연동</div>
+          <div class="row-sub" style="margin:4px 0 8px;">로비에서 일정을 불러오고, 할 일 옆 📅+ 버튼으로 캘린더에 바로 등록·완료 동기화해요.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="gcalConnBtn" type="button">${connected ? '↻ 다시 연결' : '구글 캘린더 연결'}</button>
+            ${store.config.gcalEnabled ? `<button class="btn btn-danger btn-sm" id="gcalDiscBtn" type="button">연동 해제</button>` : ''}
+          </div>
+        </div>
+        ${cals.length ? `
+          <div class="form-group"><label>로비에 표시할 캘린더 선택</label>
+            <div class="list">
+              ${cals.map(c => {
+                const on = (store.config.gcalCalendars || ['primary']).includes(c.id);
+                return `<div class="todo-row"><div class="row-main"><div class="row-title">${esc(c.summary)}</div></div><button class="switch ${on ? 'on' : ''}" data-toggle-gcal-id="${esc(c.id)}" type="button"></button></div>`;
+              }).join('')}
+            </div>
+          </div>` : ''}`;
+    } else {
+      body.innerHTML = `${tabsHtml}
+        <button class="btn btn-primary" id="exportJsonBtn" type="button">📥 데이터 백업 파일 저장 (JSON)</button>
+        <label class="btn btn-soft" style="cursor:pointer;">📤 백업 파일 불러오기<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>`;
+    }
+
+    body.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { tab = b.dataset.stab; draw(); });
+    body.querySelectorAll('[data-toggle-fl]').forEach(b => b.onclick = () => {
+      const f = b.dataset.toggleFl;
+      const list = store.config.enabledFloors || [];
+      store.config.enabledFloors = list.includes(f) ? list.filter(x => x !== f) : [...list, f];
+      if (store.config.enabledFloors.includes(f)) ensureDefaultRoutines(f);
+      saveConfig({ immediate: true }); onRerender(); draw();
+    });
+    body.querySelector('[data-toggle-dev]')?.addEventListener('click', () => { store.config.devotionOn = !store.config.devotionOn; saveConfig({ immediate: true }); onRerender(); draw(); });
+    body.querySelector('#reopenObBtn')?.addEventListener('click', () => { closeModal('settingsModal'); openOnboardingModal(onRerender); });
+    body.querySelectorAll('[data-set-fs]').forEach(b => b.onclick = () => {
+      store.config.fontScale = b.dataset.setFs;
+      try { localStorage.setItem('layer_day_fontscale', b.dataset.setFs); } catch {}
+      document.documentElement.setAttribute('data-fontscale', b.dataset.setFs);
+      saveConfig(); draw();
+    });
+    body.querySelector('[data-toggle-simple]')?.addEventListener('click', () => {
+      store.config.simpleMode = !store.config.simpleMode;
+      try { localStorage.setItem('layer_day_simple', store.config.simpleMode ? '1' : '0'); } catch {}
+      document.documentElement.setAttribute('data-simple', store.config.simpleMode ? '1' : '0');
+      saveConfig(); draw();
+    });
+    body.querySelector('[data-toggle-sound]')?.addEventListener('click', () => { store.config.soundOn = !store.config.soundOn; saveConfig(); draw(); });
+    body.querySelector('#gcalConnBtn')?.addEventListener('click', async () => {
+      try { await connectGcal(); store.config.gcalEnabled = true; saveConfig({ immediate: true }); toast('구글 캘린더가 연결되었어요!'); await onGcalSync(); draw(); }
+      catch (err) { toast('캘린더 연결이 취소되었거나 권한 확인이 필요해요.'); console.error(err); }
+    });
+    body.querySelector('#gcalDiscBtn')?.addEventListener('click', () => {
+      disconnectGcal(); store.config.gcalEnabled = false; saveConfig({ immediate: true }); toast('캘린더 연동을 해제했어요.'); onRerender(); draw();
+    });
+    body.querySelectorAll('[data-toggle-gcal-id]').forEach(b => b.onclick = async () => {
+      const cid = b.dataset.toggleGcalId;
+      const cur = store.config.gcalCalendars || ['primary'];
+      store.config.gcalCalendars = cur.includes(cid) ? cur.filter(x => x !== cid) : [...cur, cid];
+      saveConfig({ immediate: true }); await onGcalSync(); draw();
+    });
+    body.querySelector('#exportJsonBtn')?.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `layer-day-backup-${getLocalDateStr()}.json`; a.click();
+    });
+    body.querySelector('#importJsonInput')?.addEventListener('change', (ev) => {
+      const file = ev.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try { const parsed = JSON.parse(reader.result); Object.assign(store, parsed); persistLocal(); saveConfig({ immediate: true }); toast('백업을 불러왔어요!'); onRerender(); }
+        catch { toast('백업 파일 형식을 확인해 주세요.'); }
+      };
+      reader.readAsText(file);
+    });
+  }
+  draw();
+  openModal('settingsModal');
+}
+
+export function openMailboxEditor(dateStr, onDone, toast) {
+  let stampId = 'calm';
+  let mode = 'keep';
+  document.getElementById('editorModalTitle').textContent = '💌 감정우체통에 편지 넣기';
   const body = document.getElementById('editorBody');
-  const presetBook = preset.bookId ? store.books[preset.bookId] : null;
-  document.getElementById('editorModalTitle').textContent = T('mindWriteBtn');
-  body.innerHTML = `
-    <div class="grid-2"><input class="input" id="ntDate" type="date" value="${esc(existing?.date || preset.date || getLocalDateStr())}" /><select class="input" id="ntMood"><option value="">기분</option>${MOODS.map(m => `<option value="${m.id}" ${existing?.mood === m.id ? 'selected' : ''}>${m.icon} ${lang === 'ko' ? m.ko : m.en}</option>`).join('')}</select></div>
-    <input class="input" id="ntTitle" value="${esc(existing?.title || presetBook?.title || '')}" placeholder="제목 또는 책 이름 (선택)" />
-    <textarea class="input" id="ntQuote" style="min-height:54px;" placeholder="1) 기억할 문장 · 구절">${esc(existing?.verseOrQuote || '')}</textarea>
-    <input class="input" id="ntQuestion" value="${esc(existing?.question || '')}" placeholder="2) 이 문장에서 떠오른 나의 질문 (하브루타)" />
-    <input class="input" id="ntApply" value="${esc(existing?.applyLine || '')}" placeholder="3) 오늘 내 삶에 적용할 1줄" />
-    <textarea class="input" id="ntBody" style="min-height:84px;" placeholder="자유로운 생각·일기 (선택)">${esc(existing?.body || '')}</textarea>
-    <button class="btn btn-primary" id="ntSave" type="button">${T('save')}</button>
-  `;
-  document.getElementById('ntSave').onclick = async () => {
-    const note = {
-      id: existing?.id || genId('nt'),
-      date: document.getElementById('ntDate').value || getLocalDateStr(),
-      mood: document.getElementById('ntMood').value,
-      title: document.getElementById('ntTitle').value.trim(),
-      verseOrQuote: document.getElementById('ntQuote').value.trim(),
-      question: document.getElementById('ntQuestion').value.trim(),
-      applyLine: document.getElementById('ntApply').value.trim(),
-      body: document.getElementById('ntBody').value.trim()
+  function draw() {
+    body.innerHTML = `
+      <div class="form-group"><label>오늘 내 마음 우표 고르기</label>
+        <div class="choice-grid-3">${EMOTION_STAMPS.map(s => `<button class="choice-card compact ${stampId === s.id ? 'selected' : ''}" data-mb-st="${s.id}" type="button">${s.icon} <b>${s.ko}</b></button>`).join('')}</div>
+      </div>
+      <div class="form-group"><label>하고 싶은 말 (쓰기 귀찮으면 비워도 돼요)</label>
+        <textarea class="input" id="mbText" placeholder="오늘 마음에 남은 이야기를 편하게 적어보세요."></textarea>
+      </div>
+      <div class="choice-grid">
+        <button class="choice-card compact ${mode === 'keep' ? 'selected' : ''}" data-mb-mode="keep" type="button">💌 주말에 다시 보기</button>
+        <button class="choice-card compact ${mode === 'release' ? 'selected' : ''}" data-mb-mode="release" type="button">☁️ 가볍게 흘려보내기</button>
+      </div>
+      <button class="btn btn-primary" id="mbSubmit" type="button">우체통에 쏙 넣기</button>`;
+    body.querySelectorAll('[data-mb-st]').forEach(b => b.onclick = () => { stampId = b.dataset.mbSt; draw(); });
+    body.querySelectorAll('[data-mb-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mbMode; draw(); });
+    document.getElementById('mbSubmit').onclick = () => {
+      const text = document.getElementById('mbText').value;
+      addMailboxLetter({ date: dateStr, stampId, text, mode });
+      const st = EMOTION_STAMPS.find(s => s.id === stampId);
+      document.getElementById('rewardModalTitle').textContent = '💌 층층이의 답장';
+      document.getElementById('rewardBody').innerHTML = `
+        <div style="text-align:center;">
+          <img class="mascot-pop" style="width:110px;height:110px;margin:0 auto 8px;" src="${ASSET_BASE}mascot_cheung_letter.png" alt="층층이" onerror="this.style.display='none';" />
+          <div style="font-size:0.95rem;font-weight:800;margin-bottom:6px;">${st.icon} 편지를 잘 받았어!</div>
+          <div style="font-size:0.88rem;color:var(--text-muted);">${esc(st.reply)}</div>
+        </div>`;
+      closeModal('editorModal'); openModal('rewardModal'); onDone();
     };
-    if (!note.title && !note.verseOrQuote && !note.question && !note.applyLine && !note.body) return;
-    await saveNote(note, existing?.date || null);
-    document.getElementById('editorModal').classList.remove('open'); ctx.render();
-  };
-  document.getElementById('editorModal').classList.add('open');
+  }
+  draw();
+  openModal('editorModal');
 }
 
-export function openBookModal(ctx) {
-  const { T } = ctx;
+export function openMailboxList() {
+  document.getElementById('editorModalTitle').textContent = '💌 감정우체통 보관함';
+  const list = store.mailbox || [];
+  document.getElementById('editorBody').innerHTML = list.length ? `
+    <div class="list">
+      ${list.slice(0, 30).map(m => {
+        const st = EMOTION_STAMPS.find(s => s.id === m.stampId) || EMOTION_STAMPS[0];
+        const blur = m.mode === 'release' ? 'blur-privacy' : '';
+        return `<div class="note-card"><div style="display:flex;justify-content:space-between;"><span class="pill">${st.icon} ${st.ko} · ${m.date}</span><span class="pill">${m.mode === 'release' ? '☁️ 흘려보냄' : '💌 보관'}</span></div><div class="${blur}" onclick="this.classList.toggle('revealed')">${esc(m.text || '(우표만 붙인 편지)')}</div></div>`;
+      }).join('')}
+    </div>` : `<div class="empty">아직 우체통에 넣은 편지가 없어요.</div>`;
+  openModal('editorModal');
+}
+
+export function openRoutineEditor({ floorId, roomId, routineId }, onDone) {
+  const existing = routineId ? store.routines.find(r => r.id === routineId) : null;
+  document.getElementById('editorModalTitle').textContent = existing ? '습관 수정' : '습관 추가 / 예시 담기';
+  const ex = ROUTINE_EXAMPLES[roomId] || ROUTINE_EXAMPLES[floorId + '01'] || [];
   const body = document.getElementById('editorBody');
-  document.getElementById('editorModalTitle').textContent = T('addBook');
   body.innerHTML = `
-    <input class="input" id="bkTitle" placeholder="책 제목 *" />
-    <input class="input" id="bkAuthor" placeholder="저자" />
-    <input class="input" id="bkWhy" placeholder="이 책을 고른 이유 · 기대하는 질문 (선택)" />
-    <select class="input" id="bkStatus"><option value="reading">읽는 중</option><option value="done">완독 (+25✦)</option></select>
-    <button class="btn btn-primary" id="bkSave" type="button">${T('save')}</button>
-  `;
-  document.getElementById('bkSave').onclick = async () => {
-    const title = document.getElementById('bkTitle').value.trim(); if (!title) return;
-    await saveBook({ id: genId('bk'), title, author: document.getElementById('bkAuthor').value.trim(), why: document.getElementById('bkWhy').value.trim(), status: document.getElementById('bkStatus').value });
-    document.getElementById('editorModal').classList.remove('open'); ctx.render();
+    <div class="form-group"><label>습관 이름</label><input class="input" id="rtLabelIn" value="${esc(existing?.label || '')}" placeholder="예: 매일 10분 정리하기" /></div>
+    ${ex.length ? `<div class="form-group"><label>예시에서 바로 담기</label><div class="tag-pick">${ex.map(e => `<button class="tag-btn" data-rt-ex="${esc(e)}" type="button">${esc(e)}</button>`).join('')}</div></div>` : ''}
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-primary" id="rtSaveBtn" style="flex:1;" type="button">저장</button>
+      ${existing ? `<button class="btn btn-danger" id="rtDelBtn" type="button">삭제</button>` : ''}
+    </div>`;
+  body.querySelectorAll('[data-rt-ex]').forEach(b => b.onclick = () => { document.getElementById('rtLabelIn').value = b.dataset.rtEx; });
+  document.getElementById('rtSaveBtn').onclick = () => {
+    const label = document.getElementById('rtLabelIn').value.trim(); if (!label) return;
+    if (existing) existing.label = label;
+    else store.routines.push({ id: genId('rt'), floorId, roomId: roomId || '', label, pinned: false });
+    saveConfig({ immediate: true }); closeModal('editorModal'); onDone();
   };
-  document.getElementById('editorModal').classList.add('open');
+  document.getElementById('rtDelBtn')?.addEventListener('click', () => {
+    store.routines = store.routines.filter(r => r.id !== existing.id);
+    saveConfig({ immediate: true }); closeModal('editorModal'); onDone();
+  });
+  openModal('editorModal');
+}
+
+export function openBookEditor(onDone) {
+  document.getElementById('editorModalTitle').textContent = '📚 책장에 책 꽂기';
+  document.getElementById('editorBody').innerHTML = `
+    <div class="form-group"><label>책 제목</label><input class="input" id="bkTitle" placeholder="예: 쇼펜하우어 인생수업" /></div>
+    <div class="form-group"><label>지은이 (선택)</label><input class="input" id="bkAuthor" /></div>
+    <button class="btn btn-primary" id="bkSaveBtn" type="button">책장에 꽂기</button>`;
+  document.getElementById('bkSaveBtn').onclick = async () => {
+    const title = document.getElementById('bkTitle').value.trim(); if (!title) return;
+    await saveBook({ id: genId('bk'), title, author: document.getElementById('bkAuthor').value.trim(), status: 'reading' });
+    closeModal('editorModal'); onDone();
+  };
+  openModal('editorModal');
+}
+
+export function openNoteEditor(dateStr, onDone) {
+  document.getElementById('editorModalTitle').textContent = '📝 독서 · 마음 3단 기록';
+  document.getElementById('editorBody').innerHTML = `
+    <div class="form-group"><label>책 제목 (선택)</label><input class="input" id="ntBook" /></div>
+    <div class="form-group"><label>1. 마음에 남은 문장</label><textarea class="input" id="ntQuote"></textarea></div>
+    <div class="form-group"><label>2. 떠오른 질문</label><input class="input" id="ntQ" /></div>
+    <div class="form-group"><label>3. 오늘 내 삶에 적용할 1가지</label><input class="input" id="ntApply" /></div>
+    <button class="btn btn-primary" id="ntSaveBtn" type="button">저장하기</button>`;
+  document.getElementById('ntSaveBtn').onclick = async () => {
+    await saveNote({
+      id: genId('nt'), date: dateStr, bookTitle: document.getElementById('ntBook').value.trim(),
+      verseOrQuote: document.getElementById('ntQuote').value.trim(),
+      question: document.getElementById('ntQ').value.trim(),
+      apply: document.getElementById('ntApply').value.trim()
+    });
+    closeModal('editorModal'); onDone();
+  };
+  openModal('editorModal');
 }
