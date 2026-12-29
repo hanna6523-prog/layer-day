@@ -1,12 +1,13 @@
 import {
   ASSET_BASE, EMOTION_STAMPS, EXPENSE_CATS, FLOORS, FLOOR_MAP, FLOOR_ORDER, HOBBY_LIST,
-  HOUSE_MOODS, KID_PILLARS, READING_GENRES, ROUTINE_EXAMPLES, buildPreset, computePersonality,
-  floorLabel
+  HOUSE_MOODS, KID_PILLARS, READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS,
+  buildPreset, computePersonality, floorLabel
 } from './config.js';
 import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
 import {
-  addMailboxLetter, ensureDefaultRoutines, esc, genId, getLocalDateStr, getPeriodReport,
-  isFloorEnabled, persistLocal, saveBook, saveConfig, saveNote, store
+  addCustomQuote, addMailboxLetter, clearRoomDecor, deleteCustomQuote, ensureDefaultRoutines,
+  esc, genId, getLocalDateStr, getPeriodReport, isFloorEnabled, persistLocal, resetAllData,
+  saveBook, saveConfig, saveNote, store
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -17,7 +18,7 @@ export function renderElevatorModal(ctx, onGoFloor) {
   const enabled = FLOOR_ORDER.filter(isFloorEnabled);
   body.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;background:var(--surface-soft);padding:10px;border-radius:14px;">
-      <img class="mascot-pop" style="width:62px;height:62px;" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
+      <img class="mascot-pop" style="width:74px;height:74px;" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
       <div class="row-sub">가고 싶은 층을 누르면 엘리베이터로 바로 이동해요!</div>
     </div>
     <div class="elev-grid">
@@ -26,8 +27,8 @@ export function renderElevatorModal(ctx, onGoFloor) {
         const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
         return `
           <button class="elev-btn ${ctx.floor === id ? 'active' : ''}" data-elev-go="${id}" type="button">
-            <div style="display:flex;align-items:center;gap:6px;font-weight:900;">
-              <img src="${ASSET_BASE}${f.badge}" style="width:24px;height:24px;border-radius:6px;" onerror="this.style.display='none';" />
+            <div style="display:flex;align-items:center;gap:7px;font-weight:900;">
+              <img src="${ASSET_BASE}${f.badge}" style="width:34px;height:34px;border-radius:8px;object-fit:contain;" onerror="this.style.display='none';" />
               <span>${id} ${esc(lbl.name)}</span>
             </div>
             <div class="row-sub">${esc(lbl.desc)}</div>
@@ -46,7 +47,7 @@ export function openGuideModal(ctx, onGoFloor) {
   const body = document.getElementById('guideBody');
   body.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;background:var(--amber-soft);padding:10px 12px;border-radius:14px;">
-      <img class="mascot-pop" style="width:64px;height:64px;" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
+      <img class="mascot-pop" style="width:76px;height:76px;" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
       <div style="font-size:0.84rem;font-weight:700;">건강한 습관은 한 번에 다 하지 않고 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순서로 불을 켜면 가장 오래 가요!</div>
     </div>
     <div class="list">
@@ -55,7 +56,7 @@ export function openGuideModal(ctx, onGoFloor) {
         const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
         return `
           <div class="todo-row">
-            <img src="${ASSET_BASE}${f.badge}" style="width:36px;height:36px;border-radius:9px;" onerror="this.style.display='none';" />
+            <img src="${ASSET_BASE}${f.badge}" style="width:42px;height:42px;border-radius:10px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none';" />
             <div class="row-main"><div class="row-title">${id} ${esc(lbl.name)}</div><div class="row-sub">${esc(f.tipKo)}</div></div>
             <button class="btn btn-soft btn-sm" data-guide-go="${id}" type="button">이동</button>
           </div>`;
@@ -121,7 +122,7 @@ export function openReportModal(daysCount = 7, onRefresh) {
     </div>
     ${isFloorEnabled('7F') ? `
       <div class="card" style="margin:0;">
-        <div class="card-title" style="margin-bottom:6px;">🪐 소비 패턴 요약</div>
+        <div class="card-title" style="margin-bottom:6px;">🪐 가계부 요약</div>
         <div class="row-sub">총 지출 <b>${rep.totalSpend.toLocaleString()}원</b> · 만족/필요 소비 비율 <b>${rep.goodSpendPct}%</b></div>
         ${rep.topCats.map(([cid, amt]) => {
           const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
@@ -146,13 +147,12 @@ export function openReportModal(daysCount = 7, onRefresh) {
   openModal('guideModal');
 }
 
-// 나이/직업 구분 없는 4단계 쓰임새 기반 입주 팝업
 export function openOnboardingModal(onDone) {
   const ob = {
     step: 1, fontScale: store.config.fontScale || 'md', simpleMode: Boolean(store.config.simpleMode),
     bundle: store.config.bundle || 'health', extraFloors: [...(store.config.enabledFloors || [])],
     devotionOn: Boolean(store.config.devotionOn), kidsCount: store.config.children?.length || 0,
-    houseMood: store.config.houseMood || 'french_wood', hobbies: [...(store.config.hobbies || ['독서', '음악감상'])],
+    houseMood: store.config.houseMood || 'french_wood', hobbies: [...(store.config.hobbies || ['독서', '음악 감상'])],
     readingGenres: [...(store.config.readingGenres || ['essay', 'health'])]
   };
   const body = document.getElementById('onboardingBody');
@@ -161,7 +161,7 @@ export function openOnboardingModal(onDone) {
     if (ob.step === 1) {
       body.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;">
-          <img class="mascot-pop" style="width:72px;height:72px;" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
+          <img class="mascot-pop" style="width:78px;height:78px;" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
           <div><b>1/4 · 화면을 어떤 크기로 볼까요?</b><div class="row-sub">글자와 화면 구성은 언제든 바꿀 수 있어요.</div></div>
         </div>
         <div class="choice-stack">
@@ -174,9 +174,9 @@ export function openOnboardingModal(onDone) {
       body.innerHTML = `
         <div><b>2/4 · 어떤 하루를 가꾸고 싶나요?</b><div class="row-sub">원하는 출발 묶음을 고르면 꼭 필요한 방만 먼저 열려요.</div></div>
         <div class="choice-stack">
-          <button class="choice-card ${ob.bundle === 'health' ? 'selected' : ''}" data-ob-bundle="health" type="button"><b>🌿 가볍게 건강부터</b><div class="row-sub">로비 · 마음/책 · 건강 · 밤 쉼터 · 옥상정원</div></button>
-          <button class="choice-card ${ob.bundle === 'study' ? 'selected' : ''}" data-ob-bundle="study" type="button"><b>✏️ 배움 · 취미 집중</b><div class="row-sub">기본 건강층 + 공부방 + 취미방</div></button>
-          <button class="choice-card ${ob.bundle === 'balance' ? 'selected' : ''}" data-ob-bundle="balance" type="button"><b>💼 일 · 돈 · 살림 균형</b><div class="row-sub">기본 건강층 + 일터 + 가계부방 + 살림·안부</div></button>
+          <button class="choice-card ${ob.bundle === 'health' ? 'selected' : ''}" data-ob-bundle="health" type="button"><b>🌿 가볍게 건강부터</b><div class="row-sub">로비 · 마음방 · 건강방 · 밤 쉼터 · 옥상 정원</div></button>
+          <button class="choice-card ${ob.bundle === 'study' ? 'selected' : ''}" data-ob-bundle="study" type="button"><b>✏️ 배움 · 취미 집중</b><div class="row-sub">기본 건강층 + 공부·배움방 + 취미방</div></button>
+          <button class="choice-card ${ob.bundle === 'balance' ? 'selected' : ''}" data-ob-bundle="balance" type="button"><b>💼 일 · 돈 · 살림 균형</b><div class="row-sub">기본 건강층 + 일터 + 가계부방 + 살림방</div></button>
           <button class="choice-card ${ob.bundle === 'custom' ? 'selected' : ''}" data-ob-bundle="custom" type="button"><b>🏠 다음 단계에서 직접 고르기</b><div class="row-sub">내가 원하는 방만 자유롭게 ON/OFF</div></button>
         </div>
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
@@ -190,7 +190,7 @@ export function openOnboardingModal(onDone) {
             const on = ob.extraFloors.includes(fid);
             return `<button class="choice-card ${on ? 'selected' : ''}" data-ob-fl="${fid}" type="button"><b>${f.icon} ${f.ko} ${on ? '✓' : ''}</b><div class="row-sub">${f.descKo}</div></button>`;
           }).join('')}
-          <button class="choice-card ${ob.devotionOn ? 'selected' : ''}" data-ob-dev="1" type="button"><b>🙏 말씀 · 기도실 ${ob.devotionOn ? '✓' : ''}</b><div class="row-sub">2층에 묵상·기도 칸 함께 열기</div></button>
+          <button class="choice-card ${ob.devotionOn ? 'selected' : ''}" data-ob-dev="1" type="button"><b>🙏 말씀 · 기도 ${ob.devotionOn ? '✓' : ''}</b><div class="row-sub">2층 마음방에 함께 열기</div></button>
         </div>
         ${ob.extraFloors.includes('4K') ? `
           <div class="form-group"><label>아이 방 개수</label>
@@ -205,7 +205,7 @@ export function openOnboardingModal(onDone) {
           ${HOUSE_MOODS.map(m => `<button class="choice-card ${ob.houseMood === m.id ? 'selected' : ''}" data-ob-mood="${m.id}" type="button"><b>${m.ko}</b><div class="row-sub">${m.desc}</div></button>`).join('')}
         </div>
         <div class="form-group"><label>좋아하는 취미 (복수 선택)</label>
-          <div class="tag-pick">${HOBBY_LIST.map(h => `<button class="tag-btn ${ob.hobbies.includes(h) ? 'selected' : ''}" data-ob-hobby="${esc(h)}" type="button">${esc(h)}</button>`).join('')}</div>
+          <div class="tag-pick">${HOBBY_LIST.slice(0, 16).map(h => `<button class="tag-btn ${ob.hobbies.includes(h) ? 'selected' : ''}" data-ob-hobby="${esc(h)}" type="button">${esc(h)}</button>`).join('')}</div>
         </div>
         <div class="form-group"><label>관심 독서 분야</label>
           <div class="tag-pick">${READING_GENRES.map(g => `<button class="tag-btn ${ob.readingGenres.includes(g.id) ? 'selected' : ''}" data-ob-genre="${g.id}" type="button">${esc(g.ko)}</button>`).join('')}</div>
@@ -262,7 +262,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
         <button class="seg-btn ${tab === 'floors' ? 'active' : ''}" data-stab="floors" type="button">층·방</button>
         <button class="seg-btn ${tab === 'view' ? 'active' : ''}" data-stab="view" type="button">글자·화면</button>
         <button class="seg-btn ${tab === 'gcal' ? 'active' : ''}" data-stab="gcal" type="button">캘린더</button>
-        <button class="seg-btn ${tab === 'backup' ? 'active' : ''}" data-stab="backup" type="button">백업</button>
+        <button class="seg-btn ${tab === 'backup' ? 'active' : ''}" data-stab="backup" type="button">백업·초기화</button>
       </div>`;
 
     if (tab === 'floors') {
@@ -273,11 +273,12 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
             const on = isFloorEnabled(f.id);
             return `<div class="todo-row"><div class="row-main"><div class="row-title">${f.icon} ${f.id} ${esc(f.ko)}</div><div class="row-sub">${esc(f.descKo)}</div></div><button class="switch ${on ? 'on' : ''}" data-toggle-fl="${f.id}" type="button"></button></div>`;
           }).join('')}
-          <div class="todo-row"><div class="row-main"><div class="row-title">🙏 2F 말씀 · 기도실</div><div class="row-sub">묵상과 기도 제목 함께 기록</div></div><button class="switch ${store.config.devotionOn ? 'on' : ''}" data-toggle-dev="1" type="button"></button></div>
+          <div class="todo-row"><div class="row-main"><div class="row-title">🙏 2F 말씀 · 기도</div><div class="row-sub">묵상과 기도 제목 함께 기록</div></div><button class="switch ${store.config.devotionOn ? 'on' : ''}" data-toggle-dev="1" type="button"></button></div>
         </div>
         <button class="btn btn-soft" id="reopenObBtn" type="button">🏠 입주 성향 다시 고르기</button>`;
     } else if (tab === 'view') {
       const fs = store.config.fontScale || 'md';
+      const wLoc = store.config.wisdomLocation || 'B1';
       body.innerHTML = `${tabsHtml}
         <div class="form-group"><label>글자 크기 (기본이 큰 글자예요)</label>
           <div class="choice-grid-4">
@@ -285,34 +286,54 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
               <button class="choice-card compact ${fs === s.id ? 'selected' : ''}" data-set-fs="${s.id}" type="button"><b>${s.l}</b></button>`).join('')}
           </div>
         </div>
+        <div class="form-group"><label>✨ 오늘의 한 줄(명언) 보여줄 곳</label>
+          <select class="input" id="wisdomLocSel">
+            ${WISDOM_LOCATIONS.map(w => `<option value="${w.id}" ${wLoc === w.id ? 'selected' : ''}>${esc(w.ko)}</option>`).join('')}
+          </select>
+        </div>
         <div class="todo-row"><div class="row-main"><div class="row-title">간편 모드 (체크 위주)</div><div class="row-sub">긴 글쓰기 칸을 접어 더 쉽게 사용</div></div><button class="switch ${store.config.simpleMode ? 'on' : ''}" data-toggle-simple="1" type="button"></button></div>
         <div class="todo-row"><div class="row-main"><div class="row-title">엘리베이터 효과음</div></div><button class="switch ${store.config.soundOn ? 'on' : ''}" data-toggle-sound="1" type="button"></button></div>`;
     } else if (tab === 'gcal') {
       const connected = hasGcalToken();
       let cals = [];
-      if (connected) { try { cals = await listCalendars(); } catch {} }
+      let calErr = '';
+      if (connected) {
+        try { cals = await listCalendars(); }
+        catch (e) { calErr = e.message || '달력 목록을 불러오지 못했어요.'; }
+      }
       body.innerHTML = `${tabsHtml}
         <div class="card soft-green" style="margin:0;">
           <div class="row-title">📅 구글 캘린더 2차 양방향 연동</div>
-          <div class="row-sub" style="margin:4px 0 8px;">로비에서 일정을 불러오고, 할 일 옆 📅+ 버튼으로 캘린더에 바로 등록·완료 동기화해요.</div>
+          <div class="row-sub" style="margin:4px 0 8px;">내 계정의 달력 일정을 로비에 불러오고, 할 일 옆 📅+ 버튼으로 캘린더에 바로 등록해요.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" id="gcalConnBtn" type="button">${connected ? '↻ 다시 연결' : '구글 캘린더 연결'}</button>
+            ${connected ? `<button class="btn btn-soft btn-sm" id="gcalSelectAllBtn" type="button">모든 달력 켜기</button>` : ''}
             ${store.config.gcalEnabled ? `<button class="btn btn-danger btn-sm" id="gcalDiscBtn" type="button">연동 해제</button>` : ''}
           </div>
+          ${calErr ? `<div class="row-sub" style="color:var(--danger);margin-top:6px;">⚠️ ${esc(calErr)}</div>` : ''}
         </div>
         ${cals.length ? `
-          <div class="form-group"><label>로비에 표시할 캘린더 선택</label>
+          <div class="form-group"><label>로비에 표시할 캘린더 선택 (${cals.length}개 발견)</label>
             <div class="list">
               ${cals.map(c => {
-                const on = (store.config.gcalCalendars || ['primary']).includes(c.id);
-                return `<div class="todo-row"><div class="row-main"><div class="row-title">${esc(c.summary)}</div></div><button class="switch ${on ? 'on' : ''}" data-toggle-gcal-id="${esc(c.id)}" type="button"></button></div>`;
+                const cur = store.config.gcalCalendars || [];
+                const on = cur.length ? cur.includes(c.id) : (c.selected || c.primary);
+                return `<div class="todo-row"><div class="row-main"><div class="row-title">${esc(c.summary)}${c.primary ? ' (기본)' : ''}</div></div><button class="switch ${on ? 'on' : ''}" data-toggle-gcal-id="${esc(c.id)}" type="button"></button></div>`;
               }).join('')}
             </div>
           </div>` : ''}`;
     } else {
       body.innerHTML = `${tabsHtml}
         <button class="btn btn-primary" id="exportJsonBtn" type="button">📥 데이터 백업 파일 저장 (JSON)</button>
-        <label class="btn btn-soft" style="cursor:pointer;">📤 백업 파일 불러오기<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>`;
+        <label class="btn btn-soft" style="cursor:pointer;">📤 백업 파일 불러오기<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>
+        <div class="card" style="margin:0;border-color:var(--danger-border);background:var(--danger-soft);">
+          <div class="card-title" style="color:var(--danger);margin-bottom:6px;">🔄 초기화</div>
+          <div class="row-sub" style="margin-bottom:8px;">방 꾸미기만 깔끔히 비우거나, 앱 전체 기록을 처음 상태로 되돌릴 수 있어요.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-soft btn-sm" id="resetCurRoomBtn" type="button">🧹 현재 방(${ctx.view === 'decor' ? ctx.decorFloor : ctx.floor}) 꾸미기 비우기</button>
+            <button class="btn btn-danger btn-sm" id="resetAllBtn" type="button">⚠️ 앱 전체 초기화</button>
+          </div>
+        </div>`;
     }
 
     body.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { tab = b.dataset.stab; draw(); });
@@ -331,6 +352,9 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
       document.documentElement.setAttribute('data-fontscale', b.dataset.setFs);
       saveConfig(); draw();
     });
+    body.querySelector('#wisdomLocSel')?.addEventListener('change', (e) => {
+      store.config.wisdomLocation = e.target.value; saveConfig(); onRerender();
+    });
     body.querySelector('[data-toggle-simple]')?.addEventListener('click', () => {
       store.config.simpleMode = !store.config.simpleMode;
       try { localStorage.setItem('layer_day_simple', store.config.simpleMode ? '1' : '0'); } catch {}
@@ -339,15 +363,29 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
     });
     body.querySelector('[data-toggle-sound]')?.addEventListener('click', () => { store.config.soundOn = !store.config.soundOn; saveConfig(); draw(); });
     body.querySelector('#gcalConnBtn')?.addEventListener('click', async () => {
-      try { await connectGcal(); store.config.gcalEnabled = true; saveConfig({ immediate: true }); toast('구글 캘린더가 연결되었어요!'); await onGcalSync(); draw(); }
-      catch (err) { toast('캘린더 연결이 취소되었거나 권한 확인이 필요해요.'); console.error(err); }
+      try {
+        await connectGcal();
+        store.config.gcalEnabled = true;
+        store.config.gcalCalendars = [];
+        saveConfig({ immediate: true });
+        toast('구글 캘린더가 연결되었어요!');
+        await onGcalSync();
+        draw();
+      } catch (err) { toast('캘린더 연결이 취소되었거나 권한 확인이 필요해요.'); console.error(err); }
+    });
+    body.querySelector('#gcalSelectAllBtn')?.addEventListener('click', async () => {
+      store.config.gcalCalendars = [];
+      saveConfig({ immediate: true });
+      await onGcalSync();
+      toast('활성 달력을 모두 불러왔어요!');
+      draw();
     });
     body.querySelector('#gcalDiscBtn')?.addEventListener('click', () => {
       disconnectGcal(); store.config.gcalEnabled = false; saveConfig({ immediate: true }); toast('캘린더 연동을 해제했어요.'); onRerender(); draw();
     });
     body.querySelectorAll('[data-toggle-gcal-id]').forEach(b => b.onclick = async () => {
       const cid = b.dataset.toggleGcalId;
-      const cur = store.config.gcalCalendars || ['primary'];
+      const cur = store.config.gcalCalendars || [];
       store.config.gcalCalendars = cur.includes(cid) ? cur.filter(x => x !== cid) : [...cur, cid];
       saveConfig({ immediate: true }); await onGcalSync(); draw();
     });
@@ -364,15 +402,56 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
       };
       reader.readAsText(file);
     });
+    body.querySelector('#resetCurRoomBtn')?.addEventListener('click', () => {
+      const targetFid = ctx.view === 'decor' ? ctx.decorFloor : ctx.floor;
+      if (confirm(`${targetFid} 방의 배치를 모두 비울까요?`)) {
+        clearRoomDecor(targetFid); ctx.selectedObjId = ''; toast(`${targetFid} 방을 비웠어요!`); closeModal('settingsModal'); onRerender();
+      }
+    });
+    body.querySelector('#resetAllBtn')?.addEventListener('click', async () => {
+      if (!confirm('정말 모든 기록과 설정을 초기화할까요? (되돌릴 수 없어요)')) return;
+      if (!confirm('마지막 확인: 지금 초기화하고 처음 입주 화면으로 돌아갑니다.')) return;
+      await resetAllData();
+      closeModal('settingsModal');
+      toast('깨끗하게 초기화했어요!');
+      onRerender();
+      openOnboardingModal(onRerender);
+    });
   }
   draw();
   openModal('settingsModal');
 }
 
-export function openMailboxEditor(dateStr, onDone, toast) {
+export function openQuoteEditor(onDone) {
+  document.getElementById('editorModalTitle').textContent = '✨ 나만의 좋은 문구 추가';
+  const body = document.getElementById('editorBody');
+  function draw() {
+    const list = store.customQuotes || [];
+    body.innerHTML = `
+      <div class="form-group"><label>마음에 남기고 싶은 문장</label><textarea class="input" id="cqText" placeholder="예: 서두르지 않고 꾸준히 걷는 하루가 제일 단단하다."></textarea></div>
+      <div class="form-group"><label>출처 / 책 이름 (선택)</label><input class="input" id="cqSrc" placeholder="예: 나의 메모" /></div>
+      <button class="btn btn-primary" id="cqSaveBtn" type="button">문구 저장</button>
+      ${list.length ? `
+        <div class="form-group"><label>내가 추가한 문구 (${list.length})</label>
+          <div class="list">
+            ${list.map(q => `<div class="todo-row"><div class="row-main"><div class="row-title">“${esc(q.ko)}”</div><div class="row-sub">— ${esc(q.src)}</div></div><button class="btn btn-soft btn-sm" data-del-cq="${q.id}" type="button">×</button></div>`).join('')}
+          </div>
+        </div>` : ''}`;
+    document.getElementById('cqSaveBtn').onclick = () => {
+      const txt = document.getElementById('cqText').value.trim(); if (!txt) return;
+      addCustomQuote(txt, document.getElementById('cqSrc').value);
+      onDone(); draw();
+    };
+    body.querySelectorAll('[data-del-cq]').forEach(b => b.onclick = () => { deleteCustomQuote(b.dataset.delCq); onDone(); draw(); });
+  }
+  draw();
+  openModal('editorModal');
+}
+
+export function openMailboxEditor(dateStr, onDone) {
   let stampId = 'calm';
   let mode = 'keep';
-  document.getElementById('editorModalTitle').textContent = '💌 감정우체통에 편지 넣기';
+  document.getElementById('editorModalTitle').textContent = '💌 마음 우체통에 편지 넣기';
   const body = document.getElementById('editorBody');
   function draw() {
     body.innerHTML = `
@@ -396,7 +475,7 @@ export function openMailboxEditor(dateStr, onDone, toast) {
       document.getElementById('rewardModalTitle').textContent = '💌 층층이의 답장';
       document.getElementById('rewardBody').innerHTML = `
         <div style="text-align:center;">
-          <img class="mascot-pop" style="width:110px;height:110px;margin:0 auto 8px;" src="${ASSET_BASE}mascot_cheung_letter.png" alt="층층이" onerror="this.style.display='none';" />
+          <img class="mascot-pop" style="width:120px;height:120px;margin:0 auto 8px;" src="${ASSET_BASE}mascot_cheung_letter.png" alt="층층이" onerror="this.style.display='none';" />
           <div style="font-size:0.95rem;font-weight:800;margin-bottom:6px;">${st.icon} 편지를 잘 받았어!</div>
           <div style="font-size:0.88rem;color:var(--text-muted);">${esc(st.reply)}</div>
         </div>`;
@@ -408,7 +487,7 @@ export function openMailboxEditor(dateStr, onDone, toast) {
 }
 
 export function openMailboxList() {
-  document.getElementById('editorModalTitle').textContent = '💌 감정우체통 보관함';
+  document.getElementById('editorModalTitle').textContent = '💌 마음 우체통 보관함';
   const list = store.mailbox || [];
   document.getElementById('editorBody').innerHTML = list.length ? `
     <div class="list">
