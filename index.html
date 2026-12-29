@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="층층일기" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" id="themeColorMeta" content="#F8F5EF" />
   <title>층층일기 · LayerDay</title>
   <link rel="manifest" href="./manifest.json" />
@@ -17,12 +14,11 @@
   <script>
     (function () {
       try {
-        var pref = localStorage.getItem('layer_day_theme') || localStorage.getItem('manna_today_theme') || 'system';
-        var isSysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var resolved = pref === 'system' ? (isSysDark ? 'dark' : 'light') : pref;
-        document.documentElement.setAttribute('data-theme', resolved);
-        var meta = document.getElementById('themeColorMeta');
-        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#1B1815' : '#F8F5EF');
+        var pref = localStorage.getItem('layer_day_theme') || 'system';
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', pref === 'system' ? (sysDark ? 'dark' : 'light') : pref);
+        var fs = localStorage.getItem('layer_day_fontscale') || 'normal';
+        document.documentElement.setAttribute('data-fontscale', fs);
       } catch (e) {}
     })();
   </script>
@@ -34,15 +30,15 @@
     <header class="app-header">
       <div class="brand">
         <h1 id="appTitle">층층일기</h1>
-        <p id="appSubtitle">오늘을 만나, 한 층씩 열리는 하루</p>
+        <p id="appSubtitle">비울수록 단단해지는 느린 하루의 집</p>
       </div>
       <div class="header-actions">
-        <span class="reward-chip" id="coinBadge" title="Starlight">✦ 0</span>
-        <span class="reward-chip water" id="dropBadge" title="Water">💧 0</span>
+        <span class="reward-chip" id="coinBadge">✦ 0</span>
+        <span class="reward-chip water" id="dropBadge">💧 0</span>
         <span class="sync-pill" id="syncStatus">이 기기에 저장</span>
         <div id="authArea"></div>
-        <button class="btn btn-icon-only" id="langToggleBtn" type="button" aria-label="Language">EN</button>
-        <button class="btn btn-icon-only" id="themeToggleBtn" type="button" aria-label="Theme">🌙</button>
+        <button class="btn btn-icon-only" id="langToggleBtn" type="button">EN</button>
+        <button class="btn btn-icon-only" id="themeToggleBtn" type="button">🌙</button>
       </div>
     </header>
 
@@ -50,6 +46,7 @@
     <main id="appMain"></main>
   </div>
 
+  <!-- 엘리베이터 전환 오버레이 -->
   <div class="elevator-overlay" id="elevatorOverlay" aria-hidden="true">
     <div class="elevator-cab">
       <div class="elevator-door left"></div>
@@ -62,56 +59,42 @@
     </div>
   </div>
 
+  <!-- 하단 5탭 (2번 탭은 사용자가 고른 바로가기 층) -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Navigation">
     <button class="bnav-btn active" data-bnav="1F" type="button"><span>🏢</span><small id="bn1F">로비</small></button>
-    <button class="bnav-btn" data-bnav="2F" type="button"><span>🌿</span><small id="bn2F">마음</small></button>
+    <button class="bnav-btn" data-bnav="fav" type="button"><span id="bnFavIcon">🌿</span><small id="bnFav">마음</small></button>
     <button class="bnav-btn" data-bnav="elevator" type="button"><span>🛗</span><small id="bnElev">층 이동</small></button>
     <button class="bnav-btn" data-bnav="decor" type="button"><span>🛋️</span><small id="bnDecor">꾸미기</small></button>
     <button class="bnav-btn" data-bnav="settings" type="button"><span>⚙️</span><small id="bnSet">설정</small></button>
   </nav>
 
-  <div class="modal-backdrop" id="elevatorModal" role="dialog" aria-modal="true">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 id="elevModalTitle">🛗 엘리베이터 이동</h2>
-        <button class="btn btn-soft btn-sm" id="closeElevatorBtn" type="button">닫기</button>
-      </div>
-      <div class="modal-body" id="elevatorBody"></div>
-    </div>
-  </div>
+  <!-- 모달들 -->
+  <div class="modal-backdrop" id="elevatorModal"><div class="modal">
+    <div class="modal-header"><h2 id="elevModalTitle">🛗 층 이동</h2><button class="btn btn-soft btn-sm" id="closeElevatorBtn" type="button">닫기</button></div>
+    <div class="modal-body" id="elevatorBody"></div>
+  </div></div>
 
-  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 id="settingsModalTitle">⚙️ 설정</h2>
-        <button class="btn btn-soft btn-sm" id="closeSettingsBtn" type="button">닫기</button>
-      </div>
-      <div class="modal-body" id="settingsBody"></div>
-    </div>
-  </div>
+  <div class="modal-backdrop" id="settingsModal"><div class="modal">
+    <div class="modal-header"><h2 id="settingsModalTitle">⚙️ 설정</h2><button class="btn btn-soft btn-sm" id="closeSettingsBtn" type="button">닫기</button></div>
+    <div class="modal-body" id="settingsBody"></div>
+  </div></div>
 
-  <div class="modal-backdrop" id="onboardingModal" role="dialog" aria-modal="true">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 id="obModalTitle">층층일기 시작하기</h2>
-        <button class="btn btn-soft btn-sm" id="closeOnboardX" type="button" style="display:none;">닫기</button>
-      </div>
-      <div class="modal-body" id="onboardingBody"></div>
-    </div>
-  </div>
+  <div class="modal-backdrop" id="onboardingModal"><div class="modal">
+    <div class="modal-header"><h2 id="obModalTitle">층층일기 입주 수속</h2><button class="btn btn-soft btn-sm" id="closeOnboardX" type="button" style="display:none;">닫기</button></div>
+    <div class="modal-body" id="onboardingBody"></div>
+  </div></div>
 
-  <div class="modal-backdrop" id="editorModal" role="dialog" aria-modal="true">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 id="editorModalTitle">기록</h2>
-        <button class="btn btn-soft btn-sm" id="closeEditorBtn" type="button">닫기</button>
-      </div>
-      <div class="modal-body" id="editorBody"></div>
-    </div>
-  </div>
+  <div class="modal-backdrop" id="editorModal"><div class="modal">
+    <div class="modal-header"><h2 id="editorModalTitle">기록</h2><button class="btn btn-soft btn-sm" id="closeEditorBtn" type="button">닫기</button></div>
+    <div class="modal-body" id="editorBody"></div>
+  </div></div>
+
+  <div class="modal-backdrop" id="rewardModal"><div class="modal">
+    <div class="modal-header"><h2 id="rewardModalTitle">🎁 선물 상자</h2><button class="btn btn-soft btn-sm" id="closeRewardBtn" type="button">닫기</button></div>
+    <div class="modal-body" id="rewardBody"></div>
+  </div></div>
 
   <div class="toast-pop" id="toastPop" aria-live="polite"></div>
-
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
