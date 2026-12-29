@@ -10,7 +10,7 @@ const darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dar
 let curLang = setLangPref(detectLang());
 const T = (k) => tr(k, curLang);
 
-const state = { floor: '1F', decorFloor: '2F', decorSlot: 'left', justPlacedSlot: '', selectedDate: getLocalDateStr(), showSelfCheck: false, mindSearch: '', privacyBlur: false, settingsTab: 'spaces' };
+const state = { floor: '1F', cabFloor: '1F', decorFloor: '2F', decorSlot: 'left', justPlacedSlot: '', wisdomOffset: 0, selectedDate: getLocalDateStr(), showSelfCheck: false, privacyBlur: false, settingsTab: 'spaces' };
 
 const getThemePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; } };
 const resolveTheme = (p = getThemePref()) => p === 'system' ? (darkMq?.matches ? 'dark' : 'light') : p;
@@ -22,7 +22,7 @@ applyTheme();
 
 function toast(msg) {
   const el = document.getElementById('toastPop'); el.textContent = msg; el.classList.add('show');
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2100);
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
 }
 function setSyncBadge(key, mode = '') {
   const el = document.getElementById('syncStatus'); el.textContent = T(key); el.className = 'sync-pill' + (mode ? ' ' + mode : '');
@@ -43,6 +43,7 @@ function renderAuth() {
 function rideElevatorTo(targetFloor) {
   const prevIdx = FLOOR_ORDER_TOWER.indexOf(state.floor);
   const nextIdx = FLOOR_ORDER_TOWER.indexOf(targetFloor);
+  state.cabFloor = targetFloor;
   const ov = document.getElementById('elevatorOverlay');
   document.getElementById('elevAnimArrow').textContent = nextIdx < prevIdx ? '▲' : '▼';
   document.getElementById('elevAnimFloor').textContent = targetFloor;
@@ -58,10 +59,13 @@ function updateShell() {
   document.getElementById('coinBadge').textContent = `✦ ${store.decor.coins || 0}`;
   document.getElementById('dropBadge').textContent = `💧 ${store.decor.waterDrops || 0}`;
   document.getElementById('langToggleBtn').textContent = curLang === 'ko' ? 'EN' : '한';
+  document.getElementById('coinBadge').innerHTML = `<img class="chip-ico" src="./assets/items/icon_coin.png" alt="코인" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style="display:none;">✦</span><span>${store.decor.coins || 0}</span>`;
+  document.getElementById('dropBadge').innerHTML = `<img class="chip-ico" src="./assets/items/icon_water.png" alt="물방울" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style="display:none;">💧</span><span>${store.decor.waterDrops || 0}</span>`;
 
   const fav = store.config.favFloor || '2F';
   const favMeta = FLOOR_MAP[fav] || FLOOR_MAP['2F'];
-  document.getElementById('bnFavIcon').textContent = favMeta.icon;
+  const favIconEl = document.getElementById('bnFavIcon');
+  if (favIconEl) favIconEl.textContent = favMeta.icon;
   document.getElementById('bnFav').textContent = floorLabel(fav, curLang).name.split('·')[0].trim();
 
   const isDecor = state.floor === 'decor';
