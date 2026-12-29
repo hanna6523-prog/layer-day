@@ -59,13 +59,28 @@
     </div>
   </div>
 
-  <!-- 하단 5탭 (2번 탭은 사용자가 고른 바로가기 층) -->
+  <!-- 하단 5탭 (일러스트 아이콘 자동 연결 + 이모지 폴백) -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Navigation">
-    <button class="bnav-btn active" data-bnav="1F" type="button"><span>🏢</span><small id="bn1F">로비</small></button>
-    <button class="bnav-btn" data-bnav="fav" type="button"><span id="bnFavIcon">🌿</span><small id="bnFav">마음</small></button>
-    <button class="bnav-btn" data-bnav="elevator" type="button"><span>🛗</span><small id="bnElev">층 이동</small></button>
-    <button class="bnav-btn" data-bnav="decor" type="button"><span>🛋️</span><small id="bnDecor">꾸미기</small></button>
-    <button class="bnav-btn" data-bnav="settings" type="button"><span>⚙️</span><small id="bnSet">설정</small></button>
+    <button class="bnav-btn active" data-bnav="1F" type="button">
+      <span class="bnav-ico"><img src="./assets/items/nav_lobby.png" alt="로비" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🏢</em></span>
+      <small id="bn1F">로비</small>
+    </button>
+    <button class="bnav-btn" data-bnav="fav" type="button">
+      <span class="bnav-ico"><img src="./assets/items/nav_mind.png" alt="마음" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em id="bnFavIcon" style="display:none;">🌿</em></span>
+      <small id="bnFav">마음</small>
+    </button>
+    <button class="bnav-btn" data-bnav="elevator" type="button">
+      <span class="bnav-ico"><img src="./assets/items/nav_elev.png" alt="층 이동" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛗</em></span>
+      <small id="bnElev">층 이동</small>
+    </button>
+    <button class="bnav-btn" data-bnav="decor" type="button">
+      <span class="bnav-ico"><img src="./assets/items/nav_decor.png" alt="꾸미기" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛋️</em></span>
+      <small id="bnDecor">꾸미기</small>
+    </button>
+    <button class="bnav-btn" data-bnav="settings" type="button">
+      <span class="bnav-ico"><img src="./assets/items/nav_settings.png" alt="설정" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">⚙️</em></span>
+      <small id="bnSet">설정</small>
+    </button>
   </nav>
 
   <!-- 모달들 -->
