@@ -1,129 +1,266 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { FLOOR_MAP, FLOOR_ORDER_TOWER, detectLang, setLangPref, floorLabel, t as tr } from './config.js';
-import { auth, provider, store, currentUser, getLocalDateStr, bindStoreCallbacks, initAuthListener, playDing, esc } from './store.js';
-import { renderLobby, renderMind, renderHealth, renderHomePeople, renderStudyWorkMoney, renderDigital } from './floors_core.js';
-import { renderDecorFloor } from './decor.js';
-import { openElevator, openOnboarding, openSettings, openNoteModal, openBookModal, openRewardModal, openRoutineAddModal, openRoutineEditModal } from './modals.js';
+import { ASSET_BASE, FLOOR_MAP, detectLang, floorLabel, getCurrentSeason, setLangPref } from './config.js';
+import { handleDecorAction, hydratePlantSprites } from './decor.js';
+import { renderMainView } from './floors_core.js';
+import { connectGcal, deleteSyncedTodoEvent, fetchEventsForDate, hasGcalToken, syncTodoToGcal, updateSyncedTodoStatus } from './gcal.js';
+import {
+  closeModal, openBookEditor, openFloorTutorial, openGuideModal, openMailboxEditor,
+  openMailboxList, openModal, openNoteEditor, openOnboardingModal, openReportModal,
+  openRoutineEditor, openSettingsModal, renderElevatorModal
+} from './modals.js';
+import {
+  addExpense, auth, bindStoreCallbacks, claimBox, currentUser, deleteExpense, genId,
+  getDayRec, getLocalDateStr, initAuthListener, playDing, provider, rewardHabitAction,
+  saveBook, saveConfig, saveDay, shiftDate, store, deleteNote
+} from './store.js';
 
-const THEME_KEY = 'layer_day_theme';
-const darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-let curLang = setLangPref(detectLang());
-const T = (k) => tr(k, curLang);
+const ctx = {
+  lang: detectLang(), view: 'floor', floor: '1F', date: getLocalDateStr(),
+  decorFloor: '2F', decorZone: 'large', decorSeason: getCurrentSeason(),
+  quoteIdx: Math.floor(Math.random() * 6), calBlur: false, gcalEvents: null,
+  expCat: 'food', expMood: 'need', showSelfCheck: false, settingsTab: 'floors'
+};
 
-const state = { floor: '1F', cabFloor: '1F', decorFloor: '2F', decorSlot: 'left', justPlacedSlot: '', wisdomOffset: 0, selectedDate: getLocalDateStr(), showSelfCheck: false, privacyBlur: false, settingsTab: 'spaces' };
-
-const getThemePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; } };
-const resolveTheme = (p = getThemePref()) => p === 'system' ? (darkMq?.matches ? 'dark' : 'light') : p;
-function applyTheme(p = getThemePref()) {
-  const r = resolveTheme(p); document.documentElement.setAttribute('data-theme', r);
-  document.getElementById('themeToggleBtn').textContent = r === 'dark' ? '☀️' : '🌙';
-}
-applyTheme();
-
+let toastTimer = null;
 function toast(msg) {
-  const el = document.getElementById('toastPop'); el.textContent = msg; el.classList.add('show');
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
-}
-function setSyncBadge(key, mode = '') {
-  const el = document.getElementById('syncStatus'); el.textContent = T(key); el.className = 'sync-pill' + (mode ? ' ' + mode : '');
-}
-function setLang(code) { curLang = setLangPref(code); ctx.lang = curLang; renderAuth(); render(); }
-
-function renderAuth() {
-  const area = document.getElementById('authArea');
-  if (currentUser) {
-    area.innerHTML = `<button class="user-chip" id="logoutBtn" type="button">${esc(currentUser.displayName || 'User')}</button>`;
-    document.getElementById('logoutBtn').onclick = async () => { if (confirm(T('logoutAsk'))) await signOut(auth); };
-  } else {
-    area.innerHTML = `<button class="btn btn-primary btn-sm" id="loginBtn" type="button">${T('login')}</button>`;
-    document.getElementById('loginBtn').onclick = async () => { try { await signInWithPopup(auth, provider); } catch (e) { if (e.code !== 'auth/popup-closed-by-user') alert(e.code); } };
-  }
+  const el = document.getElementById('toastPop'); if (!el) return;
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
-function rideElevatorTo(targetFloor) {
-  const prevIdx = FLOOR_ORDER_TOWER.indexOf(state.floor);
-  const nextIdx = FLOOR_ORDER_TOWER.indexOf(targetFloor);
-  state.cabFloor = targetFloor;
-  const ov = document.getElementById('elevatorOverlay');
-  document.getElementById('elevAnimArrow').textContent = nextIdx < prevIdx ? '▲' : '▼';
-  document.getElementById('elevAnimFloor').textContent = targetFloor;
-  document.getElementById('elevAnimSub').textContent = floorLabel(targetFloor, curLang).name;
-  ov.classList.remove('open-doors'); ov.classList.add('open'); playDing();
-  setTimeout(() => ov.classList.add('open-doors'), 180);
-  setTimeout(() => { state.floor = targetFloor; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 340);
-  setTimeout(() => ov.classList.remove('open', 'open-doors'), 760);
+function setSyncBadge(state, cls = '') {
+  const el = document.getElementById('syncStatus'); if (!el) return;
+  const map = { localSave: '이 기기에 저장', syncing: '저장 중…', synced: '저장됨 ✓', loading: '불러오는 중…', syncErr: '오프라인 저장' };
+  el.textContent = map[state] || state;
+  el.className = `sync-pill ${cls}`;
 }
 
-function updateShell() {
-  document.getElementById('inappBanner').innerHTML = T('inapp');
-  document.getElementById('coinBadge').innerHTML = `<img class="chip-ico" src="./assets/items/icon_coin.png" alt="코인" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style="display:none;">✦</span><span>${store.decor.coins || 0}</span>`;
-  document.getElementById('dropBadge').innerHTML = `<img class="chip-ico" src="./assets/items/icon_water.png" alt="물방울" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style="display:none;">💧</span><span>${store.decor.waterDrops || 0}</span>`;
-  document.getElementById('langToggleBtn').textContent = curLang === 'ko' ? 'EN' : '한';
-  
-  const fav = store.config.favFloor || '2F';
-  const favMeta = FLOOR_MAP[fav] || FLOOR_MAP['2F'];
-  const favIconEl = document.getElementById('bnFavIcon');
-  if (favIconEl) favIconEl.textContent = favMeta.icon;
-  document.getElementById('bnFav').textContent = floorLabel(fav, curLang).name.split('·')[0].trim();
+function updateHeaderAndNav() {
+  const d = store.decor;
+  document.getElementById('coinBadge').innerHTML = `<img class="chip-ico" src="${ASSET_BASE}icon_coin.png" alt="" onerror="this.style.display='none';" /> ${d.coins || 0}`;
+  document.getElementById('dropBadge').innerHTML = `<img class="chip-ico" src="${ASSET_BASE}icon_water.png" alt="" onerror="this.style.display='none';" /> ${d.waterDrops || 0}`;
+  document.getElementById('seedBadge').textContent = `🌱 ${d.seeds || 0}`;
 
-  const isDecor = state.floor === 'decor';
-  const f = FLOOR_MAP[isDecor ? state.decorFloor : state.floor] || FLOOR_MAP['1F'];
-  document.getElementById('floorIndicator').innerHTML = `
-    <div class="floor-badge"><span class="floor-num" style="background:${f.accent};">${f.id}</span><span>${isDecor ? '🛋️ ' + T('bnDecor') : f.icon + ' ' + esc(floorLabel(f.id, curLang).name)}</span></div>
-    <button class="btn btn-sm" id="quickElevBtn" type="button">🛗 ${T('bnElev')}</button>
-  `;
-  document.getElementById('quickElevBtn').onclick = () => openElevator(ctx);
-  document.querySelectorAll('#bottomNav .bnav-btn').forEach(b => {
+  const authEl = document.getElementById('authArea');
+  authEl.innerHTML = currentUser
+    ? `<button class="user-chip" id="logoutBtn" type="button">${(currentUser.displayName || '계정').slice(0, 6)}</button>`
+    : `<button class="btn btn-soft btn-sm" id="loginBtn" type="button">로그인</button>`;
+  document.getElementById('loginBtn')?.addEventListener('click', () => signInWithPopup(auth, provider).catch(() => toast('로그인을 취소했어요.')));
+  document.getElementById('logoutBtn')?.addEventListener('click', () => { if (confirm('로그아웃할까요?')) signOut(auth); });
+
+  const f = FLOOR_MAP[ctx.floor] || FLOOR_MAP['1F'];
+  const lbl = floorLabel(ctx.floor, ctx.lang, store.config.devotionOn);
+  const ind = document.getElementById('floorIndicator');
+  ind.innerHTML = `
+    <div class="floor-badge">
+      <span class="floor-num">${ctx.view === 'decor' ? '꾸미기' : ctx.floor}</span>
+      <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';" />
+      <span>${ctx.view === 'decor' ? '우리 집 인테리어' : lbl.name}</span>
+    </div>
+    <div style="display:flex;gap:5px;">
+      <button class="btn btn-soft btn-sm" id="indGuideBtn" type="button">🗺️ 안내</button>
+      <button class="btn btn-soft btn-sm" id="indElevBtn" type="button">🛗 층 이동</button>
+    </div>`;
+  document.getElementById('indGuideBtn').onclick = () => openGuideModal(ctx, goFloor);
+  document.getElementById('indElevBtn').onclick = () => renderElevatorModal(ctx, goFloor);
+
+  document.querySelectorAll('.bnav-btn').forEach(b => {
     const k = b.dataset.bnav;
-    b.classList.toggle('active', k === state.floor || (k === 'fav' && state.floor === fav));
+    const act = (k === '1F' && ctx.view === 'floor' && ctx.floor === '1F')
+      || (k === 'fav' && ctx.view === 'floor' && ctx.floor === (store.config.favFloor || '2F'))
+      || (k === 'decor' && ctx.view === 'decor');
+    b.classList.toggle('active', act);
   });
 }
 
-function render() {
-  updateShell();
-  const main = document.getElementById('appMain');
-  if (state.floor === '1F') renderLobby(main, ctx);
-  else if (state.floor === '2F') renderMind(main, ctx);
-  else if (state.floor === '3F') renderHealth(main, ctx);
-  else if (state.floor === '4F') renderHomePeople(main, ctx);
-  else if (state.floor === '5F') renderStudyWorkMoney(main, ctx);
-  else if (state.floor === 'B1') renderDigital(main, ctx);
-  else if (state.floor === 'decor') renderDecorFloor(main, ctx);
+async function refreshGcal(silent = true) {
+  if (!store.config.gcalEnabled || !hasGcalToken()) { ctx.gcalEvents = null; return; }
+  try {
+    ctx.gcalEvents = await fetchEventsForDate(ctx.date, store.config.gcalCalendars || ['primary']);
+    render();
+  } catch (err) {
+    if (err.code === 'TOKEN_EXPIRED' && !silent) toast('캘린더 인증이 만료되어 다시 연결해 주세요.');
+  }
 }
 
-const ctx = {
-  state, lang: curLang, T, render, setLang, toast, rideElevatorTo,
-  openRewardModal: (res) => openRewardModal(ctx, res),
-  openRoutineAddModal: (f, r) => openRoutineAddModal(ctx, f, r),
-  openRoutineEditModal: (id) => openRoutineEditModal(ctx, id),
-  openNoteModal: (n, p) => openNoteModal(ctx, n, p),
-  openBookModal: () => openBookModal(ctx)
+function goFloor(targetFloor) {
+  if (ctx.view === 'floor' && ctx.floor === targetFloor) return;
+  const ov = document.getElementById('elevatorOverlay');
+  document.getElementById('elevAnimFloor').textContent = targetFloor;
+  document.getElementById('elevAnimSub').textContent = floorLabel(targetFloor, ctx.lang, store.config.devotionOn).name;
+  ov.classList.add('open'); ov.classList.remove('open-doors');
+  playDing();
+  setTimeout(() => {
+    ctx.view = 'floor'; ctx.floor = targetFloor;
+    render();
+    ov.classList.add('open-doors');
+    setTimeout(() => { ov.classList.remove('open', 'open-doors'); openFloorTutorial(targetFloor); }, 260);
+  }, 240);
+}
+
+function render() {
+  updateHeaderAndNav();
+  const main = document.getElementById('appMain');
+  main.innerHTML = renderMainView(ctx);
+  hydratePlantSprites(main);
+  bindMainInputs(main);
+}
+
+function bindMainInputs(main) {
+  main.querySelector('#datePickerInput')?.addEventListener('change', (e) => { ctx.date = e.target.value || getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); });
+  main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); });
+  main.querySelector('#oneThingInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); });
+  main.querySelector('#workOneThing')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); });
+  main.querySelector('#studyQInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).studyQuestion = e.target.value; saveDay(ctx.date); });
+  main.querySelector('#recallNoteInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).recallNote = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: '5F', kind: 'recall', dateStr: ctx.date }); });
+  main.querySelector('#dreamTicketInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).dreamTicket = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: 'B1', kind: 'dream', dateStr: ctx.date }); });
+  main.querySelector('#bedtimeStdSelect')?.addEventListener('change', (e) => { store.config.bedtimeStandard = e.target.value; saveConfig(); render(); });
+  main.querySelectorAll('[data-kid-q]').forEach(inp => inp.addEventListener('change', () => { getDayRec(ctx.date).kidQuestions[inp.dataset.kidQ] = inp.value; saveDay(ctx.date); }));
+  main.querySelectorAll('[data-plant-type]').forEach(sel => sel.addEventListener('change', () => {
+    const fid = sel.dataset.plantType;
+    if (!store.decor.plants[fid]) store.decor.plants[fid] = { type: sel.value, water: 0 };
+    else store.decor.plants[fid].type = sel.value;
+    saveConfig({ immediate: true }); render();
+  }));
+  main.querySelectorAll('[data-room-mood]').forEach(sel => sel.addEventListener('change', () => {
+    store.decor.rooms[sel.dataset.roomMood].mood = sel.value; saveConfig({ immediate: true }); render();
+  }));
+  main.querySelector('#addTodoBtn')?.addEventListener('click', () => {
+    const txt = main.querySelector('#newTodoText').value.trim(); if (!txt) return;
+    const time = main.querySelector('#newTodoTime').value || '';
+    getDayRec(ctx.date).todos.push({ id: genId('td'), text: txt, time, done: false });
+    saveDay(ctx.date); render();
+  });
+  main.querySelector('#addExpenseBtn')?.addEventListener('click', () => {
+    const amt = Number(main.querySelector('#expAmountInput').value); if (!amt) { toast('금액을 입력해 주세요.'); return; }
+    addExpense({ date: ctx.date, catId: ctx.expCat, amount: amt, memo: main.querySelector('#expMemoInput').value, mood: ctx.expMood });
+    render();
+  });
+}
+
+document.getElementById('appMain').addEventListener('click', async (e) => {
+  if (handleDecorAction(e, ctx, render, toast)) return;
+  const t = e.target.closest('[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-next-quote],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-toggle-selfcheck],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  if (!t) return;
+
+  const rec = getDayRec(ctx.date);
+  if (t.dataset.shiftDate) { ctx.date = shiftDate(ctx.date, Number(t.dataset.shiftDate)); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
+  if (t.dataset.goToday) { ctx.date = getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
+  if (t.dataset.toggleRest) { rec.restDay = !rec.restDay; saveDay(ctx.date); render(); return; }
+  if (t.dataset.openReport) { openReportModal(Number(t.dataset.openReport), render); return; }
+  if (t.dataset.nextQuote) { ctx.quoteIdx++; render(); return; }
+  if (t.dataset.quickDecor) { e.stopPropagation(); ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor; render(); return; }
+  if (t.dataset.openGuide) { e.stopPropagation(); openGuideModal(ctx, goFloor); return; }
+  if (t.dataset.goFloor) { goFloor(t.dataset.goFloor); return; }
+  if (t.dataset.setWeather) { rec.weather = t.dataset.setWeather; saveDay(ctx.date); render(); return; }
+  if (t.dataset.pickTicket) { rec.wordOfDay = t.dataset.pickTicket; saveDay(ctx.date); render(); return; }
+  if (t.dataset.claimBox) {
+    const res = claimBox(ctx.date, Number(t.dataset.claimBox));
+    if (res) {
+      document.getElementById('rewardModalTitle').textContent = '🎁 선물 상자가 열렸어요!';
+      document.getElementById('rewardBody').innerHTML = res.type === 'item'
+        ? `<div style="text-align:center;"><img style="width:120px;height:120px;object-fit:contain;" src="${ASSET_BASE}${res.item.file}" onerror="this.style.display='none';" /><h3>${res.item.ko} 획득!</h3><div class="row-sub">꾸미기 탭에서 바로 배치할 수 있어요.</div></div>`
+        : `<div style="text-align:center;"><h3>✦ +${res.coins} 코인 · 💧 +1 물방울!</h3></div>`;
+      openModal('rewardModal'); render();
+    }
+    return;
+  }
+  if (t.dataset.gcalConnect) {
+    try { await connectGcal(); store.config.gcalEnabled = true; saveConfig({ immediate: true }); toast('구글 캘린더 연결 완료!'); await refreshGcal(false); render(); }
+    catch { toast('구글 캘린더 연결이 취소되었어요.'); }
+    return;
+  }
+  if (t.dataset.gcalRefresh) { await refreshGcal(false); toast('캘린더 일정을 새로고침했어요.'); return; }
+  if (t.dataset.toggleCalBlur) { ctx.calBlur = !ctx.calBlur; render(); return; }
+  if (t.dataset.revealBlur) { t.classList.toggle('revealed'); return; }
+  if (t.dataset.toggleTodo) {
+    const td = rec.todos.find(x => x.id === t.dataset.toggleTodo);
+    if (td) { td.done = !td.done; saveDay(ctx.date); updateSyncedTodoStatus(td).catch(() => {}); render(); }
+    return;
+  }
+  if (t.dataset.pushTodoGcal) {
+    const td = rec.todos.find(x => x.id === t.dataset.pushTodoGcal); if (!td) return;
+    try {
+      if (!hasGcalToken()) await connectGcal();
+      const synced = await syncTodoToGcal(td, ctx.date, store.config.gcalWriteCalendar || 'primary');
+      Object.assign(td, synced); store.config.gcalEnabled = true;
+      saveDay(ctx.date); toast('구글 캘린더에 등록했어요! 📅'); await refreshGcal(true); render();
+    } catch { toast('캘린더 등록을 위해 다시 연결해 주세요.'); }
+    return;
+  }
+  if (t.dataset.delTodo) {
+    const td = rec.todos.find(x => x.id === t.dataset.delTodo);
+    if (td?.gcalEventId) deleteSyncedTodoEvent(td).catch(() => {});
+    rec.todos = rec.todos.filter(x => x.id !== t.dataset.delTodo); saveDay(ctx.date); render(); return;
+  }
+  if (t.dataset.toggleRoutine) {
+    const rid = t.dataset.toggleRoutine;
+    const cur = rec.checks[rid] || '';
+    const next = cur === '' ? 'O' : cur === 'O' ? 'T' : '';
+    rec.checks[rid] = next; saveDay(ctx.date);
+    if (next === 'O') { const rt = store.routines.find(r => r.id === rid); rewardHabitAction({ floorId: rt?.floorId || '1F', kind: `rt_${rid}`, dateStr: ctx.date }); }
+    render(); return;
+  }
+  if (t.dataset.pinRoutine) { const rt = store.routines.find(r => r.id === t.dataset.pinRoutine); if (rt) { rt.pinned = !rt.pinned; saveConfig(); render(); } return; }
+  if (t.dataset.addRoutine) { const [floorId, roomId] = t.dataset.addRoutine.split(':'); openRoutineEditor({ floorId, roomId }, render); return; }
+  if (t.dataset.editRoutine) { openRoutineEditor({ routineId: t.dataset.editRoutine }, render); return; }
+  if (t.dataset.openMailbox) { openMailboxEditor(ctx.date, render, toast); return; }
+  if (t.dataset.openMailboxList) { openMailboxList(); return; }
+  if (t.dataset.toggleSelfcheck) { ctx.showSelfCheck = !ctx.showSelfCheck; render(); return; }
+  if (t.dataset.toggleOwnpace) { rec.ownPace = !rec.ownPace; saveDay(ctx.date); if (rec.ownPace) rewardHabitAction({ floorId: '2F', kind: 'ownpace', dateStr: ctx.date }); render(); return; }
+  if (t.dataset.addPrayer) { const txt = prompt('기도 제목을 적어보세요'); if (txt?.trim()) { store.prayers.unshift({ id: genId('pr'), text: txt.trim(), date: ctx.date, answered: false }); saveConfig({ immediate: true }); render(); } return; }
+  if (t.dataset.togglePrayer) { const p = store.prayers.find(x => x.id === t.dataset.togglePrayer); if (p) { p.answered = !p.answered; saveConfig({ immediate: true }); render(); } return; }
+  if (t.dataset.delPrayer) { store.prayers = store.prayers.filter(x => x.id !== t.dataset.delPrayer); saveConfig({ immediate: true }); render(); return; }
+  if (t.dataset.openBookEditor) { openBookEditor(render); return; }
+  if (t.dataset.openNoteEditor) { openNoteEditor(ctx.date, render); return; }
+  if (t.dataset.cycleBook) { const b = store.books[t.dataset.cycleBook]; if (b) { b.status = b.status === 'done' ? 'reading' : 'done'; saveBook(b); render(); } return; }
+  if (t.dataset.delNote) { const [nid, ds] = t.dataset.delNote.split(':'); await deleteNote(nid, ds); render(); return; }
+  if (t.dataset.setWalk) { const w = Number(t.dataset.setWalk); rec.walkTier = rec.walkTier === w ? 0 : w; saveDay(ctx.date); if (rec.walkTier > 0) rewardHabitAction({ floorId: '3F', kind: 'walk', dateStr: ctx.date }); render(); return; }
+  if (t.dataset.toggleKidPillar) { const k = t.dataset.toggleKidPillar; rec.kidPillars[k] = !rec.kidPillars[k]; saveDay(ctx.date); if (rec.kidPillars[k]) rewardHabitAction({ floorId: '4K', kind: `kp_${k}`, dateStr: ctx.date }); render(); return; }
+  if (t.dataset.pickSlowq) { rec.studyQuestion = t.dataset.pickSlowq; saveDay(ctx.date); render(); return; }
+  if (t.dataset.studyMood) { rec.studyMood = t.dataset.studyMood; saveDay(ctx.date); render(); return; }
+  if (t.dataset.expCat) { ctx.expCat = t.dataset.expCat; render(); return; }
+  if (t.dataset.expMood) { ctx.expMood = t.dataset.expMood; render(); return; }
+  if (t.dataset.delExpense) { deleteExpense(ctx.date, t.dataset.delExpense); render(); return; }
+  if (t.dataset.toggleHobby) {
+    const h = t.dataset.toggleHobby;
+    rec.hobbiesDone = rec.hobbiesDone.includes(h) ? rec.hobbiesDone.filter(x => x !== h) : [...rec.hobbiesDone, h];
+    saveDay(ctx.date); if (rec.hobbiesDone.includes(h)) rewardHabitAction({ floorId: '8F', kind: 'hobby', dateStr: ctx.date }); render(); return;
+  }
+  if (t.dataset.setBedtime) { rec.digitalLog.bedtimeOk = t.dataset.setBedtime; saveDay(ctx.date); if (t.dataset.setBedtime === 'O') rewardHabitAction({ floorId: 'B1', kind: 'bedtime', dateStr: ctx.date }); render(); return; }
+  if (t.dataset.toggleAlt) {
+    const a = t.dataset.toggleAlt; const arr = rec.digitalLog.altDone || [];
+    rec.digitalLog.altDone = arr.includes(a) ? arr.filter(x => x !== a) : [...arr, a];
+    saveDay(ctx.date); render(); return;
+  }
+});
+
+// 하단 탭 & 헤더 버튼 & 모달 닫기
+document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('click', () => {
+  const k = btn.dataset.bnav;
+  if (k === '1F') goFloor('1F');
+  else if (k === 'fav') goFloor(store.config.favFloor || '2F');
+  else if (k === 'elevator') renderElevatorModal(ctx, goFloor);
+  else if (k === 'decor') { ctx.view = 'decor'; render(); }
+  else if (k === 'settings') openSettingsModal(ctx, render, () => refreshGcal(false), toast);
+}));
+
+document.getElementById('themeToggleBtn').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', cur);
+  try { localStorage.setItem('layer_day_theme', cur); } catch {}
 };
-
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-if (/KAKAOTALK|NAVER|Instagram/i.test(navigator.userAgent || '')) document.getElementById('inappBanner').style.display = 'block';
-
-document.getElementById('langToggleBtn').onclick = () => setLang(curLang === 'ko' ? 'en' : 'ko');
-document.getElementById('themeToggleBtn').onclick = () => { const n = resolveTheme() === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(THEME_KEY, n); } catch {} applyTheme(n); };
-document.getElementById('bottomNav').addEventListener('click', (e) => {
-  const b = e.target.closest('.bnav-btn'); if (!b) return;
-  const k = b.dataset.bnav;
-  if (k === 'elevator') openElevator(ctx);
-  else if (k === 'settings') openSettings(ctx, 'spaces');
-  else if (k === 'decor') { state.decorFloor = FLOOR_MAP[state.floor] ? state.floor : '2F'; state.floor = 'decor'; render(); }
-  else if (k === 'fav') rideElevatorTo(store.config.favFloor || '2F');
-  else rideElevatorTo(k);
+document.getElementById('langToggleBtn').onclick = () => { ctx.lang = setLangPref(ctx.lang === 'ko' ? 'en' : 'ko'); render(); };
+['Elevator', 'Settings', 'Editor', 'Reward', 'Guide'].forEach(name => {
+  document.getElementById(`close${name}Btn`)?.addEventListener('click', () => closeModal(`${name.toLowerCase()}Modal`));
 });
-['elevatorModal', 'settingsModal', 'editorModal', 'rewardModal'].forEach(id => {
-  const el = document.getElementById(id);
-  el.addEventListener('click', (ev) => { if (ev.target === el) el.classList.remove('open'); });
-});
-document.getElementById('closeElevatorBtn').onclick = () => document.getElementById('elevatorModal').classList.remove('open');
-document.getElementById('closeSettingsBtn').onclick = () => document.getElementById('settingsModal').classList.remove('open');
-document.getElementById('closeOnboardX').onclick = () => document.getElementById('onboardingModal').classList.remove('open');
-document.getElementById('closeEditorBtn').onclick = () => document.getElementById('editorModal').classList.remove('open');
-document.getElementById('closeRewardBtn').onclick = () => document.getElementById('rewardModal').classList.remove('open');
 
-bindStoreCallbacks({ syncBadge: setSyncBadge, remoteUpdate: () => render(), toast });
-initAuthListener(() => { renderAuth(); render(); if (!store.config.onboarded) openOnboarding(ctx, false); });
-renderAuth(); render();
+bindStoreCallbacks({ syncBadge: setSyncBadge, remoteUpdate: render, toast });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+initAuthListener(() => {
+  render();
+  refreshGcal(true);
+  if (!store.config.onboarded) openOnboardingModal(render);
+});
+render();
