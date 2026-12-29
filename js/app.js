@@ -56,12 +56,10 @@ function rideElevatorTo(targetFloor) {
 
 function updateShell() {
   document.getElementById('inappBanner').innerHTML = T('inapp');
-  document.getElementById('coinBadge').textContent = `✦ ${store.decor.coins || 0}`;
-  document.getElementById('dropBadge').textContent = `💧 ${store.decor.waterDrops || 0}`;
-  document.getElementById('langToggleBtn').textContent = curLang === 'ko' ? 'EN' : '한';
   document.getElementById('coinBadge').innerHTML = `<img class="chip-ico" src="./assets/items/icon_coin.png" alt="코인" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style="display:none;">✦</span><span>${store.decor.coins || 0}</span>`;
   document.getElementById('dropBadge').innerHTML = `<img class="chip-ico" src="./assets/items/icon_water.png" alt="물방울" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style="display:none;">💧</span><span>${store.decor.waterDrops || 0}</span>`;
-
+  document.getElementById('langToggleBtn').textContent = curLang === 'ko' ? 'EN' : '한';
+  
   const fav = store.config.favFloor || '2F';
   const favMeta = FLOOR_MAP[fav] || FLOOR_MAP['2F'];
   const favIconEl = document.getElementById('bnFavIcon');
