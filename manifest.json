@@ -1,7 +1,7 @@
 {
   "name": "층층일기 · LayerDay",
   "short_name": "층층일기",
-  "description": "오늘을 만나, 한 층씩 열리는 하루 기록장 (Open your day, layer by layer)",
+  "description": "비울수록 단단해지고, 질문할수록 깊어지는 느린 하루의 집",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,11 +10,6 @@
   "theme_color": "#3F5A45",
   "lang": "ko",
   "icons": [
-    {
-      "src": "./icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
