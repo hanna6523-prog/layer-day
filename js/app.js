@@ -1,7 +1,7 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { ASSET_BASE, FLOOR_MAP, detectLang, floorLabel, getCurrentSeason, setLangPref } from './config.js';
 import { bindDecorDrag, handleDecorAction, hydratePlantSprites } from './decor.js';
-import { renderMainView } from './floors_core.js';
+import { hasUnreadMail, renderMainView } from './floors_core.js';
 import {
   connectGcal, deleteSyncedTodoEvent, fetchEventsForDate, hasGcalToken,
   syncTodoToGcal, updateSyncedTodoStatus
@@ -15,14 +15,14 @@ import {
 import {
   addCustomHobby, addExpense, addHomeTip, auth, bindStoreCallbacks, claimBox, currentUser,
   deleteExpense, deleteHomeTip, deleteNote, genId, getDayRec, getLocalDateStr,
-  initAuthListener, playDing, provider, rewardHabitAction, saveBook, saveConfig, saveDay,
-  shiftDate, store, toggleHomeTipFav
+  hasAffordableShopItem, hasClaimableBox, initAuthListener, playDing, provider,
+  rewardHabitAction, saveBook, saveConfig, saveDay, shiftDate, store, toggleHomeTipFav
 } from './store.js';
 
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', date: getLocalDateStr(),
-  decorFloor: '2F', decorCat: 'all', decorSeason: getCurrentSeason(), selectedObjId: '',
-  quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
+  decorFloor: '2F', decorDrawerTab: 'bag', decorCat: 'all', decorSeason: getCurrentSeason(), selectedObjId: '',
+  mascotTipIdx: 0, quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
   expCat: 'food', expMood: 'need', homeTipCat: 'all', showSelfCheck: false, settingsTab: 'floors'
 };
 
@@ -70,12 +70,19 @@ function updateHeaderAndNav() {
   document.getElementById('indGuideBtn').onclick = () => openGuideModal(ctx, goFloor);
   document.getElementById('indElevBtn').onclick = () => renderElevatorModal(ctx, goFloor);
 
+  // 하단 탭 활성 상태 + 알림 점(선물 상자 / 살 수 있는 아이템·물·씨앗 / 우편함)
   document.querySelectorAll('.bnav-btn').forEach(b => {
     const k = b.dataset.bnav;
     const act = (k === '1F' && ctx.view === 'floor' && ctx.floor === '1F')
       || (k === 'decor' && ctx.view === 'decor');
     b.classList.toggle('active', act);
   });
+  const dotLobby = document.getElementById('dotLobby');
+  const dotDecor = document.getElementById('dotDecor');
+  const dotMail = document.getElementById('dotMail');
+  if (dotLobby) dotLobby.style.display = hasClaimableBox(ctx.date) ? 'block' : 'none';
+  if (dotDecor) dotDecor.style.display = (hasAffordableShopItem() || (d.waterDrops || 0) > 0 || (d.seeds || 0) > 0) ? 'block' : 'none';
+  if (dotMail) dotMail.style.display = hasUnreadMail(ctx.date) ? 'block' : 'none';
 }
 
 async function refreshGcal(silent = true) {
@@ -111,7 +118,7 @@ function goFloor(rawTarget) {
   ov.classList.add('open'); ov.classList.remove('open-doors');
   playDing();
   setTimeout(() => {
-    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = '';
+    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = ''; ctx.mascotTipIdx = 0;
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     ov.classList.add('open-doors');
@@ -130,8 +137,8 @@ function render() {
 
 function bindMainInputs(main) {
   main.querySelector('#datePickerInput')?.addEventListener('change', (e) => { ctx.date = e.target.value || getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); });
-  main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); });
-  main.querySelector('#oneThingInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); });
+  main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
+  main.querySelector('#oneThingInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
   main.querySelector('#workOneThing')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); });
   main.querySelector('#studyQInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).studyQuestion = e.target.value; saveDay(ctx.date); });
   main.querySelector('#recallNoteInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).recallNote = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: '5F', kind: 'recall', dateStr: ctx.date }); });
@@ -168,18 +175,17 @@ function bindMainInputs(main) {
   });
   main.querySelector('#addCustomHobbyBtn')?.addEventListener('click', () => {
     const v = main.querySelector('#newHobbyInput').value.trim(); if (!v) return;
-    addCustomHobby(v);
-    toast(`'${v}' 취미를 추가했어요!`);
-    render();
+    addCustomHobby(v); toast(`'${v}' 취미를 추가했어요!`); render();
   });
 }
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-toggle-selfcheck],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-toggle-selfcheck],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+  if (t.dataset.mascotTap) { ctx.mascotTipIdx = (ctx.mascotTipIdx || 0) + 1; render(); return; }
   if (t.dataset.shiftDate) { ctx.date = shiftDate(ctx.date, Number(t.dataset.shiftDate)); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
   if (t.dataset.goToday) { ctx.date = getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
   if (t.dataset.toggleRest) { rec.restDay = !rec.restDay; saveDay(ctx.date); render(); return; }
@@ -188,7 +194,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.openSettingsFloors) { ctx.settingsTab = 'floors'; openSettingsModal(ctx, render, () => refreshGcal(false), toast); return; }
   if (t.dataset.nextQuote) { ctx.quoteOffset++; render(); return; }
   if (t.dataset.openQuoteEditor) { openQuoteEditor(render); return; }
-  if (t.dataset.quickDecor) { e.stopPropagation(); ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor; ctx.selectedObjId = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (t.dataset.quickDecor) { e.stopPropagation(); ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor; ctx.selectedObjId = ''; ctx.mascotTipIdx = 0; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (t.dataset.openGuide) { e.stopPropagation(); openGuideModal(ctx, goFloor); return; }
   if (t.dataset.goFloor) { goFloor(t.dataset.goFloor); return; }
   if (t.dataset.setWeather) { rec.weather = t.dataset.setWeather; saveDay(ctx.date); render(); return; }
@@ -198,7 +204,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     if (res) {
       document.getElementById('rewardModalTitle').textContent = '🎁 선물 상자가 열렸어요!';
       document.getElementById('rewardBody').innerHTML = res.type === 'item'
-        ? `<div style="text-align:center;"><img style="width:130px;height:130px;object-fit:contain;" src="${ASSET_BASE}${res.item.file}" onerror="this.style.display='none';" /><h3>${res.item.ko} 획득!</h3><div class="row-sub">꾸미기 탭에서 방에 자유롭게 배치해 보세요.</div></div>`
+        ? `<div style="text-align:center;"><img style="width:130px;height:130px;object-fit:contain;" src="${ASSET_BASE}${res.item.file}" onerror="this.style.display='none';" /><h3>${res.item.ko} 획득!</h3><div class="row-sub">[꾸미기 → 내 아이템함]에서 방에 자유롭게 배치해 보세요.</div></div>`
         : `<div style="text-align:center;"><h3>✦ +${res.coins} 코인 · 💧 +1 물방울!</h3></div>`;
       openModal('rewardModal'); render();
     }
@@ -207,10 +213,8 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.gcalConnect) {
     try {
       await connectGcal();
-      store.config.gcalEnabled = true;
-      store.config.gcalCalendars = [];
-      saveConfig({ immediate: true });
-      await refreshGcal(false);
+      store.config.gcalEnabled = true; store.config.gcalCalendars = [];
+      saveConfig({ immediate: true }); await refreshGcal(false);
     } catch { toast('구글 캘린더 연결이 취소되었어요.'); }
     return;
   }
@@ -282,17 +286,15 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   }
 });
 
-// 상단 재화 칩 클릭 → 사용법 & 해금 진척도 팝업
 ['coinBadge', 'dropBadge', 'seedBadge'].forEach(id => {
   document.getElementById(id)?.addEventListener('click', () => openResourceGuideModal());
 });
 
-// 하단 5탭 (로비 · 층 이동 · 꾸미기 · 우편함 · 설정)
 document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('click', () => {
   const k = btn.dataset.bnav;
   if (k === '1F') goFloor('1F');
   else if (k === 'elevator') renderElevatorModal(ctx, goFloor);
-  else if (k === 'decor') { ctx.view = 'decor'; ctx.selectedObjId = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else if (k === 'decor') { ctx.view = 'decor'; ctx.selectedObjId = ''; ctx.mascotTipIdx = 0; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   else if (k === 'report') openReportModal(7, render);
   else if (k === 'settings') openSettingsModal(ctx, render, () => refreshGcal(false), toast);
 }));
@@ -305,6 +307,9 @@ document.getElementById('themeToggleBtn').onclick = () => {
 document.getElementById('langToggleBtn').onclick = () => { ctx.lang = setLangPref(ctx.lang === 'ko' ? 'en' : 'ko'); render(); };
 ['Elevator', 'Settings', 'Editor', 'Reward', 'Guide'].forEach(name => {
   document.getElementById(`close${name}Btn`)?.addEventListener('click', () => closeModal(`${name.toLowerCase()}Modal`));
+  document.getElementById(`${name.toLowerCase()}Modal`)?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeModal(`${name.toLowerCase()}Modal`);
+  });
 });
 
 bindStoreCallbacks({ syncBadge: setSyncBadge, toast });
