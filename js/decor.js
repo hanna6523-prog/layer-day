@@ -5,20 +5,20 @@ import {
 } from './config.js';
 import {
   buyDecorItem, clearRoomDecor, esc, feedRoofBirds, genId, getUnlockStats, getUnlockStatus,
-  isFloorEnabled, playDing, saveConfig, store, waterPlant
+  hasAffordableShopItem, isFloorEnabled, playDing, saveConfig, store, waterPlant
 } from './store.js';
 
 const STRIP_PLANTS = new Set(['monstera']);
+const plantCropCache = new Map();
 
-// ===== 물 주기 / 새 모이 전용 효과음 (Web Audio 합성) =====
+// ===== 물 주기 / 새 모이 전용 효과음 =====
 export function playWaterSound() {
   if (!store.config.soundOn) return;
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ac = new AC();
-    const notes = [520, 680, 860, 1120];
-    notes.forEach((f, i) => {
+    [520, 680, 860, 1120].forEach((f, i) => {
       const t = ac.currentTime + i * 0.085;
       const osc = ac.createOscillator();
       const gain = ac.createGain();
@@ -40,12 +40,11 @@ export function playBirdSound() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ac = new AC();
-    const chirps = [
+    [
       { start: 0.02, f1: 2100, f2: 3300, f3: 2500, dur: 0.13 },
       { start: 0.19, f1: 2400, f2: 3650, f3: 2800, dur: 0.14 },
       { start: 0.37, f1: 2200, f2: 3400, f3: 3000, dur: 0.11 }
-    ];
-    chirps.forEach((c) => {
+    ].forEach((c) => {
       const t = ac.currentTime + c.start;
       const osc = ac.createOscillator();
       const gain = ac.createGain();
@@ -62,7 +61,6 @@ export function playBirdSound() {
   } catch {}
 }
 
-// ===== 물 주기 / 새 모이 시각 이펙트 =====
 function ensureFxStyle() {
   if (document.getElementById('layerDayFxStyle')) return;
   const st = document.createElement('style');
@@ -80,19 +78,19 @@ function ensureFxStyle() {
     @keyframes fxDropAnim {
       0% { opacity:0; transform: translate(-50%, -32px) scale(0.6); }
       20% { opacity:1; transform: translate(-50%, 0) scale(1.15); }
-      85% { opacity:1; transform: translate(-50%, 72px) scale(0.95); }
-      100% { opacity:0; transform: translate(-50%, 96px) scale(0.5); }
+      85% { opacity:1; transform: translate(-50%, 66px) scale(0.95); }
+      100% { opacity:0; transform: translate(-50%, 88px) scale(0.5); }
     }
     @keyframes fxRiseAnim {
       0% { opacity:0; transform: translate(-50%, 16px) scale(0.5); }
       25% { opacity:1; transform: translate(-50%, -12px) scale(1.2); }
-      100% { opacity:0; transform: translate(-50%, -74px) scale(0.85); }
+      100% { opacity:0; transform: translate(-50%, -70px) scale(0.85); }
     }
     @keyframes fxBirdAnim {
       0% { opacity:0; transform: translate(-40px, 24px) scale(0.7) rotate(-8deg); }
       25% { opacity:1; transform: translate(0, -6px) scale(1.2) rotate(4deg); }
-      65% { opacity:1; transform: translate(38px, -34px) scale(1.1) rotate(-6deg); }
-      100% { opacity:0; transform: translate(78px, -68px) scale(0.85) rotate(6deg); }
+      65% { opacity:1; transform: translate(38px, -30px) scale(1.1) rotate(-6deg); }
+      100% { opacity:0; transform: translate(78px, -62px) scale(0.85) rotate(6deg); }
     }
   `;
   document.head.appendChild(st);
@@ -142,6 +140,62 @@ export function spawnStageFx(kind) {
   setTimeout(() => layer.remove(), 1700);
 }
 
+// ===== 화분 스프라이트 정밀 캔버스 자르기 (잘림·옆 잎 침범 해결!) =====
+function cropPlantStage(img, idx, forceStrip) {
+  const nw = img.naturalWidth || 0;
+  const nh = img.naturalHeight || 0;
+  if (!nw || !nh) return '';
+  const ratio = nw / nh;
+  const cols = (forceStrip || ratio >= 2.2) ? 4 : (ratio <= 0.45 ? 1 : 2);
+  const rows = cols === 4 ? 1 : (cols === 1 ? 4 : 2);
+  const col = idx % cols;
+  const row = Math.floor(idx / cols);
+  const cw = Math.floor(nw / cols);
+  const ch = Math.floor(nh / rows);
+  const sx = col * cw;
+  const sy = row * ch;
+
+  const tmp = document.createElement('canvas');
+  tmp.width = cw; tmp.height = ch;
+  const tctx = tmp.getContext('2d');
+  tctx.drawImage(img, sx, sy, cw, ch, 0, 0, cw, ch);
+
+  const imgData = tctx.getImageData(0, 0, cw, ch);
+  const d = imgData.data;
+  const padX = Math.max(2, Math.floor(cw * 0.025));
+  const padY = Math.max(2, Math.floor(ch * 0.02));
+  let minX = cw, minY = ch, maxX = -1, maxY = -1;
+
+  for (let y = padY; y < ch - padY; y++) {
+    for (let x = padX; x < cw - padX; x++) {
+      const i = (y * cw + x) * 4;
+      const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+      const isBg = a < 24 || (r > 246 && g > 246 && b > 246);
+      if (isBg) {
+        d[i + 3] = 0;
+      } else {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  tctx.putImageData(imgData, 0, 0);
+
+  if (maxX <= minX || maxY <= minY) return tmp.toDataURL('image/png');
+  const margin = 4;
+  const bx = Math.max(0, minX - margin);
+  const by = Math.max(0, minY - margin);
+  const bw = Math.min(cw - bx, maxX - minX + margin * 2);
+  const bh = Math.min(ch - by, maxY - minY + margin * 2);
+
+  const out = document.createElement('canvas');
+  out.width = bw; out.height = bh;
+  out.getContext('2d').drawImage(tmp, bx, by, bw, bh, 0, 0, bw, bh);
+  return out.toDataURL('image/png');
+}
+
 export function renderPlantSpriteHtml(plantTypeId, water = 0) {
   const pt = plantTypeObj(plantTypeId || 'monstera');
   const st = getPlantStage(water);
@@ -155,12 +209,19 @@ export function hydratePlantSprites(root = document) {
     const file = el.dataset.plantFile;
     const alt = el.dataset.plantAlt;
     const idx = Number(el.dataset.plantIdx || 0);
-    const mode = el.dataset.plantMode || 'grid';
-    const apply = (src) => {
+    const forceStrip = el.dataset.plantMode === 'strip';
+    const key = `${file}#${idx}`;
+
+    const setImg = (url) => {
+      el.style.backgroundImage = '';
+      el.innerHTML = `<img class="plant-crop-img" src="${url}" alt="화분" draggable="false" />`;
+    };
+    const setFallbackCss = (src) => {
+      el.innerHTML = '';
       el.style.backgroundImage = `url("${src}")`;
-      if (mode === 'strip') {
-        el.style.backgroundSize = '400% auto';
-        el.style.backgroundPosition = `${idx * 33.333}% 52%`;
+      if (forceStrip) {
+        el.style.backgroundSize = '400% 100%';
+        el.style.backgroundPosition = `${idx * 33.333}% 100%`;
       } else {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
@@ -168,13 +229,33 @@ export function hydratePlantSprites(root = document) {
         el.style.backgroundPosition = `${col * 100}% ${row * 100}%`;
       }
     };
-    const probe = new Image();
-    probe.onload = () => apply(ASSET_BASE + file);
-    probe.onerror = () => {
-      if (alt && alt !== file) apply(ASSET_BASE + alt);
-      else el.innerHTML = '<span style="font-size:2.2rem;">🪴</span>';
+
+    if (plantCropCache.has(key)) {
+      setImg(plantCropCache.get(key));
+      return;
+    }
+
+    const loadSrc = (fname, isRetry) => {
+      const probe = new Image();
+      probe.crossOrigin = 'anonymous';
+      probe.onload = () => {
+        try {
+          const cropped = cropPlantStage(probe, idx, forceStrip);
+          if (cropped) {
+            plantCropCache.set(key, cropped);
+            setImg(cropped);
+            return;
+          }
+        } catch {}
+        setFallbackCss(ASSET_BASE + fname);
+      };
+      probe.onerror = () => {
+        if (!isRetry && alt && alt !== fname) loadSrc(alt, true);
+        else el.innerHTML = '<span style="font-size:2.1rem;">🪴</span>';
+      };
+      probe.src = ASSET_BASE + fname;
     };
-    probe.src = ASSET_BASE + file;
+    loadSrc(file, false);
   });
 }
 
@@ -190,28 +271,28 @@ function getObjMeta(obj, floorId) {
     const pl = store.decor.plants[floorId] || { type: obj.itemId || 'monstera', water: 0 };
     const pt = plantTypeObj(pl.type);
     const st = getPlantStage(pl.water);
-    return { name: `${pt.ko} (${st.ko})`, baseW: 18, anim: 'breath', plant: pl };
+    return { name: `${pt.ko} (${st.ko})`, baseW: 15, anim: 'breath', plant: pl };
   }
   if (obj.kind === 'pet') {
     const p = petTypeObj(obj.itemId);
-    return { name: p.ko, baseW: p.baseW || 16, file: p.file, icon: p.icon, anim: 'breath', pet: p };
+    return { name: p.ko, baseW: p.baseW || 13, file: p.file, icon: p.icon, anim: 'breath', pet: p };
   }
   if (obj.kind === 'roof') {
     const r = roofItemObj(obj.itemId);
     return r
-      ? { name: r.ko, baseW: r.baseW || 24, file: r.file, icon: r.icon, anim: 'breath' }
-      : { name: '정원 소품', baseW: 22, file: '', icon: '🌻', anim: '' };
+      ? { name: r.ko, baseW: r.baseW || 22, file: r.file, icon: r.icon, anim: 'breath' }
+      : { name: '정원 아이템', baseW: 20, file: '', icon: '🌻', anim: '' };
   }
   const it = itemObj(obj.itemId);
   return it
-    ? { name: it.ko, baseW: it.baseW || 20, file: it.file, icon: it.icon, anim: it.anim || '' }
-    : { name: '소품', baseW: 18, file: '', icon: '🛋️', anim: '' };
+    ? { name: it.ko, baseW: it.baseW || 18, file: it.file, icon: it.icon, anim: it.anim || '' }
+    : { name: '꾸미기 아이템', baseW: 16, file: '', icon: '🛋️', anim: '' };
 }
 
 function decorTutorialHtml() {
   if (store.config.showDecorTut === false) {
     return `<div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
-      <button class="btn btn-soft btn-sm" data-toggle-decor-tut="1" type="button">💡 꾸미기 방법 보기</button>
+      <button class="btn btn-soft btn-sm" data-toggle-decor-tut="1" type="button">💡 꾸미기 안내 보기</button>
     </div>`;
   }
   return `
@@ -220,16 +301,18 @@ function decorTutorialHtml() {
         <b>💡 방·옥상 꾸미기 3단계 안내</b>
         <button class="btn btn-soft btn-sm" data-toggle-decor-tut="1" type="button" style="padding:3px 8px;">접기</button>
       </div>
-      <div>1) 아래 상점에서 <b>[방에 놓기]</b>를 누르면 무대에 올라가요.</div>
-      <div>2) 놓인 가구·화분·소품을 <b>손가락으로 끌어 자유 이동</b>하고, 톡 누르면 크기·반전·치우기가 나와요. <i>(빈 배경을 위아래로 밀면 화면 스크롤!)</i></div>
-      <div>3) <b>🔒 잠긴 아이템</b>은 습관 체크·물 주기·불 켜진 날을 채우거나 <b>1F 선물 상자</b>에서 깜짝 해금돼요.</div>
+      <div>1) 아래 <b>[내 아이템함]</b>에서 아이템을 눌러 놓아보세요. 새 아이템은 <b>[상점]</b>에서 열 수 있어요.</div>
+      <div>2) 놓인 아이템을 <b>손가락으로 끌어 자유 이동</b>하고, 톡 누르면 <b>크기 · 기울기(↺/↻) · 반전 · 앞뒤</b>를 조절해요. <i>(빈 배경을 위아래로 밀면 화면 스크롤!)</i></div>
+      <div>3) <b>🔒 잠긴 아이템</b>은 습관 체크·물 주기·불 켜진 날을 채우거나 <b>1F 선물 상자</b>에서 깜짝 획득할 수 있어요.</div>
     </div>`;
 }
 
-function renderCatalogCard(it, kind, fid, owned, placedCount, stats) {
+function renderItemCard(it, kind, fid, owned, placedCount, stats, inShop) {
   const ul = getUnlockStatus(it, stats);
   const locked = !owned && !ul.unlocked;
+  const canAfford = !owned && !locked && (store.decor.coins || 0) >= it.price;
   let btnHtml = '';
+
   if (owned) {
     if (kind === 'pet') {
       btnHtml = `<button class="btn ${placedCount ? 'btn-soft' : 'btn-primary'} btn-sm" data-toggle-pet="${fid}:${it.id}" type="button">${placedCount ? '쉬게 하기' : '방에 초대'}</button>`;
@@ -241,17 +324,34 @@ function renderCatalogCard(it, kind, fid, owned, placedCount, stats) {
   } else if (locked) {
     btnHtml = `
       <div class="unlock-req">🔒 ${esc(ul.label)} (${ul.cur}/${ul.need})</div>
-      <button class="btn btn-soft btn-sm" data-locked-info="${esc(ul.label)} (${ul.cur}/${ul.need})" type="button">조건 채우기</button>`;
+      <button class="btn btn-soft btn-sm" data-locked-info="${esc(ul.label)} (${ul.cur}/${ul.need})" type="button">해금 조건</button>`;
   } else {
-    btnHtml = `<button class="btn btn-soft btn-sm" data-buy-item="${kind}:${it.id}" type="button">✦ ${it.price} 열기</button>`;
+    btnHtml = `<button class="btn ${canAfford ? 'btn-primary sparkle-btn' : 'btn-soft'} btn-sm" data-buy-item="${kind}:${it.id}" type="button">✦ ${it.price} 열기</button>`;
   }
 
   return `
-    <div class="item-card ${owned ? 'owned' : ''} ${locked ? 'locked' : ''}">
+    <div class="item-card ${owned ? 'owned' : ''} ${locked ? 'locked' : ''} ${inShop && canAfford ? 'buy-ready' : ''}">
       ${locked ? `<span class="lock-badge">🔒 잠김</span>` : ''}
-      <div class="item-thumb"><img src="${ASSET_BASE}${it.file}" alt="${esc(it.ko)}" loading="lazy" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.4rem>${it.icon}</span>';" /></div>
+      <div class="item-thumb"><img src="${ASSET_BASE}${it.file}" alt="${esc(it.ko)}" loading="lazy" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.3rem>${it.icon}</span>';" /></div>
       <div class="row-title" style="font-size:0.84rem;">${esc(it.ko)}</div>
       ${btnHtml}
+    </div>`;
+}
+
+function renderDrawerTabsHtml(activeTab, ownedCount) {
+  const shopReady = hasAffordableShopItem();
+  return `
+    <div class="drawer-tabs">
+      <button class="drawer-tab-btn ${activeTab === 'bag' ? 'active' : ''}" data-drawer-tab="bag" type="button">
+        <img src="${ASSET_BASE}icon_itembox.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+        <span class="emo-fb">🧰</span>
+        <span>내 아이템함 (${ownedCount})</span>
+      </button>
+      <button class="drawer-tab-btn ${activeTab === 'shop' ? 'active' : ''} ${shopReady && activeTab !== 'shop' ? 'sparkle-btn' : ''}" data-drawer-tab="shop" type="button">
+        <img src="${ASSET_BASE}icon_shop.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+        <span class="emo-fb">🏪</span>
+        <span>상점 ${shopReady ? '<span class="tab-dot"></span>' : ''}</span>
+      </button>
     </div>`;
 }
 
@@ -260,6 +360,7 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   const fid = isFloorMode ? 'RF' : (enabled.includes(ctx.decorFloor) ? ctx.decorFloor : '2F');
   if (!isFloorMode) ctx.decorFloor = fid;
   const isRoof = fid === 'RF';
+  const drawerTab = ctx.decorDrawerTab || 'bag';
 
   const floorChips = enabled.map(id => {
     const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
@@ -274,25 +375,33 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
 
   const placedHtml = room.placed.map(obj => {
     const meta = getObjMeta(obj, fid);
-    const wPct = Math.max(9, Math.min(60, (meta.baseW || 20) * (obj.scale || 1)));
-    const hPct = Math.round(wPct * 1.12);
+    const wPct = Math.max(8, Math.min(54, (meta.baseW || 18) * (obj.scale || 1)));
+    const hPct = Math.round(wPct * 1.45);
+    const rot = Number(obj.rot || 0);
     const animCls = meta.anim ? `anim-${meta.anim}` : '';
     const inner = obj.kind === 'plant'
       ? renderPlantSpriteHtml(meta.plant.type, meta.plant.water)
-      : `<img src="${ASSET_BASE}${meta.file}" alt="${esc(meta.name)}" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.4rem>${meta.icon}</span>';" />`;
+      : `<img src="${ASSET_BASE}${meta.file}" alt="${esc(meta.name)}" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.2rem>${meta.icon}</span>';" />`;
     return `
-      <div class="free-obj ${ctx.selectedObjId === obj.id ? 'selected' : ''} ${obj.flip ? 'flipped' : ''} ${animCls}"
+      <div class="free-obj ${ctx.selectedObjId === obj.id ? 'selected' : ''} ${animCls}"
            data-obj-id="${obj.id}"
            style="left:${obj.x}%;bottom:${obj.y}%;width:${wPct}%;height:${hPct}%;z-index:${obj.z || 3};">
-        <div class="obj-inner">${inner}</div>
+        <div class="obj-inner" style="transform:scaleX(${obj.flip ? -1 : 1}) rotate(${rot}deg);">${inner}</div>
       </div>`;
   }).join('');
 
+  const emptyCueHtml = room.placed.length === 0
+    ? `<div class="empty-room-cue"><span class="finger-cue">👇 아래</span> <b>[내 아이템함]</b>에서 아이템을 눌러 놓아보세요!</div>`
+    : '';
+
   const toolbarHtml = selObj ? `
     <div class="obj-toolbar">
-      <span class="obj-name">선택됨: ${esc(selMeta.name)}</span>
+      <div class="obj-name">선택됨: ${esc(selMeta.name)} <span class="rot-pill">기울기 ${Number(selObj.rot || 0)}°</span></div>
       <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:smaller" type="button">작게</button>
       <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:bigger" type="button">크게</button>
+      <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rotL" type="button">↺ -5°</button>
+      <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rot0" type="button">0°</button>
+      <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rotR" type="button">↻ +5°</button>
       <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:flip" type="button">↔ 반전</button>
       <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:back" type="button">뒤로</button>
       <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:front" type="button">앞으로</button>
@@ -300,17 +409,42 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
       <button class="btn btn-danger btn-sm" data-obj-op="${fid}:${selObj.id}:remove" type="button">치우기</button>
     </div>` : '';
 
+  const waterReady = (store.decor.waterDrops || 0) > 0;
+  const seedReady = (store.decor.seeds || 0) > 0;
+
+  // ===== RF 옥상 정원 =====
   if (isRoof) {
     const rf = store.decor.rooftop || { water: 0, birdVisits: 0 };
     const useHeroBg = room.bgMode === 'hero';
     const bgFile = useHeroBg ? 'room_rf_rooftop.png' : 'roof_bg.png';
+    const ownedRoof = ROOF_ITEMS.filter(it => store.decor.unlockedRoof.includes(it.id));
+    const openShopRoof = ROOF_ITEMS.filter(it => !store.decor.unlockedRoof.includes(it.id) && getUnlockStatus(it, stats).unlocked);
+    const lockedRoof = ROOF_ITEMS.filter(it => !store.decor.unlockedRoof.includes(it.id) && !getUnlockStatus(it, stats).unlocked);
+
+    const drawerBody = drawerTab === 'bag'
+      ? `<div class="catalog-grid">
+          ${ownedRoof.length ? ownedRoof.map(it => {
+            const cnt = room.placed.filter(o => o.kind === 'roof' && o.itemId === it.id).length;
+            return renderItemCard(it, 'roof', 'RF', true, cnt, stats, false);
+          }).join('') : `<div class="empty" style="grid-column:1/-1;">보유한 정원 아이템이 없어요. <b>[상점]</b>에서 열어보세요!</div>`}
+         </div>`
+      : `
+        <div class="shop-sec-head"><span>✨ 지금 열 수 있는 아이템</span><span>${openShopRoof.length}종</span></div>
+        <div class="catalog-grid">
+          ${openShopRoof.length ? openShopRoof.map(it => renderItemCard(it, 'roof', 'RF', false, 0, stats, true)).join('') : `<div class="empty" style="grid-column:1/-1;">지금 열 수 있는 정원 아이템을 모두 모았어요!</div>`}
+        </div>
+        <div class="shop-sec-head"><span>🔒 잠긴 아이템</span><span>${lockedRoof.length}종</span></div>
+        <div class="catalog-grid">
+          ${lockedRoof.length ? lockedRoof.map(it => renderItemCard(it, 'roof', 'RF', false, 0, stats, true)).join('') : `<div class="empty" style="grid-column:1/-1;">모든 정원 아이템 잠금이 풀렸어요!</div>`}
+        </div>`;
+
     return `
       <section class="card">
         <div class="card-head">
           <div class="card-title">🌻 RF 옥상 정원</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" data-water-plant="RF" type="button">💧 물 주기 (${store.decor.waterDrops || 0})</button>
-            <button class="btn btn-soft btn-sm" data-feed-birds="1" type="button">🌱 새 모이 (${store.decor.seeds || 0})</button>
+            <button class="btn btn-primary btn-sm ${waterReady ? 'sparkle-btn' : ''}" data-water-plant="RF" type="button">💧 물 주기 (${store.decor.waterDrops || 0})</button>
+            <button class="btn btn-soft btn-sm ${seedReady ? 'sparkle-btn' : ''}" data-feed-birds="1" type="button">🌱 새 모이 (${store.decor.seeds || 0})</button>
             <button class="btn btn-soft btn-sm" data-toggle-bgmode="RF" type="button">${useHeroBg ? '🪵 빈 덱 보기' : '🌿 완성 정원 보기'}</button>
           </div>
         </div>
@@ -320,6 +454,7 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         <div class="iso-stage" data-stage-floor="RF" style="background:#E8F2E4;">
           <img class="room-bg-img" src="${ASSET_BASE}${bgFile}" alt="옥상 정원 배경" onerror="this.onerror=null;this.src='${ASSET_BASE}roof_bg.png';" />
           ${placedHtml}
+          ${emptyCueHtml}
         </div>
         ${toolbarHtml}
 
@@ -328,40 +463,79 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
           <button class="btn btn-danger btn-sm" data-clear-room="RF" type="button">🧹 정원 비우기</button>
         </div>
 
-        <div class="catalog-grid">
-          ${ROOF_ITEMS.map(it => {
-            const owned = store.decor.unlockedRoof.includes(it.id);
-            const cnt = room.placed.filter(o => o.kind === 'roof' && o.itemId === it.id).length;
-            return renderCatalogCard(it, 'roof', 'RF', owned, cnt, stats);
-          }).join('')}
-        </div>
+        ${renderDrawerTabsHtml(drawerTab, ownedRoof.length)}
+        ${drawerBody}
       </section>`;
   }
 
+  // ===== 실내 방 (와이드 16:9 풀 화면) =====
   const moodId = room.mood || store.config.houseMood || 'french_wood';
   const mood = HOUSE_MOODS.find(m => m.id === moodId) || HOUSE_MOODS[0];
   const darkWall = mood.id === 'night_cottage' && room.bgMode !== 'hero';
   const fMeta = FLOOR_MAP[fid];
   const useHeroBg = room.bgMode === 'hero' && Boolean(fMeta?.roomImg);
-  const stageBgSrc = useHeroBg ? fMeta.roomImg : mood.bgImg;
+  const stageBgSrc = useHeroBg ? fMeta.roomImg : 'room_bg_wide.png';
   const selCat = ctx.decorCat || 'all';
   const selSeason = ctx.decorSeason || getCurrentSeason();
   const plant = store.decor.plants[fid] || { type: 'monstera', water: 0 };
   const plantSt = getPlantStage(plant.water);
   const hasPlantInRoom = room.placed.some(o => o.kind === 'plant');
 
-  const filteredItems = DECOR_ITEMS.filter(it => {
-    const catOk = selCat === 'all' || it.zone === selCat;
-    const seasonOk = selSeason === 'all' || it.season === selSeason || it.season === 'all';
-    return catOk && seasonOk;
-  });
+  const filterFn = (it) => (selCat === 'all' || it.zone === selCat) && (selSeason === 'all' || it.season === selSeason || it.season === 'all');
+  const ownedAllCount = store.decor.unlockedItems.length + store.decor.unlockedPets.length;
+  const ownedItems = DECOR_ITEMS.filter(it => store.decor.unlockedItems.includes(it.id) && filterFn(it));
+  const openShopItems = DECOR_ITEMS.filter(it => !store.decor.unlockedItems.includes(it.id) && getUnlockStatus(it, stats).unlocked && filterFn(it));
+  const lockedItems = DECOR_ITEMS.filter(it => !store.decor.unlockedItems.includes(it.id) && !getUnlockStatus(it, stats).unlocked && filterFn(it));
+
+  const ownedPets = PET_TYPES.filter(p => store.decor.unlockedPets.includes(p.id));
+  const openShopPets = PET_TYPES.filter(p => !store.decor.unlockedPets.includes(p.id) && getUnlockStatus(p, stats).unlocked);
+  const lockedPets = PET_TYPES.filter(p => !store.decor.unlockedPets.includes(p.id) && !getUnlockStatus(p, stats).unlocked);
+
+  const filterBarsHtml = `
+    <div class="chip-bar" style="margin-bottom:6px;">
+      ${DECOR_CATS.map(c => `<button class="chip ${selCat === c.id ? 'active' : ''}" data-decor-cat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
+    </div>
+    <div class="chip-bar" style="margin-bottom:10px;">
+      ${SEASONS.map(s => `<button class="chip ${selSeason === s.id ? 'active' : ''}" data-decor-season="${s.id}" type="button">${s.icon} ${s.ko}</button>`).join('')}
+    </div>`;
+
+  const drawerBody = drawerTab === 'bag'
+    ? `
+      ${filterBarsHtml}
+      <div class="catalog-grid">
+        ${ownedItems.length ? ownedItems.map(it => {
+          const cnt = room.placed.filter(o => o.kind === 'item' && o.itemId === it.id).length;
+          return renderItemCard(it, 'item', fid, true, cnt, stats, false);
+        }).join('') : `<div class="empty" style="grid-column:1/-1;">이 분류에 보유한 아이템이 없어요. <b>[상점]</b>에서 새 아이템을 열어보세요!</div>`}
+      </div>
+      <div class="shop-sec-head"><span>🐾 내 반려동물 · 화분</span><span>${ownedPets.length}마리</span></div>
+      <div class="catalog-grid">
+        ${ownedPets.map(p => {
+          const placed = room.placed.some(o => o.kind === 'pet' && o.itemId === p.id) ? 1 : 0;
+          return renderItemCard(p, 'pet', fid, true, placed, stats, false);
+        }).join('')}
+      </div>`
+    : `
+      ${filterBarsHtml}
+      <div class="shop-sec-head"><span>✨ 지금 열 수 있는 아이템</span><span>${openShopItems.length + openShopPets.length}종</span></div>
+      <div class="catalog-grid">
+        ${openShopItems.map(it => renderItemCard(it, 'item', fid, false, 0, stats, true)).join('')}
+        ${selCat === 'all' ? openShopPets.map(p => renderItemCard(p, 'pet', fid, false, 0, stats, true)).join('') : ''}
+        ${(!openShopItems.length && (selCat !== 'all' || !openShopPets.length)) ? `<div class="empty" style="grid-column:1/-1;">조건에 맞는 구매 가능 아이템이 없어요!</div>` : ''}
+      </div>
+      <div class="shop-sec-head"><span>🔒 잠긴 아이템 (습관·날짜 달성 시 열림)</span><span>${lockedItems.length + lockedPets.length}종</span></div>
+      <div class="catalog-grid">
+        ${lockedItems.map(it => renderItemCard(it, 'item', fid, false, 0, stats, true)).join('')}
+        ${selCat === 'all' ? lockedPets.map(p => renderItemCard(p, 'pet', fid, false, 0, stats, true)).join('') : ''}
+        ${(!lockedItems.length && (selCat !== 'all' || !lockedPets.length)) ? `<div class="empty" style="grid-column:1/-1;">모든 아이템 잠금이 풀렸어요!</div>` : ''}
+      </div>`;
 
   return `
     <section class="card">
       <div class="card-head">
         <div class="card-title">🛋️ 방 꾸미기 · ${fid} ${esc(floorLabel(fid, ctx.lang, store.config.devotionOn).name)}</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
-          ${fMeta?.roomImg ? `<button class="btn btn-soft btn-sm" data-toggle-bgmode="${fid}" type="button">${useHeroBg ? '🪵 빈 방 꾸미기' : '🖼️ 완성 일러스트'}</button>` : ''}
+          ${fMeta?.roomImg ? `<button class="btn btn-soft btn-sm" data-toggle-bgmode="${fid}" type="button">${useHeroBg ? '🪵 빈 방 꾸미기' : '🖼️ 완성 방 보기'}</button>` : ''}
           <button class="btn btn-soft btn-sm" data-auto-decor="${fid}" type="button">✨ 추천 배치</button>
           <button class="btn btn-soft btn-sm" data-season-preset="${fid}" type="button">${SEASONS.find(s => s.id === getCurrentSeason())?.icon || '✨'} 계절 맞춤</button>
           <button class="btn btn-danger btn-sm" data-clear-room="${fid}" type="button">🧹 비우기</button>
@@ -371,37 +545,27 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
       ${decorTutorialHtml()}
 
       <div class="iso-stage ${darkWall ? 'dark-wall' : ''}" data-stage-floor="${fid}" style="background:${mood.wall};">
-        <img class="room-bg-img" src="${ASSET_BASE}${stageBgSrc}" alt="입체 방 배경" onerror="this.onerror=null;this.src='${ASSET_BASE}${mood.fallbackBg}';" />
+        <img class="room-bg-img" src="${ASSET_BASE}${stageBgSrc}" alt="와이드 방 배경"
+             onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${ASSET_BASE}room_bg_iso.png';}else if(s===1){this.dataset.fb='2';this.src='${ASSET_BASE}room_bg_luxury.png';}" />
         ${useHeroBg ? '' : `<div class="room-tint" style="background:${mood.tint};"></div>`}
         ${placedHtml}
+        ${emptyCueHtml}
       </div>
       ${toolbarHtml}
 
-      <div class="chip-bar" style="margin-bottom:6px;">
-        ${DECOR_CATS.map(c => `<button class="chip ${selCat === c.id ? 'active' : ''}" data-decor-cat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
-      </div>
-      <div class="chip-bar" style="margin-bottom:10px;">
-        ${SEASONS.map(s => `<button class="chip ${selSeason === s.id ? 'active' : ''}" data-decor-season="${s.id}" type="button">${s.icon} ${s.ko}</button>`).join('')}
-      </div>
-
-      <div class="catalog-grid">
-        ${filteredItems.map(it => {
-          const owned = store.decor.unlockedItems.includes(it.id);
-          const cnt = room.placed.filter(o => o.kind === 'item' && o.itemId === it.id).length;
-          return renderCatalogCard(it, 'item', fid, owned, cnt, stats);
-        }).join('')}
-      </div>
+      ${renderDrawerTabsHtml(drawerTab, ownedAllCount)}
+      ${drawerBody}
     </section>
 
     <section class="card">
       <div class="card-head">
-        <div class="card-title">🪴 자라는 화분 & 반려동물 · 방 분위기</div>
+        <div class="card-title">🪴 자라는 화분 & 방 분위기</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
           ${hasPlantInRoom ? '' : `<button class="btn btn-soft btn-sm" data-add-plant="${fid}" type="button">+ 화분 놓기</button>`}
-          <button class="btn btn-primary btn-sm" data-water-plant="${fid}" type="button">💧 물 주기 (${store.decor.waterDrops || 0})</button>
+          <button class="btn btn-primary btn-sm ${waterReady ? 'sparkle-btn' : ''}" data-water-plant="${fid}" type="button">💧 물 주기 (${store.decor.waterDrops || 0})</button>
         </div>
       </div>
-      <div class="grid-2" style="margin-bottom:10px;">
+      <div class="grid-2">
         <div class="form-group">
           <label>화분 종류 (${plantSt.icon} ${plantSt.ko} · ${plant.water}💧)</label>
           <select class="input" data-plant-type="${fid}">
@@ -415,18 +579,11 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
           </select>
         </div>
       </div>
-      <div class="catalog-grid">
-        ${PET_TYPES.map(p => {
-          const owned = store.decor.unlockedPets.includes(p.id);
-          const placed = room.placed.some(o => o.kind === 'pet' && o.itemId === p.id) ? 1 : 0;
-          return renderCatalogCard(p, 'pet', fid, owned, placed, stats);
-        }).join('')}
-      </div>
     </section>
   `;
 }
 
-// 터치/마우스 자유 드래그 (실내 방 + 옥상 정원 공통 · 배경 스크롤 방해 없음!)
+// 터치/마우스 자유 드래그 (빈 배경 스크롤 완전 허용, 아이템만 드래그)
 export function bindDecorDrag(root, ctx, rerender, toast) {
   const stage = root.querySelector('.iso-stage[data-stage-floor]');
   if (!stage) return;
@@ -456,8 +613,8 @@ export function bindDecorDrag(root, ctx, rerender, toast) {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
-      const nx = Math.max(8, Math.min(92, origX + (dx / rect.width) * 100));
-      const ny = Math.max(2, Math.min(82, origY - (dy / rect.height) * 100));
+      const nx = Math.max(6, Math.min(94, origX + (dx / rect.width) * 100));
+      const ny = Math.max(0, Math.min(78, origY - (dy / rect.height) * 100));
       obj.x = Math.round(nx * 10) / 10;
       obj.y = Math.round(ny * 10) / 10;
       el.style.left = `${obj.x}%`;
@@ -486,16 +643,17 @@ export function bindDecorDrag(root, ctx, rerender, toast) {
 }
 
 export function handleDecorAction(e, ctx, rerender, toast) {
-  const t = e.target.closest('[data-decor-floor],[data-decor-cat],[data-decor-season],[data-add-item],[data-add-roof],[data-add-plant],[data-obj-op],[data-buy-item],[data-locked-info],[data-water-plant],[data-feed-birds],[data-toggle-pet],[data-auto-decor],[data-season-preset],[data-clear-room],[data-toggle-bgmode],[data-toggle-decor-tut]');
+  const t = e.target.closest('[data-decor-floor],[data-drawer-tab],[data-decor-cat],[data-decor-season],[data-add-item],[data-add-roof],[data-add-plant],[data-obj-op],[data-buy-item],[data-locked-info],[data-water-plant],[data-feed-birds],[data-toggle-pet],[data-auto-decor],[data-season-preset],[data-clear-room],[data-toggle-bgmode],[data-toggle-decor-tut]');
   if (!t) return false;
 
   if (t.dataset.decorFloor) { ctx.decorFloor = t.dataset.decorFloor; ctx.selectedObjId = ''; rerender(); return true; }
+  if (t.dataset.drawerTab) { ctx.decorDrawerTab = t.dataset.drawerTab; rerender(); return true; }
   if (t.dataset.decorCat) { ctx.decorCat = t.dataset.decorCat; rerender(); return true; }
   if (t.dataset.decorSeason) { ctx.decorSeason = t.dataset.decorSeason; rerender(); return true; }
   if (t.dataset.toggleDecorTut) { store.config.showDecorTut = store.config.showDecorTut === false; saveConfig(); rerender(); return true; }
   if (t.dataset.toggleBgmode) {
     const room = getRoom(t.dataset.toggleBgmode);
-    room.bgMode = room.bgMode === 'hero' ? 'iso' : 'hero';
+    room.bgMode = room.bgMode === 'hero' ? 'wide' : 'hero';
     saveConfig({ immediate: true }); rerender(); return true;
   }
 
@@ -503,30 +661,37 @@ export function handleDecorAction(e, ctx, rerender, toast) {
     const [fid, itemId] = t.dataset.addItem.split(':');
     const it = itemObj(itemId); if (!it) return true;
     const room = getRoom(fid);
-    const pos = it.zone === 'wall' ? { x: 68, y: 54, z: 2 }
-      : it.zone === 'rug' ? { x: 50, y: 14, z: 1 }
-      : it.zone === 'lamp' ? { x: 74, y: 28, z: 5 }
-      : { x: 46 + (room.placed.length % 3) * 8, y: 22 + (room.placed.length % 2) * 8, z: 4 };
-    const newObj = { id: genId('ob'), kind: 'item', itemId, x: pos.x, y: pos.y, scale: 1.0, flip: false, z: pos.z };
+    const pos = it.zone === 'wall' ? { x: 58, y: 50, z: 2 }
+      : it.zone === 'rug' ? { x: 50, y: 4, z: 1 }
+      : it.zone === 'lamp' ? { x: 42, y: 18, z: 5 }
+      : it.zone === 'large' ? { x: 26, y: 18, z: 2 }
+      : it.zone === 'sub' ? { x: 74, y: 17, z: 3 }
+      : { x: 48 + (room.placed.length % 3) * 6, y: 10 + (room.placed.length % 2) * 5, z: 4 };
+    const newObj = { id: genId('ob'), kind: 'item', itemId, x: pos.x, y: pos.y, scale: 1.0, flip: false, rot: 0, z: pos.z };
     room.placed.push(newObj);
     ctx.selectedObjId = newObj.id;
-    playDing(); saveConfig({ immediate: true }); rerender(); return true;
+    playDing(); saveConfig({ immediate: true }); rerender();
+    toast(`${it.ko}을(를) 방에 놓았어요! 끌어 옮겨보세요.`);
+    return true;
   }
 
   if (t.dataset.addRoof) {
     const rid = t.dataset.addRoof;
     const room = getRoom('RF');
-    const newObj = { id: genId('rf'), kind: 'roof', itemId: rid, x: 26 + (room.placed.length % 4) * 16, y: 24 + (room.placed.length % 2) * 10, scale: 1.0, flip: false, z: 4 };
+    const it = roofItemObj(rid);
+    const newObj = { id: genId('rf'), kind: 'roof', itemId: rid, x: 24 + (room.placed.length % 4) * 18, y: 20 + (room.placed.length % 2) * 8, scale: 1.0, flip: false, rot: 0, z: 4 };
     room.placed.push(newObj);
     ctx.selectedObjId = newObj.id;
-    playDing(); saveConfig({ immediate: true }); rerender(); return true;
+    playDing(); saveConfig({ immediate: true }); rerender();
+    toast(`${it?.ko || '정원 아이템'}을(를) 놓았어요!`);
+    return true;
   }
 
   if (t.dataset.addPlant) {
     const fid = t.dataset.addPlant;
     const room = getRoom(fid);
     if (!store.decor.plants[fid]) store.decor.plants[fid] = { type: 'monstera', water: 0 };
-    const plObj = { id: genId('pl'), kind: 'plant', itemId: store.decor.plants[fid].type, x: 32, y: 26, scale: 1.0, flip: false, z: 5 };
+    const plObj = { id: genId('pl'), kind: 'plant', itemId: store.decor.plants[fid].type, x: 16, y: 16, scale: 0.95, flip: false, rot: 0, z: 5 };
     room.placed.push(plObj);
     ctx.selectedObjId = plObj.id;
     playDing(); saveConfig({ immediate: true }); rerender(); return true;
@@ -539,6 +704,9 @@ export function handleDecorAction(e, ctx, rerender, toast) {
     if (!obj) return true;
     if (op === 'smaller') obj.scale = Math.max(0.55, Math.round(((obj.scale || 1) - 0.12) * 100) / 100);
     else if (op === 'bigger') obj.scale = Math.min(1.85, Math.round(((obj.scale || 1) + 0.12) * 100) / 100);
+    else if (op === 'rotL') obj.rot = Math.max(-25, Number(obj.rot || 0) - 5);
+    else if (op === 'rotR') obj.rot = Math.min(25, Number(obj.rot || 0) + 5);
+    else if (op === 'rot0') obj.rot = 0;
     else if (op === 'flip') obj.flip = !obj.flip;
     else if (op === 'back') obj.z = Math.max(1, (obj.z || 3) - 1);
     else if (op === 'front') obj.z = Math.min(20, (obj.z || 3) + 1);
@@ -554,7 +722,7 @@ export function handleDecorAction(e, ctx, rerender, toast) {
       room.placed = room.placed.filter(o => o.id !== exists.id);
       if (ctx.selectedObjId === exists.id) ctx.selectedObjId = '';
     } else {
-      const po = { id: genId('pt'), kind: 'pet', itemId: pid, x: 58, y: 15, scale: 1.0, flip: false, z: 7 };
+      const po = { id: genId('pt'), kind: 'pet', itemId: pid, x: 62, y: 7, scale: 0.9, flip: false, rot: 0, z: 7 };
       room.placed.push(po);
       ctx.selectedObjId = po.id;
     }
@@ -563,21 +731,21 @@ export function handleDecorAction(e, ctx, rerender, toast) {
 
   if (t.dataset.clearRoom) {
     const fid = t.dataset.clearRoom;
-    if (confirm(`${fid} 공간에 놓인 소품을 모두 치울까요?`)) {
+    if (confirm(`${fid} 공간에 놓인 아이템을 모두 치울까요?`)) {
       clearRoomDecor(fid); ctx.selectedObjId = ''; toast('깨끗하게 비웠어요!'); rerender();
     }
     return true;
   }
 
   if (t.dataset.lockedInfo) {
-    toast(`🔒 ${t.dataset.lockedInfo} 달성(또는 선물 상자)으로 열려요!`);
+    toast(`🔒 ${t.dataset.lockedInfo} 달성(또는 1F 선물 상자)으로 열려요!`);
     return true;
   }
 
   if (t.dataset.buyItem) {
     const [kind, id] = t.dataset.buyItem.split(':');
     const res = buyDecorItem(kind, id);
-    if (res.ok) { toast('새 아이템을 열었어요! ✦'); rerender(); }
+    if (res.ok) { toast('새 아이템을 열었어요! [내 아이템함]에 담겼어요 ✦'); ctx.decorDrawerTab = 'bag'; rerender(); }
     else if (res.reason === 'locked') toast(`🔒 ${res.req}을 먼저 달성해 주세요!`);
     else toast('별빛 코인이 조금 부족해요. 습관을 체크해 모아보세요!');
     return true;
@@ -585,55 +753,46 @@ export function handleDecorAction(e, ctx, rerender, toast) {
 
   if (t.dataset.waterPlant) {
     const res = waterPlant(t.dataset.waterPlant);
-    if (!res) {
-      toast('물방울이 없어요. 3F 건강방 습관을 체크하면 물방울을 받아요!');
-    } else {
-      playWaterSound();
-      rerender();
-      spawnStageFx('water');
-    }
+    if (!res) toast('물방울이 없어요. 3F 건강방 습관을 체크하면 물방울을 받아요!');
+    else { playWaterSound(); rerender(); spawnStageFx('water'); }
     return true;
   }
 
   if (t.dataset.feedBirds) {
-    if (!feedRoofBirds()) {
-      toast('씨앗이 없어요. 살림·공부·일터·가계부·취미·아이방 습관을 체크해 보세요!');
-    } else {
-      playBirdSound();
-      rerender();
-      spawnStageFx('bird');
-    }
+    if (!feedRoofBirds()) toast('씨앗이 없어요. 살림·공부·일터·가계부·취미·아이방 습관을 체크해 보세요!');
+    else { playBirdSound(); rerender(); spawnStageFx('bird'); }
     return true;
   }
 
+  // 정면 와이드 16:9 바닥·벽 높이에 맞춘 자연스러운 추천 배치 (기울기 0°)
   if (t.dataset.autoDecor || t.dataset.seasonPreset) {
     const fid = t.dataset.autoDecor || t.dataset.seasonPreset;
     const isSeason = Boolean(t.dataset.seasonPreset);
     const curS = getCurrentSeason();
     const room = getRoom(fid);
     const presetCoords = [
-      { zone: 'rug', x: 50, y: 14, z: 1 },
-      { zone: 'large', x: 64, y: 34, z: 2 },
-      { zone: 'sub', x: 35, y: 32, z: 3 },
-      { zone: 'center', x: 50, y: 21, z: 4 },
-      { zone: 'lamp', x: 76, y: 28, z: 5 },
-      { zone: 'wall', x: 72, y: 55, z: 2 }
+      { zone: 'rug', x: 50, y: 4, scale: 1.0, z: 1 },
+      { zone: 'large', x: 28, y: 19, scale: 1.0, z: 2 },
+      { zone: 'sub', x: 73, y: 18, scale: 1.0, z: 3 },
+      { zone: 'center', x: 50, y: 10, scale: 0.9, z: 4 },
+      { zone: 'lamp', x: 42, y: 19, scale: 0.95, z: 5 },
+      { zone: 'wall', x: 58, y: 50, scale: 0.9, z: 2 }
     ];
     const next = [];
     presetCoords.forEach(pc => {
       const owned = DECOR_ITEMS.filter(it => it.zone === pc.zone && store.decor.unlockedItems.includes(it.id));
       const pref = isSeason ? owned.filter(it => it.season === curS) : owned;
       const pick = (pref.length ? pref : owned)[0];
-      if (pick) next.push({ id: genId('ob'), kind: 'item', itemId: pick.id, x: pc.x, y: pc.y, scale: 1.0, flip: false, z: pc.z });
+      if (pick) next.push({ id: genId('ob'), kind: 'item', itemId: pick.id, x: pc.x, y: pc.y, scale: pc.scale, flip: false, rot: 0, z: pc.z });
     });
     const oldPlant = room.placed.find(o => o.kind === 'plant');
-    if (oldPlant) next.push(oldPlant);
+    next.push(oldPlant || { id: genId('pl'), kind: 'plant', itemId: store.decor.plants[fid]?.type || 'monstera', x: 14, y: 16, scale: 0.95, flip: false, rot: 0, z: 5 });
     const oldPet = room.placed.find(o => o.kind === 'pet');
     if (oldPet) next.push(oldPet);
     room.placed = next;
     ctx.selectedObjId = '';
     playDing(); saveConfig({ immediate: true });
-    toast(isSeason ? '보유한 계절 소품으로 갈아입혔어요!' : '추천 배치로 정리했어요!');
+    toast(isSeason ? '보유한 계절 아이템으로 꾸며졌어요!' : '와이드 방 비율에 맞춰 배치했어요!');
     rerender(); return true;
   }
   return false;
