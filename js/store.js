@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { DECOR_ITEMS, FLOORINGS, FLOOR_MAP, PET_TYPES, WALLPAPERS, buildPreset, detectLang, getPlantStage, itemObj } from './config.js';
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { DECOR_ITEMS, FLOORINGS, PET_TYPES, WALLPAPERS, buildPreset, detectLang, getPlantStage, itemObj } from './config.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDPTUbknQY_kMc9BgMJ-kZwEhHh3K7ofR0',
@@ -20,7 +20,7 @@ export const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
 const LOCAL_KEY = 'layer_day_v5';
-const DAILY_COIN_CAP = 90;
+const DAILY_COIN_CAP = 120;
 
 export const getLocalDateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const getYM = (ds) => String(ds || getLocalDateStr()).slice(0, 7);
@@ -43,7 +43,7 @@ export function playDing() {
 }
 
 export function createEmptyStore(lang = detectLang()) {
-  return { schemaVersion: 5, updatedAt: 0, ...buildPreset('minimal', 'mind', [], lang), daysByMonth: {}, notesByMonth: {}, books: {} };
+  return { schemaVersion: 5, updatedAt: 0, ...buildPreset('family', 'mind', [], lang), daysByMonth: {}, notesByMonth: {}, books: {} };
 }
 
 function loadLocal() {
@@ -52,10 +52,17 @@ function loadLocal() {
     if (raw) {
       const p = JSON.parse(raw);
       const base = createEmptyStore(detectLang());
+      const mergedUnlocked = Array.from(new Set([...(base.decor.unlockedItems || []), ...(p.decor?.unlockedItems || [])]));
       return {
         ...base, ...p,
         config: { ...base.config, ...(p.config || {}) },
-        decor: { ...base.decor, ...(p.decor || {}), rooms: { ...base.decor.rooms, ...(p.decor?.rooms || {}) }, claimedBoxes: p.decor?.claimedBoxes || {}, bonusClaims: p.decor?.bonusClaims || {} },
+        decor: {
+          ...base.decor, ...(p.decor || {}),
+          unlockedItems: mergedUnlocked,
+          rooms: { ...base.decor.rooms, ...(p.decor?.rooms || {}) },
+          claimedBoxes: p.decor?.claimedBoxes || {},
+          bonusClaims: p.decor?.bonusClaims || {}
+        },
         daysByMonth: p.daysByMonth || {}, notesByMonth: p.notesByMonth || {}, books: p.books || {}
       };
     }
@@ -81,7 +88,7 @@ export function getDayRec(dateStr) {
   if (!store.daysByMonth[ym]) store.daysByMonth[ym] = {};
   if (!store.daysByMonth[ym][dateStr]) {
     store.daysByMonth[ym][dateStr] = {
-      wordOfDay: '', oneThing: '', studyQuestion: '', studyMood: '',
+      wordOfDay: '', oneThing: '', studyQuestion: '', recallNote: '', studyMood: '', dreamTicket: '',
       weather: 'sun', restDay: false, walkTier: 0, noCompare: false,
       checks: {}, kidChecks: {}, kidQuestions: {}, todos: [],
       digitalLog: { bedtimeOk: null, altDone: [] }
@@ -107,8 +114,8 @@ export function getHealthAxesStatus(dateStr) {
   const ym = getYM(dateStr);
   const body = (rec.walkTier || 0) > 0 || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '3F');
   const hasNote = Object.values(store.notesByMonth[ym] || {}).some(n => n.date === dateStr);
-  const mind = hasNote || rec.noCompare || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '2F');
-  const rest = rec.restDay || rec.digitalLog.bedtimeOk === 'O' || (rec.digitalLog.altDone || []).length > 0;
+  const mind = hasNote || rec.noCompare || Boolean((rec.recallNote || '').trim()) || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '2F');
+  const rest = rec.restDay || rec.digitalLog.bedtimeOk === 'O' || (rec.digitalLog.altDone || []).length > 0 || Boolean((rec.dreamTicket || '').trim());
   return { body, mind, rest, count: [body, mind, rest].filter(Boolean).length };
 }
 
@@ -119,12 +126,11 @@ export function rewardHabitAction({ floorId, kind, dateStr = getLocalDateStr() }
   d.bonusClaims[key] = true;
   d.counts[floorId] = (d.counts[floorId] || 0) + 1;
   d.waterDrops = (d.waterDrops || 0) + 1;
-  const amt = kind === 'reading_quote' || kind === 'bedtime_ok' || kind === 'deep_question' ? 15 : 8;
+  const amt = (kind === 'reading_quote' || kind === 'bedtime_ok' || kind === 'deep_question' || kind === 'recall') ? 15 : 10;
   const got = grantCoins(amt, dateStr);
   if (got > 0) onToast(`✦ +${got} · 💧 +1`);
 }
 
-// 버그 수정 완료: DECOR_ITEMS import 완료 + 팝업용 객체 반환
 export function claimBox(dateStr, tier) {
   const d = store.decor;
   const k = `${dateStr}:box${tier}`;
@@ -137,15 +143,15 @@ export function claimBox(dateStr, tier) {
   if (!unlocked) return null;
 
   d.claimedBoxes[k] = true;
-  const locked = DECOR_ITEMS.filter(it => !it.starter && !d.unlockedItems.includes(it.id));
+  const locked = DECOR_ITEMS.filter(it => !d.unlockedItems.includes(it.id));
   playDing();
-  if ((tier === 3 || (tier === 1 && locked.length > 0 && d.unlockedItems.length <= 5)) && locked.length > 0) {
+  if ((tier === 3 || (tier === 1 && locked.length > 0)) && locked.length > 0) {
     const picked = locked[Math.floor(Math.random() * locked.length)];
     d.unlockedItems.push(picked.id);
     saveConfig({ immediate: true });
     return { type: 'item', item: picked, coins: 0 };
   }
-  const got = grantCoins(tier === 1 ? 10 : 18, dateStr);
+  const got = grantCoins(tier === 1 ? 15 : 25, dateStr);
   saveConfig({ immediate: true });
   return { type: 'coins', coins: got, item: null };
 }
@@ -174,7 +180,7 @@ export function buyDecorItem(kind, id) {
 
 export function countOpenedDays(ym) {
   const map = store.daysByMonth[ym] || {}; const notes = store.notesByMonth[ym] || {}; const set = new Set();
-  Object.entries(map).forEach(([ds, r]) => { if ((r.wordOfDay || '').trim() || r.restDay || (r.walkTier || 0) > 0 || Object.values(r.checks || {}).some(Boolean)) set.add(ds); });
+  Object.entries(map).forEach(([ds, r]) => { if ((r.wordOfDay || '').trim() || (r.oneThing || '').trim() || r.restDay || (r.walkTier || 0) > 0 || Object.values(r.checks || {}).some(Boolean)) set.add(ds); });
   Object.values(notes).forEach(n => { if (n?.date?.startsWith(ym)) set.add(n.date); });
   return set.size;
 }
