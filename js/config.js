@@ -12,21 +12,21 @@ export function setLangPref(code) {
   return v;
 }
 
-export const FLOOR_ORDER = ['RF', '8F', '7F', '6F', '5F', '4K', '4F', '3F', '2F', '1F', 'B1'];
+// 4K 제거 → 깔끔한 숫자 층 (RF, 9F~1F, B1)
+export const FLOOR_ORDER = ['RF', '9F', '8F', '7F', '6F', '5F', '4F', '3F', '2F', '1F', 'B1'];
 
-// 배지 중복 제거(11개 층 모두 고유 아이콘) + 초등학생·할머니도 바로 아는 쉬운 이름
 export const FLOORS = [
-  { id: 'RF', icon: '🌻', badge: 'badge_sunflower.png', accent: '#6B8E4E', alwaysOn: true, ko: '옥상 정원', en: 'Rooftop Garden', descKo: '꽃·나무·채소 가꾸기 & 새 친구', descEn: 'Plants, veggies & birds', tipKo: '건강방에서 모은 물방울과 씨앗으로 예쁜 옥상 정원을 가꿔 보세요!', actKo: '물 주거나 새 모이 주기', rewKo: '화분 성장 & 새 방문' },
-  { id: '8F', icon: '🎈', badge: 'badge_balloon.png', accent: '#B86E79', alwaysOn: false, ko: '취미방', en: 'Hobby Room', descKo: '좋아하는 놀이·운동·음악·만들기', descEn: 'Fun hobbies', tipKo: '잘하려고 애쓰지 않고 온전히 즐거운 15분을 나에게 선물해요.', actKo: '좋아하는 취미 1개 즐기기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', accent: '#5A7696', alwaysOn: false, ko: '가계부방', en: 'Money Room', descKo: '오늘 쓴 돈 적기 & 한 달 흐름 보기', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 어디에 썼는지 그려줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '6F', icon: '☀️', badge: 'badge_sun.png', accent: '#C48A3D', alwaysOn: false, ko: '일터', en: 'Work Room', descKo: '오늘 제일 중요한 일 1가지', descEn: 'Top work task', tipKo: '할 일이 많을수록 가장 중요한 한 가지부터 끝내 보세요.', actKo: '중요한 일 1가지 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '공부·자격증·천천히 생각하기', descEn: 'Study & self-growth', tipKo: '바로 찾아보기 전에 질문을 품고, 책을 덮고 3줄만 써 보세요.', actKo: '질문 1개 고르거나 공부 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '4K', icon: '🧒', badge: 'floor_icon_kids.png', accent: '#C97B63', alwaysOn: false, ko: '아이방', en: 'Kids Room', descKo: '건강 · 공부 · 예체능 · 함께 시간', descEn: 'Health, study, art, care', tipKo: '아이마다 방이 생겨요. 건강·공부·예체능·대화를 고르게 챙겨요.', actKo: '눈 맞추고 10분 이야기하기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '청소 · 정리 · 가구 배치 · 살림 팁', descEn: 'Cleaning & home tips', tipKo: '매일 10분만 정리하고, 나만의 청소·가구 배치 팁을 모아두세요.', actKo: '10분 정리 또는 살림 팁 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '3F', icon: '🐻', badge: 'badge_bear.png', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기 · 물과 밥 · 푹 쉬기', descEn: 'Walk, food & rest', tipKo: '몸이 가벼워야 하루가 편안해요. 물 한 잔이나 가벼운 걷기부터!', actKo: '물 한 잔 또는 걷기 체크', rewKo: '💧 물방울 (정원 성장!)' },
-  { id: '2F', icon: '🌿', badge: 'nav_mind.png', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '마음 우체통 · 책장 · (선택)말씀', descEn: 'Mailbox & books', tipKo: '기쁜 일도 속상한 마음도 우체통에 쏙 넣어 마음을 가볍게 비워요.', actKo: '우표 1개 붙여 편지 넣기', rewKo: '✦ 코인 (가구 열기!)' },
-  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 오늘 일정 · 선물 상자', descEn: 'Home, calendar & gifts', tipKo: '오늘 일정과 꼭 할 일 하나를 보고, 원하는 층으로 바로 이동해요.', actKo: '하루 티켓 적고 상자 열기', rewKo: '🎁 새 가구 선물 상자' },
-  { id: 'B1', icon: '🌙', badge: 'wx_night.png', accent: '#4F5D73', alwaysOn: true, ko: '밤 쉼터', en: 'Night Rest', descKo: '잠자기 전 쉼 · 폰 내려놓기 · 오늘의 한 줄', descEn: 'Bedtime & daily quote', tipKo: '조용한 밤, 좋은 글 한 줄 읽고 폰을 내려놓아 푹 쉬세요.', actKo: '정해둔 대로 폰 내려놓기', rewKo: '✦ 코인 + 💧 물방울' }
+  { id: 'RF', icon: '🌻', badge: 'badge_sunflower.png', roomImg: 'room_rf_rooftop.png', accent: '#6B8E4E', alwaysOn: true, ko: '옥상 정원', en: 'Rooftop Garden', descKo: '꽃·나무·채소 가꾸기 & 새 친구', descEn: 'Plants, veggies & birds', tipKo: '건강방 물방울로 꽃을 키우고, 취미·배움·살림방 씨앗으로 새 친구를 불러보세요!', actKo: '물 주기 또는 새 모이 주기', rewKo: '정원 성장 & 새 방문 (+10✦)' },
+  { id: '9F', icon: '🧒', badge: 'floor_icon_kids.png', roomImg: 'room_9f_kids.png', accent: '#C97B63', alwaysOn: false, ko: '아이방', en: 'Kids Room', descKo: '건강 · 공부 · 예체능 · 함께 대화', descEn: 'Health, study, art, care', tipKo: '아이마다 방이 생겨요. 건강·공부·예체능·대화를 고르게 챙겨요.', actKo: '눈 맞추고 10분 이야기하기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '8F', icon: '🎈', badge: 'badge_balloon.png', roomImg: 'room_8f_hobby.png', accent: '#B86E79', alwaysOn: false, ko: '취미방', en: 'Hobby Room', descKo: '좋아하는 놀이·운동·음악·만들기', descEn: 'Fun hobbies', tipKo: '잘하려고 애쓰지 않고 온전히 즐거운 15분을 나에게 선물해요.', actKo: '좋아하는 취미 1개 즐기기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', accent: '#5A7696', alwaysOn: false, ko: '가계부방', en: 'Money Room', descKo: '오늘 쓴 돈 적기 & 한 달 흐름 보기', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 어디에 썼는지 그려줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '6F', icon: '☀️', badge: 'badge_sun.png', roomImg: 'room_6f_work.png', accent: '#C48A3D', alwaysOn: false, ko: '일터', en: 'Work Room', descKo: '오늘 제일 중요한 일 1가지', descEn: 'Top work task', tipKo: '할 일이 많을수록 가장 중요한 한 가지부터 끝내 보세요.', actKo: '중요한 일 1가지 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', roomImg: 'room_5f_study.png', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '공부·자격증·천천히 생각하기', descEn: 'Study & self-growth', tipKo: '바로 찾아보기 전에 질문을 품고, 책을 덮고 3줄만 써 보세요.', actKo: '질문 1개 고르거나 공부 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '청소 · 정리 · 가구 배치 · 살림 팁', descEn: 'Cleaning & home tips', tipKo: '매일 10분만 정리하고, 나만의 청소·가구 배치 팁을 모아두세요.', actKo: '10분 정리 또는 살림 팁 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '3F', icon: '🐻', badge: 'badge_bear.png', roomImg: 'room_3f_health.png', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기 · 물과 밥 · 푹 쉬기', descEn: 'Walk, food & rest', tipKo: '몸이 가벼워야 하루가 편안해요. 물 한 잔이나 가벼운 걷기부터!', actKo: '물 한 잔 또는 걷기 체크', rewKo: '💧 물방울 + ✦ 코인' },
+  { id: '2F', icon: '🌿', badge: 'nav_mind.png', roomImg: 'room_2f_mind.png', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '마음 우체통 · 책장 · (선택)말씀', descEn: 'Mailbox & books', tipKo: '기쁜 일도 속상한 마음도 우체통에 쏙 넣어 마음을 가볍게 비워요.', actKo: '우표 1개 붙여 편지 넣기', rewKo: '✦ 코인 + 💧 물방울' },
+  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 오늘 일정 · 선물 상자', descEn: 'Home, calendar & gifts', tipKo: '우리 집 전체를 한눈에 보고, 오늘 일정과 선물 상자를 확인해요.', actKo: '하루 티켓 적고 상자 열기', rewKo: '🎁 새 가구 선물 상자' },
+  { id: 'B1', icon: '🌙', badge: 'wx_night.png', roomImg: 'room_b1_night.png', accent: '#4F5D73', alwaysOn: true, ko: '밤 쉼터', en: 'Night Rest', descKo: '잠자기 전 쉼 · 폰 내려놓기 · 오늘의 한 줄', descEn: 'Bedtime & daily quote', tipKo: '조용한 밤, 좋은 글 한 줄 읽고 폰을 내려놓아 푹 쉬세요.', actKo: '정해둔 대로 폰 내려놓기', rewKo: '✦ 코인 + 💧 물방울' }
 ];
 export const FLOOR_MAP = Object.fromEntries(FLOORS.map(f => [f.id, f]));
 
@@ -37,7 +37,6 @@ export const HOUSE_MOODS = [
   { id: 'night_cottage', ko: '따뜻한 밤 조명방', en: 'Night Cottage', desc: '은은한 노란 불빛 · 아늑한 밤', tint: 'rgba(34,32,64,0.28)', wall: '#2B3447', floor: '#7D5B39', bgImg: 'room_bg_iso.png', fallbackBg: 'room_bg_luxury.png' }
 ];
 
-// 취미 목록 대폭 확장 (28종)
 export const HOBBY_LIST = [
   '등산', '산책', '러닝', '수영', '필라테스', '요가', '홈트', '댄스', '테니스', '자전거',
   '독서', '글쓰기', '그림·일러스트', '만들기·공예', '종이접기', '뜨개질', '사진 찍기',
@@ -45,7 +44,6 @@ export const HOBBY_LIST = [
   '야구·스포츠', '요리·베이킹', '식물 가꾸기', '보드게임', '게임'
 ];
 
-// 4F 살림방 분류 & 기본 살림팁 목록
 export const HOME_TIP_CATS = [
   { id: 'clean', icon: '🧹', ko: '청소' },
   { id: 'tidy', icon: '🧺', ko: '정리·수납' },
@@ -80,7 +78,7 @@ export const READING_GENRES = [
 
 export function computePersonality(cfg) {
   const fs = cfg.enabledFloors || [];
-  if (fs.includes('4K')) return { code: '포근 가족형', desc: '집의 온기와 가족의 하루를 다정하게 가꾸는 타입' };
+  if (fs.includes('9F')) return { code: '포근 가족형', desc: '집의 온기와 가족의 하루를 다정하게 가꾸는 타입' };
   if (fs.includes('5F') || fs.includes('6F')) return { code: '차분한 몰입형', desc: '생각을 깊게 품고 중요한 한 가지를 끝내는 타입' };
   if (fs.includes('8F')) return { code: '햇살 취미형', desc: '좋아하는 것 속에서 나만의 속도를 지키는 타입' };
   return { code: '건강한 균형형', desc: '몸·마음·쉼의 리듬을 차곡차곡 쌓는 타입' };
@@ -129,7 +127,6 @@ export const KID_PILLARS = [
   { id: 'heart', icon: '💛', ko: '함께 대화', cls: 'pill-accent', ex: '눈 맞추고 대화 · 꼭 안아주기 · 칭찬' }
 ];
 
-// 명언 카드 위치 선택지 (기본: 가장 한적한 B1 밤 쉼터 1곳)
 export const WISDOM_LOCATIONS = [
   { id: 'B1', ko: '밤 쉼터 (추천·가장 차분함)' },
   { id: 'RF', ko: '옥상 정원' },
@@ -138,7 +135,6 @@ export const WISDOM_LOCATIONS = [
   { id: 'off', ko: '숨기기' }
 ];
 
-// 《층층일기》 방향에 맞춘 엄선 명언 30선 (날짜별로 자동 순환)
 export const WISDOM_QUOTES = {
   common: [
     { ko: '매일의 작은 습관이 결국 나를 어디로 데려갈지 결정한다.', src: '아주 작은 습관의 힘' },
@@ -196,11 +192,6 @@ export const WEATHERS = [
   { id: 'rainbow', icon: '🌈', file: 'wx_rainbow.png', ko: '갬', en: 'Clearing' },
   { id: 'night', icon: '🌙', file: 'wx_night.png', ko: '고요', en: 'Night' }
 ];
-export const MOODS = [
-  { id: 'joy', icon: '😊', ko: '기쁨', en: 'Joy' }, { id: 'calm', icon: '😌', ko: '평온', en: 'Calm' },
-  { id: 'grateful', icon: '🥹', ko: '감사', en: 'Grateful' }, { id: 'focus', icon: '🔥', ko: '몰입', en: 'Focused' },
-  { id: 'tired', icon: '😮‍💨', ko: '지침', en: 'Tired' }
-];
 
 export const SEASONS = [
   { id: 'all', ko: '전체', icon: '✨' },
@@ -227,20 +218,21 @@ export const DECOR_CATS = [
   { id: 'wall', ko: '벽·천장' }
 ];
 
-// 기본 + 확장 + 계절 24종 = 73종
+// 아이템 잠금 조건 (unlock: { type: 'days'|'water'|'habits'|'birds', need: N, label })
+// 조건을 달성하거나 선물 상자에서 당첨되면 잠금이 풀립니다!
 export const DECOR_ITEMS = [
   { id: 'bookshelf_wood', zone: 'large', season: 'all', price: 0, starter: true, icon: '📚', file: 'bookshelf_wood.png', ko: '원목 책장', baseW: 24 },
   { id: 'bed_wood', zone: 'large', season: 'all', price: 20, icon: '🛏️', file: 'bed_wood.png', ko: '원목 침대', baseW: 32 },
   { id: 'armchair_cream', zone: 'large', season: 'all', price: 15, icon: '🪑', file: 'armchair_cream.png', ko: '크림 안락의자', baseW: 22 },
   { id: 'beanbag_sage', zone: 'large', season: 'all', price: 15, icon: '🛋️', file: 'beanbag_sage.png', ko: '세이지 빈백', baseW: 21 },
   { id: 'desk_study', zone: 'sub', season: 'all', price: 0, starter: true, icon: '🖥️', file: 'desk_study.png', ko: '원목 책상 세트', baseW: 26 },
-  { id: 'piano_wood', zone: 'sub', season: 'all', price: 25, icon: '🎹', file: 'piano_wood.png', ko: '미니 피아노', baseW: 25 },
+  { id: 'piano_wood', zone: 'sub', season: 'all', price: 25, unlock: { type: 'habits', need: 5, label: '습관 체크 5회' }, icon: '🎹', file: 'piano_wood.png', ko: '미니 피아노', baseW: 25 },
   { id: 'dining_set', zone: 'sub', season: 'all', price: 20, icon: '🍽️', file: 'dining_set.png', ko: '원목 식탁', baseW: 30 },
-  { id: 'lp_player', zone: 'sub', season: 'all', price: 20, icon: '💿', file: 'lp_player.png', ko: 'LP 플레이어', anim: 'glow', baseW: 19 },
+  { id: 'lp_player', zone: 'sub', season: 'all', price: 20, unlock: { type: 'habits', need: 8, label: '습관 체크 8회' }, icon: '💿', file: 'lp_player.png', ko: 'LP 플레이어', anim: 'glow', baseW: 19 },
   { id: 'easel_art', zone: 'sub', season: 'all', price: 15, icon: '🎨', file: 'easel_art.png', ko: '원목 이젤', baseW: 19 },
-  { id: 'rocking_chair', zone: 'sub', season: 'all', price: 20, icon: '🪑', file: 'rocking_chair.png', ko: '흔들의자', anim: 'sway', baseW: 22 },
+  { id: 'rocking_chair', zone: 'sub', season: 'all', price: 20, unlock: { type: 'days', need: 3, label: '불 켜진 날 3일' }, icon: '🪑', file: 'rocking_chair.png', ko: '흔들의자', anim: 'sway', baseW: 22 },
   { id: 'juice_cart', zone: 'sub', season: 'all', price: 15, icon: '🧃', file: 'juice_cart.png', ko: '주스 카트', baseW: 18 },
-  { id: 'plant_monstera_stand', zone: 'sub', season: 'all', price: 15, icon: '🪴', file: 'plant_monstera_stand.png', ko: '스탠드 몬스테라', baseW: 16 },
+  { id: 'plant_monstera_stand', zone: 'sub', season: 'all', price: 15, unlock: { type: 'water', need: 3, label: '물 주기 3회' }, icon: '🪴', file: 'plant_monstera_stand.png', ko: '스탠드 몬스테라', baseW: 16 },
   { id: 'table_tea', zone: 'center', season: 'all', price: 0, starter: true, icon: '🍵', file: 'table_tea.png', ko: '찻잔 티테이블', baseW: 20 },
   { id: 'yoga_set', zone: 'center', season: 'all', price: 0, starter: true, icon: '🧘', file: 'yoga_set.png', ko: '요가매트 세트', baseW: 26 },
   { id: 'tent_kids', zone: 'center', season: 'all', price: 0, starter: true, icon: '⛺', file: 'tent_kids.png', ko: '아이 인디언 텐트', baseW: 27 },
@@ -252,39 +244,39 @@ export const DECOR_ITEMS = [
   { id: 'mobile_star', zone: 'wall', season: 'all', price: 15, icon: '✨', file: 'mobile_star.png', ko: '별·달 모빌', anim: 'sway', baseW: 18 },
   { id: 'frame_hanging', zone: 'wall', season: 'all', price: 0, starter: true, icon: '🖼️', file: 'frame_hanging.png', ko: '액자 & 행잉 화분', baseW: 20 },
   { id: 'clock_wall', zone: 'wall', season: 'all', price: 15, icon: '🕰️', file: 'clock_wall.png', ko: '벽시계 & 선반', baseW: 18 },
-  // 확장 가구
-  { id: 'bed_bunk_kids', zone: 'large', season: 'all', price: 30, icon: '🛏️', file: 'bed_bunk_kids.png', ko: '아이 2층 침대', baseW: 28 },
-  { id: 'bed_loft_desk', zone: 'large', season: 'all', price: 35, icon: '🛏️', file: 'bed_loft_desk.png', ko: '책상 벙커 침대', baseW: 28 },
-  { id: 'bed_family_king', zone: 'large', season: 'all', price: 35, icon: '🛏️', file: 'bed_family_king.png', ko: '패밀리 킹 침대', baseW: 34 },
-  { id: 'bed_canopy_day', zone: 'large', season: 'all', price: 35, icon: '🛏️', file: 'bed_canopy_day.png', ko: '캐노피 데이베드', baseW: 30 },
-  { id: 'sofa_family_l', zone: 'large', season: 'all', price: 30, icon: '🛋️', file: 'sofa_family_l.png', ko: '가족 L자 소파', baseW: 34 },
+  // 단계별 해금 프리미엄 가구
+  { id: 'bed_bunk_kids', zone: 'large', season: 'all', price: 30, unlock: { type: 'days', need: 3, label: '불 켜진 날 3일' }, icon: '🛏️', file: 'bed_bunk_kids.png', ko: '아이 2층 침대', baseW: 28 },
+  { id: 'bed_loft_desk', zone: 'large', season: 'all', price: 35, unlock: { type: 'days', need: 5, label: '불 켜진 날 5일' }, icon: '🛏️', file: 'bed_loft_desk.png', ko: '책상 벙커 침대', baseW: 28 },
+  { id: 'bed_family_king', zone: 'large', season: 'all', price: 35, unlock: { type: 'days', need: 7, label: '불 켜진 날 7일' }, icon: '🛏️', file: 'bed_family_king.png', ko: '패밀리 킹 침대', baseW: 34 },
+  { id: 'bed_canopy_day', zone: 'large', season: 'all', price: 35, unlock: { type: 'days', need: 10, label: '불 켜진 날 10일' }, icon: '🛏️', file: 'bed_canopy_day.png', ko: '캐노피 데이베드', baseW: 30 },
+  { id: 'sofa_family_l', zone: 'large', season: 'all', price: 30, unlock: { type: 'days', need: 5, label: '불 켜진 날 5일' }, icon: '🛋️', file: 'sofa_family_l.png', ko: '가족 L자 소파', baseW: 34 },
   { id: 'sofa_cream_3', zone: 'large', season: 'all', price: 25, icon: '🛋️', file: 'sofa_cream_3.png', ko: '크림 3인 소파', baseW: 30 },
   { id: 'bed_check_single', zone: 'large', season: 'all', price: 25, icon: '🛏️', file: 'bed_check_single.png', ko: '체크 이불 침대', baseW: 28 },
-  { id: 'armchair_sage_set', zone: 'large', season: 'all', price: 25, icon: '🪑', file: 'armchair_sage_set.png', ko: '세이지 윙백 체어', baseW: 22 },
-  { id: 'desk_walnut_study', zone: 'sub', season: 'all', price: 30, icon: '📚', file: 'desk_walnut_study.png', ko: '월넛 서재 책상', baseW: 28 },
-  { id: 'desk_gaming_dual', zone: 'sub', season: 'all', price: 35, icon: '🎮', file: 'desk_gaming_dual.png', ko: '게이밍 듀얼 책상', baseW: 28 },
+  { id: 'armchair_sage_set', zone: 'large', season: 'all', price: 25, unlock: { type: 'habits', need: 10, label: '습관 체크 10회' }, icon: '🪑', file: 'armchair_sage_set.png', ko: '세이지 윙백 체어', baseW: 22 },
+  { id: 'desk_walnut_study', zone: 'sub', season: 'all', price: 30, unlock: { type: 'habits', need: 12, label: '습관 체크 12회' }, icon: '📚', file: 'desk_walnut_study.png', ko: '월넛 서재 책상', baseW: 28 },
+  { id: 'desk_gaming_dual', zone: 'sub', season: 'all', price: 35, unlock: { type: 'habits', need: 20, label: '습관 체크 20회' }, icon: '🎮', file: 'desk_gaming_dual.png', ko: '게이밍 듀얼 책상', baseW: 28 },
   { id: 'desk_kids_oak', zone: 'sub', season: 'all', price: 25, icon: '✏️', file: 'desk_kids_oak.png', ko: '아이용 책상', baseW: 22 },
-  { id: 'dining_table_4', zone: 'sub', season: 'all', price: 30, icon: '🍽️', file: 'dining_table_4.png', ko: '4인 원목 식탁', baseW: 32 },
+  { id: 'dining_table_4', zone: 'sub', season: 'all', price: 30, unlock: { type: 'days', need: 4, label: '불 켜진 날 4일' }, icon: '🍽️', file: 'dining_table_4.png', ko: '4인 원목 식탁', baseW: 32 },
   { id: 'lobby_shoe_bench', zone: 'sub', season: 'all', price: 20, icon: '👟', file: 'lobby_shoe_bench.png', ko: '신발장 벤치', baseW: 22 },
-  { id: 'mirror_arch_floor', zone: 'sub', season: 'all', price: 20, icon: '🪞', file: 'mirror_arch_floor.png', ko: '아치 전신거울', baseW: 16 },
+  { id: 'mirror_arch_floor', zone: 'sub', season: 'all', price: 20, unlock: { type: 'habits', need: 6, label: '습관 체크 6회' }, icon: '🪞', file: 'mirror_arch_floor.png', ko: '아치 전신거울', baseW: 16 },
   { id: 'lobby_umbrella_stand', zone: 'center', season: 'all', price: 15, icon: '☂️', file: 'lobby_umbrella_stand.png', ko: '황동 우산꽂이', baseW: 13 },
-  { id: 'hobby_headset_cat', zone: 'center', season: 'all', price: 20, icon: '🎧', file: 'hobby_headset_cat.png', ko: '고양이 귀 헤드셋', baseW: 13 },
+  { id: 'hobby_headset_cat', zone: 'center', season: 'all', price: 20, unlock: { type: 'habits', need: 6, label: '습관 체크 6회' }, icon: '🎧', file: 'hobby_headset_cat.png', ko: '고양이 귀 헤드셋', baseW: 13 },
   { id: 'hobby_skateboard', zone: 'center', season: 'all', price: 20, icon: '🛹', file: 'hobby_skateboard.png', ko: '스케이트보드', baseW: 16 },
-  { id: 'light_chandelier', zone: 'lamp', season: 'all', price: 30, icon: '💡', file: 'light_chandelier.png', ko: '황동 샹들리에', anim: 'glow', baseW: 18 },
+  { id: 'light_chandelier', zone: 'lamp', season: 'all', price: 30, unlock: { type: 'days', need: 7, label: '불 켜진 날 7일' }, icon: '💡', file: 'light_chandelier.png', ko: '황동 샹들리에', anim: 'glow', baseW: 18 },
   { id: 'lamp_mushroom', zone: 'lamp', season: 'all', price: 20, icon: '🍄', file: 'lamp_mushroom.png', ko: '버섯 램프', anim: 'glow', baseW: 13 },
-  { id: 'lamp_arch_floor', zone: 'lamp', season: 'all', price: 20, icon: '🪔', file: 'lamp_arch_floor.png', ko: '아치 플로어 스탠드', anim: 'glow', baseW: 16 },
+  { id: 'lamp_arch_floor', zone: 'lamp', season: 'all', price: 20, unlock: { type: 'days', need: 3, label: '불 켜진 날 3일' }, icon: '🪔', file: 'lamp_arch_floor.png', ko: '아치 플로어 스탠드', anim: 'glow', baseW: 16 },
   { id: 'lamp_candle_lantern', zone: 'lamp', season: 'all', price: 20, icon: '🕯️', file: 'lamp_candle_lantern.png', ko: '황금 촛불 랜턴', anim: 'glow', baseW: 13 },
   { id: 'rug_jute_round', zone: 'rug', season: 'all', price: 15, icon: '⭕', file: 'rug_jute_round.png', ko: '황마 원형 러그', baseW: 36 },
   { id: 'lobby_board', zone: 'wall', season: 'all', price: 15, icon: '📌', file: 'lobby_board.png', ko: '로비 알림 게시판', baseW: 20 },
-  { id: 'wall_wreath_star', zone: 'wall', season: 'all', price: 15, icon: '⭐', file: 'wall_wreath_star.png', ko: '황금 별 리스', baseW: 15 },
-  // 계절 소품 24종
+  { id: 'wall_wreath_star', zone: 'wall', season: 'all', price: 15, unlock: { type: 'days', need: 3, label: '불 켜진 날 3일' }, icon: '⭐', file: 'wall_wreath_star.png', ko: '황금 별 리스', baseW: 15 },
+  // 계절 소품 24종 (각 계절 특별 소품에 해금 조건 적용)
   { id: 'sn_spring_blossom_vase', zone: 'center', season: 'spring', price: 20, icon: '🌸', file: 'sn_spring_blossom_vase.png', ko: '벚꽃 도자기 화병', baseW: 15 },
   { id: 'sn_spring_cushion_blanket', zone: 'large', season: 'spring', price: 20, icon: '💐', file: 'sn_spring_cushion_blanket.png', ko: '잔꽃 쿠션 & 민트 담요', baseW: 20 },
   { id: 'sn_spring_wreath', zone: 'wall', season: 'spring', price: 15, icon: '🌼', file: 'sn_spring_wreath.png', ko: '데이지·튤립 봄 리스', baseW: 15 },
-  { id: 'sn_spring_picnic_basket', zone: 'center', season: 'spring', price: 20, icon: '🧺', file: 'sn_spring_picnic_basket.png', ko: '피크닉 라탄 바구니', baseW: 17 },
+  { id: 'sn_spring_picnic_basket', zone: 'center', season: 'spring', price: 20, unlock: { type: 'water', need: 4, label: '물 주기 4회' }, icon: '🧺', file: 'sn_spring_picnic_basket.png', ko: '피크닉 라탄 바구니', baseW: 17 },
   { id: 'sn_spring_tea_tray', zone: 'center', season: 'spring', price: 20, icon: '🫖', file: 'sn_spring_tea_tray.png', ko: '봄 티 & 스콘 트레이', baseW: 16 },
-  { id: 'sn_spring_ivy_hanging', zone: 'wall', season: 'spring', price: 15, icon: '🌿', file: 'sn_spring_ivy_hanging.png', ko: '흰 꽃 행잉 아이비', anim: 'sway', baseW: 18 },
-  { id: 'sn_summer_rattan_chair', zone: 'large', season: 'summer', price: 25, icon: '🪑', file: 'sn_summer_rattan_chair.png', ko: '라탄 여름 체어', baseW: 22 },
+  { id: 'sn_spring_ivy_hanging', zone: 'wall', season: 'spring', price: 15, unlock: { type: 'water', need: 6, label: '물 주기 6회' }, icon: '🌿', file: 'sn_spring_ivy_hanging.png', ko: '흰 꽃 행잉 아이비', anim: 'sway', baseW: 18 },
+  { id: 'sn_summer_rattan_chair', zone: 'large', season: 'summer', price: 25, unlock: { type: 'days', need: 4, label: '불 켜진 날 4일' }, icon: '🪑', file: 'sn_summer_rattan_chair.png', ko: '라탄 여름 체어', baseW: 22 },
   { id: 'sn_summer_retro_fan', zone: 'sub', season: 'summer', price: 20, icon: '🌀', file: 'sn_summer_retro_fan.png', ko: '레트로 민트 선풍기', baseW: 16 },
   { id: 'sn_summer_wind_chime', zone: 'wall', season: 'summer', price: 15, icon: '🎐', file: 'sn_summer_wind_chime.png', ko: '유리 풍경', anim: 'sway', baseW: 13 },
   { id: 'sn_summer_lemonade_tray', zone: 'center', season: 'summer', price: 20, icon: '🍋', file: 'sn_summer_lemonade_tray.png', ko: '아이스 레모네이드', baseW: 16 },
@@ -293,26 +285,27 @@ export const DECOR_ITEMS = [
   { id: 'sn_autumn_blanket_cushion', zone: 'large', season: 'autumn', price: 20, icon: '🧶', file: 'sn_autumn_blanket_cushion.png', ko: '테라코타 담요 & 쿠션', baseW: 20 },
   { id: 'sn_autumn_maple_vase', zone: 'center', season: 'autumn', price: 20, icon: '🍁', file: 'sn_autumn_maple_vase.png', ko: '단풍·밀 도자기 화병', baseW: 15 },
   { id: 'sn_autumn_pumpkin_tray', zone: 'center', season: 'autumn', price: 20, icon: '🎃', file: 'sn_autumn_pumpkin_tray.png', ko: '미니 호박 & 시나몬', baseW: 16 },
-  { id: 'sn_autumn_candle_warmer', zone: 'lamp', season: 'autumn', price: 20, icon: '🕯️', file: 'sn_autumn_candle_warmer.png', ko: '캔들 워머 램프', anim: 'glow', baseW: 14 },
+  { id: 'sn_autumn_candle_warmer', zone: 'lamp', season: 'autumn', price: 20, unlock: { type: 'days', need: 4, label: '불 켜진 날 4일' }, icon: '🕯️', file: 'sn_autumn_candle_warmer.png', ko: '캔들 워머 램프', anim: 'glow', baseW: 14 },
   { id: 'sn_autumn_leaf_garland', zone: 'wall', season: 'autumn', price: 15, icon: '🍂', file: 'sn_autumn_leaf_garland.png', ko: '가을 낙엽 가랜드', baseW: 24 },
   { id: 'sn_autumn_woven_rug', zone: 'rug', season: 'autumn', price: 15, icon: '🟫', file: 'sn_autumn_woven_rug.png', ko: '캐러멜 프린지 러그', baseW: 34 },
-  { id: 'sn_winter_mini_tree', zone: 'sub', season: 'winter', price: 25, icon: '🎄', file: 'sn_winter_mini_tree.png', ko: '미니 크리스마스 트리', anim: 'glow', baseW: 20 },
-  { id: 'sn_winter_stove_heater', zone: 'large', season: 'winter', price: 30, icon: '🔥', file: 'sn_winter_stove_heater.png', ko: '빈티지 난로', anim: 'glow', baseW: 20 },
+  { id: 'sn_winter_mini_tree', zone: 'sub', season: 'winter', price: 25, unlock: { type: 'days', need: 3, label: '불 켜진 날 3일' }, icon: '🎄', file: 'sn_winter_mini_tree.png', ko: '미니 크리스마스 트리', anim: 'glow', baseW: 20 },
+  { id: 'sn_winter_stove_heater', zone: 'large', season: 'winter', price: 30, unlock: { type: 'days', need: 6, label: '불 켜진 날 6일' }, icon: '🔥', file: 'sn_winter_stove_heater.png', ko: '빈티지 난로', anim: 'glow', baseW: 20 },
   { id: 'sn_winter_fur_rug_slippers', zone: 'rug', season: 'winter', price: 20, icon: '🐑', file: 'sn_winter_fur_rug_slippers.png', ko: '양모 러그 & 실내화', baseW: 32 },
   { id: 'sn_winter_cocoa_cushion', zone: 'center', season: 'winter', price: 20, icon: '☕', file: 'sn_winter_cocoa_cushion.png', ko: '핫초코 & 니트 쿠션', baseW: 17 },
   { id: 'sn_winter_pine_wreath', zone: 'wall', season: 'winter', price: 15, icon: '🎄', file: 'sn_winter_pine_wreath.png', ko: '솔방울 겨울 리스', baseW: 16 },
-  { id: 'sn_winter_star_lantern', zone: 'lamp', season: 'winter', price: 20, icon: '🌟', file: 'sn_winter_star_lantern.png', ko: '별 종이 펜던트 조명', anim: 'glow', baseW: 16 }
+  { id: 'sn_winter_star_lantern', zone: 'lamp', season: 'winter', price: 20, unlock: { type: 'habits', need: 10, label: '습관 체크 10회' }, icon: '🌟', file: 'sn_winter_star_lantern.png', ko: '별 종이 펜던트 조명', anim: 'glow', baseW: 16 }
 ];
 
+// 옥상 정원도 자유 배치 + 단계 해금 지원
 export const ROOF_ITEMS = [
-  { id: 'rf_planter_flower', slot: 'left', price: 0, starter: true, icon: '💐', file: 'rf_planter_flower.png', ko: '수국·튤립 꽃 화분' },
-  { id: 'rf_planter_veggie', slot: 'center', price: 0, starter: true, icon: '🍅', file: 'rf_planter_veggie.png', ko: '방울토마토·바질 텃밭' },
-  { id: 'rf_tree_lemon', slot: 'left', price: 20, icon: '🍋', file: 'rf_tree_lemon.png', ko: '레몬나무 화분' },
-  { id: 'rf_tree_olive', slot: 'right', price: 20, icon: '🫒', file: 'rf_tree_olive.png', ko: '올리브나무 화분' },
-  { id: 'rf_bench_wood', slot: 'frontL', price: 20, icon: '🪑', file: 'rf_bench_wood.png', ko: '원목 정원 벤치' },
-  { id: 'rf_parasol', slot: 'frontR', price: 25, icon: '⛱️', file: 'rf_parasol.png', ko: '스트라이프 파라솔' },
-  { id: 'rf_fountain_birdbath', slot: 'center', price: 30, icon: '⛲', file: 'rf_fountain_birdbath.png', ko: '미니 정원 분수' },
-  { id: 'rf_bird_feeder', slot: 'bird', price: 0, starter: true, icon: '🐦', file: 'rf_bird_feeder.png', ko: '새 모이통 & 새 친구들' }
+  { id: 'rf_planter_flower', price: 0, starter: true, icon: '💐', file: 'rf_planter_flower.png', ko: '수국·튤립 꽃 화분', baseW: 24 },
+  { id: 'rf_planter_veggie', price: 0, starter: true, icon: '🍅', file: 'rf_planter_veggie.png', ko: '방울토마토·바질 텃밭', baseW: 26 },
+  { id: 'rf_bird_feeder', price: 0, starter: true, icon: '🐦', file: 'rf_bird_feeder.png', ko: '새 모이통 & 새 친구들', baseW: 20 },
+  { id: 'rf_bench_wood', price: 20, icon: '🪑', file: 'rf_bench_wood.png', ko: '원목 정원 벤치', baseW: 28 },
+  { id: 'rf_tree_lemon', price: 20, unlock: { type: 'water', need: 4, label: '물 주기 4회' }, icon: '🍋', file: 'rf_tree_lemon.png', ko: '레몬나무 화분', baseW: 22 },
+  { id: 'rf_tree_olive', price: 20, unlock: { type: 'water', need: 6, label: '물 주기 6회' }, icon: '🫒', file: 'rf_tree_olive.png', ko: '올리브나무 화분', baseW: 22 },
+  { id: 'rf_parasol', price: 25, unlock: { type: 'birds', need: 3, label: '새 친구 방문 3회' }, icon: '⛱️', file: 'rf_parasol.png', ko: '스트라이프 파라솔', baseW: 30 },
+  { id: 'rf_fountain_birdbath', price: 30, unlock: { type: 'water', need: 10, label: '물 주기 10회' }, icon: '⛲', file: 'rf_fountain_birdbath.png', ko: '미니 정원 분수', baseW: 24 }
 ];
 
 export const PLANT_TYPES = [
@@ -331,9 +324,9 @@ export const PLANT_STAGES = [
 export const PET_TYPES = [
   { id: 'calico_cat', file: 'cat_cushion.png', price: 0, starter: true, icon: '🐱', ko: '삼색 고양이', msg: '오늘도 내 속도로 잘 왔어. 잠깐 숨 고르자!', baseW: 16 },
   { id: 'cheese_cat', file: 'cat_cheese.png', price: 20, icon: '🐈', ko: '치즈 고양이', msg: '포근하게 쉬어가는 시간도 건강한 습관이야.', baseW: 16 },
-  { id: 'cheese_dog', file: 'pet_dog.png', price: 20, icon: '🐶', ko: '치즈 강아지', msg: '잠깐 걸을까? 물 한 잔 마셔도 좋아!', baseW: 17 },
-  { id: 'bunny', file: 'pet_bunny.png', price: 20, icon: '🐰', ko: '작은 토끼', msg: '책 몇 쪽 읽고 한 줄 남겨볼까?', baseW: 13 },
-  { id: 'fishbowl', file: 'pet_fish.png', price: 20, icon: '🐠', ko: '미니 어항', msg: '물결처럼 천천히 머물러도 괜찮아.', baseW: 14 }
+  { id: 'cheese_dog', file: 'pet_dog.png', price: 20, unlock: { type: 'habits', need: 6, label: '습관 체크 6회' }, icon: '🐶', ko: '치즈 강아지', msg: '잠깐 걸을까? 물 한 잔 마셔도 좋아!', baseW: 17 },
+  { id: 'bunny', file: 'pet_bunny.png', price: 20, unlock: { type: 'days', need: 3, label: '불 켜진 날 3일' }, icon: '🐰', ko: '작은 토끼', msg: '책 몇 쪽 읽고 한 줄 남겨볼까?', baseW: 13 },
+  { id: 'fishbowl', file: 'pet_fish.png', price: 20, unlock: { type: 'water', need: 5, label: '물 주기 5회' }, icon: '🐠', ko: '미니 어항', msg: '물결처럼 천천히 머물러도 괜찮아.', baseW: 14 }
 ];
 
 export const DEFAULT_ROUTINES_BY_FLOOR = {
@@ -347,7 +340,6 @@ export const DEFAULT_ROUTINES_BY_FLOOR = {
     { roomId: '302', label: '아침 물 한 잔 · 영양제 챙기기', pinned: false },
     { roomId: '303', label: '제시간에 눕기 · 눈 5분 휴식', pinned: false }
   ],
-  // 4F 살림방 — 안부 삭제, 청소·정리·환기 중심으로 깔끔하게
   '4F': [
     { roomId: '401', label: '매일 10분 구역 정리 · 제자리 두기', pinned: false },
     { roomId: '401', label: '아침 창문 열어 10분 환기하기', pinned: false },
@@ -366,6 +358,7 @@ export const DEFAULT_ROUTINES_BY_FLOOR = {
     { roomId: '701', label: '무지출 데이 / 구독 점검', pinned: false }
   ],
   '8F': [{ roomId: '801', label: '나를 위한 즐거운 취미 15분', pinned: false }],
+  '9F': [{ roomId: '901', label: '아이와 눈 맞추고 10분 이야기하기', pinned: false }],
   'B1': [
     { roomId: 'B101', label: '영상·SNS 목표 시간 지키기', pinned: false },
     { roomId: 'B101', label: '밥 먹을 때 폰 내려놓기', pinned: false }
@@ -386,6 +379,7 @@ export const ROUTINE_EXAMPLES = {
   '601': ['오늘 핵심 업무 1가지', '출근 전 할 일 3줄 정리', '반복 업무 체크'],
   '701': ['오늘 소비 기록', '무지출 데이', '고정비·구독 점검'],
   '801': ['피아노·노래 15분', '산책·등산·러닝', '영화·음악 감상', '수영·필라테스·요가', '그림·공예·베이킹'],
+  '901': ['잠자리 책 읽기', '오늘 학교·유치원 이야기 나누기', '바깥놀이·그림 그리기'],
   'B101': ['숏폼·유튜브 줄이기', '식사 중 폰 내려놓기', '알림 정리하기'],
   'RF1': ['정원 물 주기', '새 모이 주기', '하늘 보며 기지개 켜기']
 };
@@ -403,10 +397,13 @@ export const plantTypeObj = (id) => PLANT_TYPES.find(p => p.id === id) || PLANT_
 export const petTypeObj = (id) => PET_TYPES.find(p => p.id === id) || PET_TYPES[0];
 export const getPlantStage = (water = 0) => { let cur = PLANT_STAGES[0]; for (const s of PLANT_STAGES) if (water >= s.need) cur = s; return cur; };
 
-// 2.5D 입체 자유 배치 기본 좌표 (x=left%, y=bottom%, scale=배율, z=앞뒤순서)
 export function makeDefaultRoom(floorId) {
   const placed = [];
-  if (floorId === '1F') {
+  if (floorId === 'RF') {
+    placed.push({ id: 'rf_1', kind: 'roof', itemId: 'rf_planter_flower', x: 22, y: 30, scale: 1.0, flip: false, z: 3 });
+    placed.push({ id: 'rf_2', kind: 'roof', itemId: 'rf_planter_veggie', x: 50, y: 32, scale: 1.0, flip: false, z: 3 });
+    placed.push({ id: 'rf_3', kind: 'roof', itemId: 'rf_bird_feeder', x: 76, y: 38, scale: 1.0, flip: false, z: 4 });
+  } else if (floorId === '1F') {
     placed.push({ id: 'o_mat', kind: 'item', itemId: 'mat_welcome', x: 50, y: 15, scale: 1.0, flip: false, z: 1 });
     placed.push({ id: 'o_tbl', kind: 'item', itemId: 'table_tea', x: 52, y: 26, scale: 0.95, flip: false, z: 3 });
   } else if (floorId === '2F') {
@@ -418,25 +415,26 @@ export function makeDefaultRoom(floorId) {
   } else if (floorId === '3F') {
     placed.push({ id: 'o_yg', kind: 'item', itemId: 'yoga_set', x: 50, y: 19, scale: 1.05, flip: false, z: 2 });
     placed.push({ id: 'o_pl', kind: 'plant', itemId: 'olive', x: 30, y: 28, scale: 0.95, flip: false, z: 4 });
-  } else if (floorId === '4K') {
+  } else if (floorId === '9F') {
     placed.push({ id: 'o_tn', kind: 'item', itemId: 'tent_kids', x: 46, y: 26, scale: 1.05, flip: false, z: 3 });
   } else if (floorId === '5F' || floorId === '6F') {
     placed.push({ id: 'o_dk', kind: 'item', itemId: 'desk_study', x: 62, y: 30, scale: 1.05, flip: false, z: 3 });
   } else if (floorId === 'B1') {
     placed.push({ id: 'o_ln', kind: 'item', itemId: 'lantern_camp', x: 40, y: 24, scale: 1.0, flip: false, z: 4 });
   }
-  return { mood: floorId === 'B1' ? 'night_cottage' : null, placed };
+  return { mood: floorId === 'B1' ? 'night_cottage' : null, bgMode: 'iso', placed };
 }
 
-export function buildPreset({ bundle = 'health', extraFloors = [], devotionOn = false, children = [], houseMood = 'french_wood', hobbies = ['독서', '음악 감상'], readingGenres = ['essay', 'health'], fontScale = 'md', simpleMode = false } = {}) {
-  const base = ['RF', '1F', '2F', '3F', 'B1'];
-  if (bundle === 'study') base.push('5F', '8F');
-  else if (bundle === 'balance') base.push('4F', '6F', '7F');
-  const enabledFloors = Array.from(new Set([...base, ...extraFloors, ...(children.length ? ['4K'] : [])]));
-
+// 기본값: 전체 11개 층 모두 ON (안 쓰는 층은 설정에서 OFF 가능)
+export function buildPreset({
+  enabledFloors = [...FLOOR_ORDER], devotionOn = false, children = [{ id: 'k1', name: '첫째' }],
+  houseMood = 'french_wood', hobbies = ['독서', '음악 감상'], readingGenres = ['essay', 'health'],
+  fontScale = 'md', simpleMode = false
+} = {}) {
+  const finalFloors = Array.from(new Set(['RF', '1F', '2F', '3F', 'B1', ...enabledFloors]));
   const routines = [];
   let seq = 1;
-  enabledFloors.forEach(fid => {
+  finalFloors.forEach(fid => {
     (DEFAULT_ROUTINES_BY_FLOOR[fid] || []).forEach(r => routines.push({ id: `rt_${fid}_${seq++}`, floorId: fid, ...r }));
     if (fid === '2F' && devotionOn) (DEFAULT_ROUTINES_BY_FLOOR['2F_devotion'] || []).forEach(r => routines.push({ id: `rt_dev_${seq++}`, floorId: '2F', ...r }));
   });
@@ -446,9 +444,10 @@ export function buildPreset({ bundle = 'health', extraFloors = [], devotionOn = 
 
   return {
     config: {
-      bundle, enabledFloors, devotionOn, children, houseMood, hobbies, readingGenres,
-      fontScale, simpleMode, favFloor: '2F', bedtimeStandard: 'charge30',
+      enabledFloors: finalFloors, devotionOn, children, houseMood, hobbies, readingGenres,
+      fontScale, simpleMode, bedtimeStandard: 'charge30',
       wisdomLocation: 'B1', soundOn: true, onboarded: false,
+      showDecorTut: true,
       gcalEnabled: false, gcalCalendars: [], gcalWriteCalendar: 'primary',
       seenGuides: {}
     },
@@ -465,7 +464,7 @@ export function buildPreset({ bundle = 'health', extraFloors = [], devotionOn = 
       unlockedRoof: ROOF_ITEMS.filter(d => d.starter).map(d => d.id),
       unlockedPets: ['calico_cat'],
       plants: { '2F': { type: 'monstera', water: 3 }, '3F': { type: 'olive', water: 1 } },
-      rooftop: { water: 2, birdVisits: 1, slots: { left: 'rf_planter_flower', center: 'rf_planter_veggie', right: null, frontL: null, frontR: null, bird: 'rf_bird_feeder' } },
+      rooftop: { water: 2, birdVisits: 1 },
       rooms
     }
   };
