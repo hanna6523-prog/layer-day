@@ -10,6 +10,8 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="preload" as="image" href="./assets/items/tower_shell.png" />
+  <link rel="preload" as="image" href="./assets/items/room_bg_luxury.png" />
   <link rel="stylesheet" href="./styles.css" />
   <script>
     (function () {
@@ -17,8 +19,10 @@
         var pref = localStorage.getItem('layer_day_theme') || 'system';
         var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         document.documentElement.setAttribute('data-theme', pref === 'system' ? (sysDark ? 'dark' : 'light') : pref);
-        var fs = localStorage.getItem('layer_day_fontscale') || 'normal';
+        var fs = localStorage.getItem('layer_day_fontscale') || 'md';
         document.documentElement.setAttribute('data-fontscale', fs);
+        var sm = localStorage.getItem('layer_day_simple') || '0';
+        document.documentElement.setAttribute('data-simple', sm);
       } catch (e) {}
     })();
   </script>
@@ -30,11 +34,12 @@
     <header class="app-header">
       <div class="brand">
         <h1 id="appTitle">층층일기</h1>
-        <p id="appSubtitle">비울수록 단단해지는 느린 하루의 집</p>
+        <p id="appSubtitle">건강한 하루가 차곡차곡 쌓이는 우리 집</p>
       </div>
       <div class="header-actions">
         <span class="reward-chip" id="coinBadge">✦ 0</span>
         <span class="reward-chip water" id="dropBadge">💧 0</span>
+        <span class="reward-chip seed" id="seedBadge">🌱 0</span>
         <span class="sync-pill" id="syncStatus">이 기기에 저장</span>
         <div id="authArea"></div>
         <button class="btn btn-icon-only" id="langToggleBtn" type="button">EN</button>
@@ -59,31 +64,31 @@
     </div>
   </div>
 
-  <!-- 하단 5탭 (일러스트 아이콘 자동 연결 + 이모지 폴백) -->
+  <!-- 하단 5탭 -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Navigation">
     <button class="bnav-btn active" data-bnav="1F" type="button">
-      <span class="bnav-ico"><img src="./assets/items/nav_lobby.png" alt="로비" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🏢</em></span>
+      <span class="bnav-ico"><img src="./assets/items/nav_lobby.png" alt="로비" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🏢</em></span>
       <small id="bn1F">로비</small>
     </button>
     <button class="bnav-btn" data-bnav="fav" type="button">
-      <span class="bnav-ico"><img src="./assets/items/nav_mind.png" alt="마음" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em id="bnFavIcon" style="display:none;">🌿</em></span>
+      <span class="bnav-ico"><img src="./assets/items/nav_mind.png" alt="마음" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em id="bnFavIcon" style="display:none;">🌿</em></span>
       <small id="bnFav">마음</small>
     </button>
     <button class="bnav-btn" data-bnav="elevator" type="button">
-      <span class="bnav-ico"><img src="./assets/items/nav_elev.png" alt="층 이동" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛗</em></span>
+      <span class="bnav-ico"><img src="./assets/items/nav_elev.png" alt="층 이동" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛗</em></span>
       <small id="bnElev">층 이동</small>
     </button>
     <button class="bnav-btn" data-bnav="decor" type="button">
-      <span class="bnav-ico"><img src="./assets/items/nav_decor.png" alt="꾸미기" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛋️</em></span>
+      <span class="bnav-ico"><img src="./assets/items/nav_decor.png" alt="꾸미기" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛋️</em></span>
       <small id="bnDecor">꾸미기</small>
     </button>
     <button class="bnav-btn" data-bnav="settings" type="button">
-      <span class="bnav-ico"><img src="./assets/items/nav_settings.png" alt="설정" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">⚙️</em></span>
+      <span class="bnav-ico"><img src="./assets/items/nav_settings.png" alt="설정" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">⚙️</em></span>
       <small id="bnSet">설정</small>
     </button>
   </nav>
 
-  <!-- 모달들 -->
+  <!-- 모달 6종 -->
   <div class="modal-backdrop" id="elevatorModal"><div class="modal">
     <div class="modal-header"><h2 id="elevModalTitle">🛗 층 이동</h2><button class="btn btn-soft btn-sm" id="closeElevatorBtn" type="button">닫기</button></div>
     <div class="modal-body" id="elevatorBody"></div>
@@ -95,7 +100,7 @@
   </div></div>
 
   <div class="modal-backdrop" id="onboardingModal"><div class="modal">
-    <div class="modal-header"><h2 id="obModalTitle">층층일기 입주 수속</h2><button class="btn btn-soft btn-sm" id="closeOnboardX" type="button" style="display:none;">닫기</button></div>
+    <div class="modal-header"><h2 id="obModalTitle">🏠 층층일기 입주 안내</h2><button class="btn btn-soft btn-sm" id="closeOnboardX" type="button" style="display:none;">닫기</button></div>
     <div class="modal-body" id="onboardingBody"></div>
   </div></div>
 
@@ -107,6 +112,11 @@
   <div class="modal-backdrop" id="rewardModal"><div class="modal">
     <div class="modal-header"><h2 id="rewardModalTitle">🎁 선물 상자</h2><button class="btn btn-soft btn-sm" id="closeRewardBtn" type="button">닫기</button></div>
     <div class="modal-body" id="rewardBody"></div>
+  </div></div>
+
+  <div class="modal-backdrop" id="guideModal"><div class="modal">
+    <div class="modal-header"><h2 id="guideModalTitle">🗺️ 우리 집 안내도</h2><button class="btn btn-soft btn-sm" id="closeGuideBtn" type="button">닫기</button></div>
+    <div class="modal-body" id="guideBody"></div>
   </div></div>
 
   <div class="toast-pop" id="toastPop" aria-live="polite"></div>
