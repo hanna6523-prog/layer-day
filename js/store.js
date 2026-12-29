@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { DECOR_ITEMS, FLOORINGS, PET_TYPES, WALLPAPERS, buildPreset, detectLang, getPlantStage, itemObj } from './config.js';
+import { DECOR_ITEMS, DEFAULT_ROUTINES_BY_FLOOR, FLOOR_ORDER, PET_TYPES, ROOF_ITEMS, buildPreset, getPlantStage, itemObj, makeDefaultRoom, roofItemObj } from './config.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDPTUbknQY_kMc9BgMJ-kZwEhHh3K7ofR0',
@@ -19,8 +19,8 @@ export const db = getFirestore(app);
 export const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
-const LOCAL_KEY = 'layer_day_v5';
-const DAILY_COIN_CAP = 120;
+const LOCAL_KEY = 'layer_day_v6';
+const DAILY_COIN_CAP = 150;
 
 export const getLocalDateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const getYM = (ds) => String(ds || getLocalDateStr()).slice(0, 7);
@@ -37,37 +37,45 @@ export function playDing() {
     const ctx = new AC(); const osc = ctx.createOscillator(); const g = ctx.createGain();
     osc.type = 'sine'; osc.frequency.setValueAtTime(880, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.14);
-    g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-    osc.connect(g); g.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.36);
+    g.gain.setValueAtTime(0.07, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.34);
+    osc.connect(g); g.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.35);
   } catch {}
 }
 
-export function createEmptyStore(lang = detectLang()) {
-  return { schemaVersion: 5, updatedAt: 0, ...buildPreset('family', 'mind', [], lang), daysByMonth: {}, notesByMonth: {}, books: {} };
+export function createEmptyStore() {
+  return { schemaVersion: 6, updatedAt: 0, ...buildPreset(), daysByMonth: {}, notesByMonth: {}, books: {}, mailbox: [], expensesByMonth: {} };
+}
+
+function hydrateStore(rawObj) {
+  const base = createEmptyStore();
+  if (!rawObj) return base;
+  const merged = {
+    ...base, ...rawObj,
+    config: { ...base.config, ...(rawObj.config || {}) },
+    decor: {
+      ...base.decor, ...(rawObj.decor || {}),
+      unlockedItems: Array.from(new Set([...base.decor.unlockedItems, ...(rawObj.decor?.unlockedItems || [])])),
+      unlockedRoof: Array.from(new Set([...base.decor.unlockedRoof, ...(rawObj.decor?.unlockedRoof || [])])),
+      unlockedPets: Array.from(new Set([...base.decor.unlockedPets, ...(rawObj.decor?.unlockedPets || [])])),
+      rooftop: { ...base.decor.rooftop, ...(rawObj.decor?.rooftop || {}), slots: { ...base.decor.rooftop.slots, ...(rawObj.decor?.rooftop?.slots || {}) } },
+      rooms: { ...base.decor.rooms, ...(rawObj.decor?.rooms || {}) },
+      claimedBoxes: rawObj.decor?.claimedBoxes || {},
+      bonusClaims: rawObj.decor?.bonusClaims || {}
+    },
+    daysByMonth: rawObj.daysByMonth || {}, notesByMonth: rawObj.notesByMonth || {},
+    books: rawObj.books || {}, mailbox: rawObj.mailbox || [],
+    expensesByMonth: rawObj.expensesByMonth || {}, prayers: rawObj.prayers || []
+  };
+  FLOOR_ORDER.forEach(fid => { if (!merged.decor.rooms[fid]?.slots) merged.decor.rooms[fid] = makeDefaultRoom(fid); });
+  return merged;
 }
 
 function loadLocal() {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY);
-    if (raw) {
-      const p = JSON.parse(raw);
-      const base = createEmptyStore(detectLang());
-      const mergedUnlocked = Array.from(new Set([...(base.decor.unlockedItems || []), ...(p.decor?.unlockedItems || [])]));
-      return {
-        ...base, ...p,
-        config: { ...base.config, ...(p.config || {}) },
-        decor: {
-          ...base.decor, ...(p.decor || {}),
-          unlockedItems: mergedUnlocked,
-          rooms: { ...base.decor.rooms, ...(p.decor?.rooms || {}) },
-          claimedBoxes: p.decor?.claimedBoxes || {},
-          bonusClaims: p.decor?.bonusClaims || {}
-        },
-        daysByMonth: p.daysByMonth || {}, notesByMonth: p.notesByMonth || {}, books: p.books || {}
-      };
-    }
+    const raw = localStorage.getItem(LOCAL_KEY) || localStorage.getItem('layer_day_v5');
+    if (raw) return hydrateStore(JSON.parse(raw));
   } catch {}
-  return createEmptyStore(detectLang());
+  return createEmptyStore();
 }
 
 export let store = loadLocal();
@@ -83,28 +91,37 @@ export function bindStoreCallbacks({ syncBadge, remoteUpdate, toast }) {
 
 export function persistLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(store)); } catch {} }
 
+export function ensureDefaultRoutines(floorId) {
+  const has = (store.routines || []).some(r => r.floorId === floorId);
+  if (!has && DEFAULT_ROUTINES_BY_FLOOR[floorId]) {
+    DEFAULT_ROUTINES_BY_FLOOR[floorId].forEach((r, idx) => {
+      store.routines.push({ id: genId(`rt_${floorId}_${idx}`), floorId, ...r });
+    });
+  }
+}
+
 export function getDayRec(dateStr) {
   const ym = getYM(dateStr);
   if (!store.daysByMonth[ym]) store.daysByMonth[ym] = {};
   if (!store.daysByMonth[ym][dateStr]) {
     store.daysByMonth[ym][dateStr] = {
       wordOfDay: '', oneThing: '', studyQuestion: '', recallNote: '', studyMood: '', dreamTicket: '',
-      weather: 'sun', restDay: false, walkTier: 0, noCompare: false,
-      checks: {}, kidChecks: {}, kidQuestions: {}, todos: [],
+      weather: 'sun', restDay: false, walkTier: 0, ownPace: false,
+      checks: {}, kidPillars: {}, kidQuestions: {}, hobbiesDone: [], todos: [],
       digitalLog: { bedtimeOk: null, altDone: [] }
     };
   }
   const r = store.daysByMonth[ym][dateStr];
-  r.checks = r.checks || {}; r.kidChecks = r.kidChecks || {}; r.kidQuestions = r.kidQuestions || {};
-  r.todos = r.todos || []; r.digitalLog = r.digitalLog || { bedtimeOk: null, altDone: [] };
+  r.checks = r.checks || {}; r.kidPillars = r.kidPillars || {}; r.kidQuestions = r.kidQuestions || {};
+  r.hobbiesDone = r.hobbiesDone || []; r.todos = r.todos || [];
+  r.digitalLog = r.digitalLog || { bedtimeOk: null, altDone: [] };
   return r;
 }
 
 export function grantCoins(amount, dateStr = getLocalDateStr()) {
   const d = store.decor;
   if (d.dailyCoinDate !== dateStr) { d.dailyCoinDate = dateStr; d.dailyEarnedCoins = 0; }
-  const left = Math.max(0, DAILY_COIN_CAP - d.dailyEarnedCoins);
-  const actual = Math.min(amount, left);
+  const actual = Math.min(amount, Math.max(0, DAILY_COIN_CAP - d.dailyEarnedCoins));
   if (actual > 0) { d.coins += actual; d.dailyEarnedCoins += actual; }
   return actual;
 }
@@ -114,7 +131,8 @@ export function getHealthAxesStatus(dateStr) {
   const ym = getYM(dateStr);
   const body = (rec.walkTier || 0) > 0 || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '3F');
   const hasNote = Object.values(store.notesByMonth[ym] || {}).some(n => n.date === dateStr);
-  const mind = hasNote || rec.noCompare || Boolean((rec.recallNote || '').trim()) || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '2F');
+  const hasMail = (store.mailbox || []).some(m => m.date === dateStr);
+  const mind = hasNote || hasMail || rec.ownPace || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '2F');
   const rest = rec.restDay || rec.digitalLog.bedtimeOk === 'O' || (rec.digitalLog.altDone || []).length > 0 || Boolean((rec.dreamTicket || '').trim());
   return { body, mind, rest, count: [body, mind, rest].filter(Boolean).length };
 }
@@ -125,10 +143,13 @@ export function rewardHabitAction({ floorId, kind, dateStr = getLocalDateStr() }
   if (d.bonusClaims[key]) return;
   d.bonusClaims[key] = true;
   d.counts[floorId] = (d.counts[floorId] || 0) + 1;
-  d.waterDrops = (d.waterDrops || 0) + 1;
-  const amt = (kind === 'reading_quote' || kind === 'bedtime_ok' || kind === 'deep_question' || kind === 'recall') ? 15 : 10;
-  const got = grantCoins(amt, dateStr);
-  if (got > 0) onToast(`✦ +${got} · 💧 +1`);
+
+  let msg = '';
+  if (floorId === '3F') { d.waterDrops = (d.waterDrops || 0) + 2; const c = grantCoins(10, dateStr); msg = `💧 +2 · ✦ +${c}`; }
+  else if (floorId === '2F' || floorId === 'B1') { d.waterDrops = (d.waterDrops || 0) + 1; const c = grantCoins(15, dateStr); msg = `✦ +${c} · 💧 +1`; }
+  else { d.seeds = (d.seeds || 0) + 1; const c = grantCoins(12, dateStr); msg = `✦ +${c} · 🌱 +1`; }
+  onToast(msg);
+  saveConfig();
 }
 
 export function claimBox(dateStr, tier) {
@@ -138,20 +159,20 @@ export function claimBox(dateStr, tier) {
   const status = getHealthAxesStatus(dateStr);
   const rec = getDayRec(dateStr);
   const unlocked = (tier === 1 && (Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.oneThing || '').trim()) || status.count >= 1))
-    || (tier === 2 && status.count >= 2)
-    || (tier === 3 && status.count >= 3);
+    || (tier === 2 && status.count >= 2) || (tier === 3 && status.count >= 3);
   if (!unlocked) return null;
 
   d.claimedBoxes[k] = true;
   const locked = DECOR_ITEMS.filter(it => !d.unlockedItems.includes(it.id));
   playDing();
-  if ((tier === 3 || (tier === 1 && locked.length > 0)) && locked.length > 0) {
+  if ((tier === 3 || tier === 1) && locked.length > 0) {
     const picked = locked[Math.floor(Math.random() * locked.length)];
     d.unlockedItems.push(picked.id);
     saveConfig({ immediate: true });
     return { type: 'item', item: picked, coins: 0 };
   }
   const got = grantCoins(tier === 1 ? 15 : 25, dateStr);
+  d.waterDrops = (d.waterDrops || 0) + 1;
   saveConfig({ immediate: true });
   return { type: 'coins', coins: got, item: null };
 }
@@ -160,6 +181,12 @@ export function waterPlant(floorId) {
   const d = store.decor;
   if ((d.waterDrops || 0) <= 0) return null;
   d.waterDrops -= 1;
+  if (floorId === 'RF') {
+    d.rooftop.water = (d.rooftop.water || 0) + 1;
+    playDing(); saveConfig({ immediate: true });
+    onToast(`🌻 옥상정원에 물을 줬어요! (${d.rooftop.water}💧)`);
+    return d.rooftop.water;
+  }
   if (!d.plants[floorId]) d.plants[floorId] = { type: 'monstera', water: 0 };
   d.plants[floorId].water += 1;
   const st = getPlantStage(d.plants[floorId].water);
@@ -168,21 +195,95 @@ export function waterPlant(floorId) {
   return st;
 }
 
+export function feedRoofBirds() {
+  const d = store.decor;
+  if ((d.seeds || 0) <= 0) return false;
+  d.seeds -= 1;
+  d.rooftop.birdVisits = (d.rooftop.birdVisits || 0) + 1;
+  grantCoins(10);
+  playDing(); saveConfig({ immediate: true });
+  onToast(`🐦 새 친구들이 놀러 왔어요! (총 ${d.rooftop.birdVisits}회)`);
+  return true;
+}
+
 export function buyDecorItem(kind, id) {
   const d = store.decor;
   if (kind === 'item') { const it = itemObj(id); if (!it || d.unlockedItems.includes(id) || d.coins < it.price) return false; d.coins -= it.price; d.unlockedItems.push(id); }
-  else if (kind === 'wall') { const w = WALLPAPERS.find(x => x.id === id); if (!w || d.unlockedWalls.includes(id) || d.coins < w.price) return false; d.coins -= w.price; d.unlockedWalls.push(id); }
-  else if (kind === 'floor') { const f = FLOORINGS.find(x => x.id === id); if (!f || d.unlockedFloors.includes(id) || d.coins < f.price) return false; d.coins -= f.price; d.unlockedFloors.push(id); }
+  else if (kind === 'roof') { const it = roofItemObj(id); if (!it || d.unlockedRoof.includes(id) || d.coins < it.price) return false; d.coins -= it.price; d.unlockedRoof.push(id); }
   else if (kind === 'pet') { const p = PET_TYPES.find(x => x.id === id); if (!p || d.unlockedPets.includes(id) || d.coins < p.price) return false; d.coins -= p.price; d.unlockedPets.push(id); }
   playDing(); saveConfig({ immediate: true });
   return true;
 }
 
+export function addMailboxLetter({ date, stampId, text, mode }) {
+  const entry = { id: genId('ml'), date, stampId, text: text.trim(), mode: mode || 'keep', createdAt: Date.now() };
+  store.mailbox.unshift(entry);
+  if (store.mailbox.length > 200) store.mailbox = store.mailbox.slice(0, 200);
+  rewardHabitAction({ floorId: '2F', kind: 'mailbox', dateStr: date });
+  saveConfig({ immediate: true });
+  return entry;
+}
+
+export function addExpense({ date, catId, amount, memo, mood }) {
+  const ym = getYM(date);
+  if (!store.expensesByMonth[ym]) store.expensesByMonth[ym] = [];
+  store.expensesByMonth[ym].unshift({ id: genId('ex'), date, catId, amount: Math.max(0, Number(amount) || 0), memo: (memo || '').trim(), mood: mood || 'need' });
+  rewardHabitAction({ floorId: '7F', kind: 'expense', dateStr: date });
+  saveConfig({ immediate: true });
+}
+
+export function deleteExpense(date, exId) {
+  const ym = getYM(date);
+  if (!store.expensesByMonth[ym]) return;
+  store.expensesByMonth[ym] = store.expensesByMonth[ym].filter(x => x.id !== exId);
+  saveConfig({ immediate: true });
+}
+
 export function countOpenedDays(ym) {
   const map = store.daysByMonth[ym] || {}; const notes = store.notesByMonth[ym] || {}; const set = new Set();
-  Object.entries(map).forEach(([ds, r]) => { if ((r.wordOfDay || '').trim() || (r.oneThing || '').trim() || r.restDay || (r.walkTier || 0) > 0 || Object.values(r.checks || {}).some(Boolean)) set.add(ds); });
+  Object.entries(map).forEach(([ds, r]) => {
+    if ((r.wordOfDay || '').trim() || (r.oneThing || '').trim() || r.restDay || (r.walkTier || 0) > 0 || Object.values(r.checks || {}).some(Boolean)) set.add(ds);
+  });
   Object.values(notes).forEach(n => { if (n?.date?.startsWith(ym)) set.add(n.date); });
+  (store.mailbox || []).forEach(m => { if (m?.date?.startsWith(ym)) set.add(m.date); });
   return set.size;
+}
+
+// 주간(7일) / 월간(30일) 통합 건강 습관·소비·아이·우체통 분석
+export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
+  const dates = [];
+  for (let i = 0; i < daysCount; i++) dates.push(shiftDate(baseDate, -i));
+  const floorHits = {}; let litDays = 0, bodyDays = 0, mindDays = 0, restDays = 0;
+  const kidTotals = { health: 0, study: 0, art: 0, heart: 0 };
+
+  dates.forEach(ds => {
+    const rec = getDayRec(ds);
+    const ax = getHealthAxesStatus(ds);
+    if (ax.body) bodyDays++; if (ax.mind) mindDays++; if (ax.rest) restDays++;
+    if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) litDays++;
+    Object.entries(rec.checks || {}).forEach(([rid, st]) => {
+      if (st === 'O' || st === 'T') {
+        const rt = store.routines.find(x => x.id === rid);
+        if (rt) floorHits[rt.floorId] = (floorHits[rt.floorId] || 0) + 1;
+      }
+    });
+    if ((rec.walkTier || 0) > 0) floorHits['3F'] = (floorHits['3F'] || 0) + 1;
+    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => {
+      if (v) { const pillar = k.split(':')[1]; if (kidTotals[pillar] !== undefined) kidTotals[pillar]++; }
+    });
+  });
+
+  const bestFloor = Object.entries(floorHits).sort((a, b) => b[1] - a[1])[0]?.[0] || '3F';
+  const yms = Array.from(new Set(dates.map(getYM)));
+  const exList = yms.flatMap(ym => store.expensesByMonth[ym] || []).filter(e => dates.includes(e.date));
+  const totalSpend = exList.reduce((s, e) => s + (e.amount || 0), 0);
+  const byCat = {}; exList.forEach(e => { byCat[e.catId] = (byCat[e.catId] || 0) + (e.amount || 0); });
+  const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const goodSpendCnt = exList.filter(e => e.mood === 'good' || e.mood === 'need').length;
+  const goodSpendPct = exList.length ? Math.round((goodSpendCnt / exList.length) * 100) : 100;
+  const warmLetters = (store.mailbox || []).filter(m => dates.includes(m.date) && m.mode === 'keep');
+
+  return { daysCount, litDays, bodyDays, mindDays, restDays, bestFloor, floorHits, totalSpend, topCats, goodSpendPct, kidTotals, warmLetter: warmLetters[0] || null };
 }
 
 export function saveConfig({ immediate = false } = {}) {
@@ -193,8 +294,9 @@ export function saveConfig({ immediate = false } = {}) {
   cfgTimer = setTimeout(async () => {
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
-        schemaVersion: 5, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
-        digitalRules: store.digitalRules, events: store.events, decor: store.decor
+        schemaVersion: 6, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        digitalRules: store.digitalRules, prayers: store.prayers, mailbox: store.mailbox,
+        expensesByMonth: store.expensesByMonth, decor: store.decor
       })));
       onSyncBadge('synced', 'ok');
     } catch (e) { console.error(e); onSyncBadge('syncErr', 'busy'); }
@@ -241,7 +343,7 @@ export function initAuthListener(onAuthReady) {
     onSyncBadge('loading', 'busy');
     try {
       const snap = await getDoc(doc(db, 'users', user.uid, 'core', 'config'));
-      if (snap.exists() && snap.data().updatedAt >= store.updatedAt) Object.assign(store, snap.data());
+      if (snap.exists() && (snap.data().updatedAt || 0) >= store.updatedAt) store = hydrateStore({ ...store, ...snap.data() });
       const bk = await getDoc(doc(db, 'users', user.uid, 'library', 'books'));
       if (bk.exists()) store.books = { ...(store.books || {}), ...(bk.data().items || {}) };
       persistLocal(); onSyncBadge('synced', 'ok'); onAuthReady(user);
@@ -249,4 +351,4 @@ export function initAuthListener(onAuthReady) {
   });
 }
 
-export const isFloorEnabled = (id) => id === '1F' || id === '2F' || (store.config.enabledFloors || []).includes(id);
+export const isFloorEnabled = (id) => ['RF', '1F', '2F', '3F', 'B1'].includes(id) || (store.config.enabledFloors || []).includes(id);
