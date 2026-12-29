@@ -9,7 +9,8 @@ import {
 import {
   closeModal, openBookEditor, openFloorTutorial, openGuideModal, openMailboxEditor,
   openMailboxList, openModal, openNoteEditor, openOnboardingModal, openQuoteEditor,
-  openReportModal, openRoutineEditor, openSettingsModal, renderElevatorModal
+  openReportModal, openResourceGuideModal, openRoutineEditor, openSettingsModal,
+  renderElevatorModal
 } from './modals.js';
 import {
   addCustomHobby, addExpense, addHomeTip, auth, bindStoreCallbacks, claimBox, currentUser,
@@ -29,7 +30,7 @@ let toastTimer = null;
 function toast(msg) {
   const el = document.getElementById('toastPop'); if (!el) return;
   el.textContent = msg; el.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
 function setSyncBadge(state, cls = '') {
@@ -58,7 +59,8 @@ function updateHeaderAndNav() {
   ind.innerHTML = `
     <div class="floor-badge">
       <span class="floor-num">${ctx.view === 'decor' ? '꾸미기' : ctx.floor}</span>
-      <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';" />
+      <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+      <span style="display:none;font-size:1.3rem;">${f.icon}</span>
       <span>${ctx.view === 'decor' ? '우리 집 꾸미기' : lbl.name}</span>
     </div>
     <div style="display:flex;gap:5px;">
@@ -71,7 +73,6 @@ function updateHeaderAndNav() {
   document.querySelectorAll('.bnav-btn').forEach(b => {
     const k = b.dataset.bnav;
     const act = (k === '1F' && ctx.view === 'floor' && ctx.floor === '1F')
-      || (k === 'fav' && ctx.view === 'floor' && ctx.floor === (store.config.favFloor || '2F'))
       || (k === 'decor' && ctx.view === 'decor');
     b.classList.toggle('active', act);
   });
@@ -101,7 +102,8 @@ async function refreshGcal(silent = true) {
   }
 }
 
-function goFloor(targetFloor) {
+function goFloor(rawTarget) {
+  const targetFloor = rawTarget === '4K' ? '9F' : rawTarget;
   if (ctx.view === 'floor' && ctx.floor === targetFloor) return;
   const ov = document.getElementById('elevatorOverlay');
   document.getElementById('elevAnimFloor').textContent = targetFloor;
@@ -111,6 +113,7 @@ function goFloor(targetFloor) {
   setTimeout(() => {
     ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = '';
     render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     ov.classList.add('open-doors');
     setTimeout(() => { ov.classList.remove('open', 'open-doors'); openFloorTutorial(targetFloor); }, 240);
   }, 220);
@@ -173,7 +176,7 @@ function bindMainInputs(main) {
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-toggle-selfcheck],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-toggle-selfcheck],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
@@ -181,9 +184,11 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.goToday) { ctx.date = getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
   if (t.dataset.toggleRest) { rec.restDay = !rec.restDay; saveDay(ctx.date); render(); return; }
   if (t.dataset.openReport) { openReportModal(Number(t.dataset.openReport), render); return; }
+  if (t.dataset.openResourceGuide) { openResourceGuideModal(); return; }
+  if (t.dataset.openSettingsFloors) { ctx.settingsTab = 'floors'; openSettingsModal(ctx, render, () => refreshGcal(false), toast); return; }
   if (t.dataset.nextQuote) { ctx.quoteOffset++; render(); return; }
   if (t.dataset.openQuoteEditor) { openQuoteEditor(render); return; }
-  if (t.dataset.quickDecor) { e.stopPropagation(); ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor; ctx.selectedObjId = ''; render(); return; }
+  if (t.dataset.quickDecor) { e.stopPropagation(); ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor; ctx.selectedObjId = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (t.dataset.openGuide) { e.stopPropagation(); openGuideModal(ctx, goFloor); return; }
   if (t.dataset.goFloor) { goFloor(t.dataset.goFloor); return; }
   if (t.dataset.setWeather) { rec.weather = t.dataset.setWeather; saveDay(ctx.date); render(); return; }
@@ -258,7 +263,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.homeTipCat) { ctx.homeTipCat = t.dataset.homeTipCat; render(); return; }
   if (t.dataset.favTip) { toggleHomeTipFav(t.dataset.favTip); render(); return; }
   if (t.dataset.delTip) { deleteHomeTip(t.dataset.delTip); render(); return; }
-  if (t.dataset.toggleKidPillar) { const k = t.dataset.toggleKidPillar; rec.kidPillars[k] = !rec.kidPillars[k]; saveDay(ctx.date); if (rec.kidPillars[k]) rewardHabitAction({ floorId: '4K', kind: `kp_${k}`, dateStr: ctx.date }); render(); return; }
+  if (t.dataset.toggleKidPillar) { const k = t.dataset.toggleKidPillar; rec.kidPillars[k] = !rec.kidPillars[k]; saveDay(ctx.date); if (rec.kidPillars[k]) rewardHabitAction({ floorId: '9F', kind: `kp_${k}`, dateStr: ctx.date }); render(); return; }
   if (t.dataset.pickSlowq) { rec.studyQuestion = t.dataset.pickSlowq; saveDay(ctx.date); render(); return; }
   if (t.dataset.studyMood) { rec.studyMood = t.dataset.studyMood; saveDay(ctx.date); render(); return; }
   if (t.dataset.expCat) { ctx.expCat = t.dataset.expCat; render(); return; }
@@ -277,13 +282,18 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   }
 });
 
-// 하단 탭 & 헤더 버튼 & 모달 닫기
+// 상단 재화 칩 클릭 → 사용법 & 해금 진척도 팝업
+['coinBadge', 'dropBadge', 'seedBadge'].forEach(id => {
+  document.getElementById(id)?.addEventListener('click', () => openResourceGuideModal());
+});
+
+// 하단 5탭 (로비 · 층 이동 · 꾸미기 · 우편함 · 설정)
 document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('click', () => {
   const k = btn.dataset.bnav;
   if (k === '1F') goFloor('1F');
-  else if (k === 'fav') goFloor(store.config.favFloor || '2F');
   else if (k === 'elevator') renderElevatorModal(ctx, goFloor);
-  else if (k === 'decor') { ctx.view = 'decor'; ctx.selectedObjId = ''; render(); }
+  else if (k === 'decor') { ctx.view = 'decor'; ctx.selectedObjId = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else if (k === 'report') openReportModal(7, render);
   else if (k === 'settings') openSettingsModal(ctx, render, () => refreshGcal(false), toast);
 }));
 
