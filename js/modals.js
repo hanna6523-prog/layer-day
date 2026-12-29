@@ -1,4 +1,5 @@
 import { FLOORS, FLOOR_ORDER_TOWER, MOODS, ROUTINE_EXAMPLES, buildPreset, floorLabel } from './config.js';
+import { renderItemVisual } from './decor.js';
 import { store, esc, genId, getLocalDateStr, isFloorEnabled, saveBook, saveConfig, saveNote } from './store.js';
 
 export function openRewardModal(ctx, res) {
@@ -7,8 +8,8 @@ export function openRewardModal(ctx, res) {
   if (res.type === 'item' && res.item) {
     body.innerHTML = `
       <div style="text-align:center;padding:12px 0;">
-        <div style="font-size:3rem;">${res.item.icon}</div>
-        <h3 style="margin:8px 0 4px;">${esc(res.item.ko)}</h3>
+        <div class="item-thumb" style="width:96px;height:96px;margin:0 auto 10px;">${renderItemVisual(res.item.id, 72)}</div>
+        <h3 style="margin:6px 0 4px;">${esc(res.item.ko)}</h3>
         <p class="row-sub">새 소품을 얻었어요!</p>
       </div>
       <button class="btn btn-primary" id="rwPlaceBtn" type="button">${T('placeNowBtn')}</button>
@@ -48,7 +49,7 @@ export function openRoutineAddModal(ctx, floorId, roomId) {
   const body = document.getElementById('editorBody');
   document.getElementById('editorModalTitle').textContent = T('addItemBtn');
   body.innerHTML = `
-    <input class="input" id="rtNewLabel" placeholder="직접 적기 (예: 유산균 아침, 영어 10분)" />
+    <input class="input" id="rtNewLabel" placeholder="직접 적기 (예: CCA 주스, 3줄 인출)" />
     <label class="todo-row" style="cursor:pointer;"><span class="row-main row-title">★ 로비에 고정하기</span><input type="checkbox" id="rtNewPin" style="width:18px;height:18px;" /></label>
     <button class="btn btn-primary" id="rtAddSave" type="button">${T('add')}</button>
     ${examples.length ? `<div class="form-group"><label>추천 예시 (누르면 바로 추가)</label><div class="tag-pick">${examples.map(ex => `<button class="tag-btn" data-ex="${esc(ex)}" type="button">+ ${esc(ex)}</button>`).join('')}</div></div>` : ''}
@@ -83,7 +84,7 @@ export function openRoutineEditModal(ctx, rtId) {
 
 export function openOnboarding(ctx, isReset = false) {
   const { state, T, lang } = ctx;
-  const ob = { preset: store.config.preset || 'minimal', mindMode: store.config.mindMode || 'mind', fontScale: store.config.fontScale || 'normal', hasChildren: Boolean(store.config.hasChildren), kids: (store.config.children?.length ? store.config.children : [{ id: 'ch1', name: '첫째' }]) };
+  const ob = { preset: store.config.preset || 'family', mindMode: store.config.mindMode || 'mind', fontScale: store.config.fontScale || 'normal', hasChildren: Boolean(store.config.hasChildren), kids: (store.config.children?.length ? store.config.children : [{ id: 'ch1', name: '첫째' }]) };
   document.getElementById('closeOnboardX').style.display = isReset ? 'inline-flex' : 'none';
   const draw = () => {
     const body = document.getElementById('onboardingBody');
@@ -163,20 +164,33 @@ export function openSettings(ctx, tab = 'spaces') {
   draw(); document.getElementById('settingsModal').classList.add('open');
 }
 
+// 독서 3단 회로 (기억할 문장 → 나의 질문 → 삶에 적용 1줄)
 export function openNoteModal(ctx, existing = null, preset = {}) {
   const { T, lang } = ctx;
   const body = document.getElementById('editorBody');
+  const presetBook = preset.bookId ? store.books[preset.bookId] : null;
   document.getElementById('editorModalTitle').textContent = T('mindWriteBtn');
   body.innerHTML = `
     <div class="grid-2"><input class="input" id="ntDate" type="date" value="${esc(existing?.date || preset.date || getLocalDateStr())}" /><select class="input" id="ntMood"><option value="">기분</option>${MOODS.map(m => `<option value="${m.id}" ${existing?.mood === m.id ? 'selected' : ''}>${m.icon} ${lang === 'ko' ? m.ko : m.en}</option>`).join('')}</select></div>
-    <input class="input" id="ntTitle" value="${esc(existing?.title || '')}" placeholder="제목 (선택)" />
-    <textarea class="input" id="ntQuote" style="min-height:56px;" placeholder="기억할 문장·구절 (선택)">${esc(existing?.verseOrQuote || '')}</textarea>
-    <textarea class="input" id="ntBody" style="min-height:110px;" placeholder="일기, 묵상, 내 생각을 편하게 적어 보세요.">${esc(existing?.body || '')}</textarea>
+    <input class="input" id="ntTitle" value="${esc(existing?.title || presetBook?.title || '')}" placeholder="제목 또는 책 이름 (선택)" />
+    <textarea class="input" id="ntQuote" style="min-height:54px;" placeholder="1) 기억할 문장 · 구절">${esc(existing?.verseOrQuote || '')}</textarea>
+    <input class="input" id="ntQuestion" value="${esc(existing?.question || '')}" placeholder="2) 이 문장에서 떠오른 나의 질문 (하브루타)" />
+    <input class="input" id="ntApply" value="${esc(existing?.applyLine || '')}" placeholder="3) 오늘 내 삶에 적용할 1줄" />
+    <textarea class="input" id="ntBody" style="min-height:84px;" placeholder="자유로운 생각·일기 (선택)">${esc(existing?.body || '')}</textarea>
     <button class="btn btn-primary" id="ntSave" type="button">${T('save')}</button>
   `;
   document.getElementById('ntSave').onclick = async () => {
-    const note = { id: existing?.id || genId('nt'), date: document.getElementById('ntDate').value || getLocalDateStr(), mood: document.getElementById('ntMood').value, title: document.getElementById('ntTitle').value.trim(), verseOrQuote: document.getElementById('ntQuote').value.trim(), body: document.getElementById('ntBody').value.trim() };
-    if (!note.title && !note.verseOrQuote && !note.body) return;
+    const note = {
+      id: existing?.id || genId('nt'),
+      date: document.getElementById('ntDate').value || getLocalDateStr(),
+      mood: document.getElementById('ntMood').value,
+      title: document.getElementById('ntTitle').value.trim(),
+      verseOrQuote: document.getElementById('ntQuote').value.trim(),
+      question: document.getElementById('ntQuestion').value.trim(),
+      applyLine: document.getElementById('ntApply').value.trim(),
+      body: document.getElementById('ntBody').value.trim()
+    };
+    if (!note.title && !note.verseOrQuote && !note.question && !note.applyLine && !note.body) return;
     await saveNote(note, existing?.date || null);
     document.getElementById('editorModal').classList.remove('open'); ctx.render();
   };
@@ -190,7 +204,7 @@ export function openBookModal(ctx) {
   body.innerHTML = `
     <input class="input" id="bkTitle" placeholder="책 제목 *" />
     <input class="input" id="bkAuthor" placeholder="저자" />
-    <input class="input" id="bkWhy" placeholder="왜 이 책을 읽나요? (선택)" />
+    <input class="input" id="bkWhy" placeholder="이 책을 고른 이유 · 기대하는 질문 (선택)" />
     <select class="input" id="bkStatus"><option value="reading">읽는 중</option><option value="done">완독 (+25✦)</option></select>
     <button class="btn btn-primary" id="bkSave" type="button">${T('save')}</button>
   `;
