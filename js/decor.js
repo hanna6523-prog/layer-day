@@ -308,7 +308,6 @@ function renderItemCard(it, kind, fid, owned, placedCount, stats, inShop) {
     </div>`;
 }
 
-// ===== 전용 상점 모달 =====
 export function openShopModal(ctx, mode, onRerender, toast) {
   const modal = document.getElementById('shopModal');
   const body = document.getElementById('shopBody');
@@ -398,7 +397,7 @@ export function openShopModal(ctx, mode, onRerender, toast) {
     body.querySelector('#shopExpandOpenBtn')?.addEventListener('click', () => { showAllOpen = !showAllOpen; draw(); });
     body.querySelector('#shopToggleLockedBtn')?.addEventListener('click', () => { showLocked = !showLocked; draw(); });
     body.querySelectorAll('[data-locked-info]').forEach(b => b.onclick = () => {
-      toast(`🔒 ${b.dataset.lockedInfo} 달성(또는 1F 선물 상자)으로 열려요!`);
+      toast(`🔒 ${b.dataset.lockedInfo} 달성(또는 오늘의 선물)으로 열려요!`);
     });
     body.querySelectorAll('[data-buy-item]').forEach(b => b.onclick = () => {
       const [k, id] = b.dataset.buyItem.split(':');
@@ -456,7 +455,7 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   }).join('');
 
   const emptyCueHtml = room.placed.length === 0
-    ? `<div class="empty-room-cue">👇 아래 <b>[내 아이템함]</b>에서 아이템을 눌러 방에 놓아보세요!</div>`
+    ? `<div class="empty-room-cue">👇 아래 <b>[${isRoof ? '내 정원 아이템함' : '내 아이템함'}]</b>에서 아이템을 눌러 ${isRoof ? '정원에' : '방에'} 놓아보세요!</div>`
     : '';
 
   const helpBoxHtml = ctx.showDecorHelp ? `
@@ -488,7 +487,6 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   const waterReady = (store.decor.waterDrops || 0) > 0;
   const seedReady = (store.decor.seeds || 0) > 0;
 
-  // ===== RF 옥상 정원 =====
   if (isRoof) {
     const rf = store.decor.rooftop || { water: 0, birdVisits: 0 };
     const useHeroBg = room.bgMode === 'hero';
@@ -542,7 +540,6 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
       </section>`;
   }
 
-  // ===== 실내 방 (깔끔한 3단 구조: 층 칩 → 무대+4도구 → 1줄 필터 아이템함) =====
   const moodId = room.mood || store.config.houseMood || 'french_wood';
   const mood = HOUSE_MOODS.find(m => m.id === moodId) || HOUSE_MOODS[0];
   const fMeta = FLOOR_MAP[fid];
