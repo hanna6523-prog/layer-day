@@ -69,7 +69,11 @@ function normalizePlacedList(list, stripLegacy) {
 }
 
 export function createEmptyStore() {
-  return { schemaVersion: 10, updatedAt: 0, ...buildPreset(), daysByMonth: {}, notesByMonth: {}, books: {}, mailbox: [], expensesByMonth: {} };
+  return {
+    schemaVersion: 10, updatedAt: 0, ...buildPreset(),
+    customExpenseCats: [],
+    daysByMonth: {}, notesByMonth: {}, books: {}, mailbox: [], expensesByMonth: {}
+  };
 }
 
 function hydrateStore(rawObj) {
@@ -91,7 +95,6 @@ function hydrateStore(rawObj) {
 
   const needStripLegacy = !rawObj.config?.migratedEmptyV9;
 
-  // 기존 인생 이벤트 플래너 기록이 있다면 목표·버킷리스트로 안전하게 합치기
   const existingGoals = Array.isArray(rawObj.goalPlanners) ? rawObj.goalPlanners : [];
   const legacyLife = Array.isArray(rawObj.lifePlanners) ? rawObj.lifePlanners : [];
   const existingIds = new Set(existingGoals.map(g => g.id));
@@ -126,6 +129,7 @@ function hydrateStore(rawObj) {
     homeTips: Array.isArray(rawObj.homeTips) && rawObj.homeTips.length ? rawObj.homeTips : [...DEFAULT_HOME_TIPS],
     customQuotes: Array.isArray(rawObj.customQuotes) ? rawObj.customQuotes : [],
     customHobbies: Array.isArray(rawObj.customHobbies) ? rawObj.customHobbies : [],
+    customExpenseCats: Array.isArray(rawObj.customExpenseCats) ? rawObj.customExpenseCats : [],
     studyPlans: Array.isArray(rawObj.studyPlans) ? rawObj.studyPlans : [],
     goalPlanners: migratedGoals,
     lifePlanners: [],
@@ -175,6 +179,25 @@ export const displayRoomCode = (id, suffix = '01') => {
   const p = getRoomPrefix(id, store.config.enabledFloors || FLOOR_ORDER);
   return `${p}${suffix}호`;
 };
+
+// 기본 + 사용자 추가 가계부 분류 통합
+export function getAllExpenseCats() {
+  return [...(store.customExpenseCats || []), ...EXPENSE_CATS];
+}
+export function addCustomExpenseCat(name, icon = '🏷️') {
+  const ko = (name || '').trim();
+  if (!ko) return null;
+  const dup = getAllExpenseCats().find(c => c.ko === ko);
+  if (dup) return dup;
+  const item = { id: genId('ec'), icon: (icon || '🏷️').trim() || '🏷️', ko, custom: true };
+  store.customExpenseCats = [item, ...(store.customExpenseCats || [])];
+  saveConfig({ immediate: true });
+  return item;
+}
+export function deleteCustomExpenseCat(catId) {
+  store.customExpenseCats = (store.customExpenseCats || []).filter(c => c.id !== catId);
+  saveConfig({ immediate: true });
+}
 
 export function ensureDefaultRoutines(floorId) {
   const has = (store.routines || []).some(r => r.floorId === floorId);
@@ -250,7 +273,7 @@ export function deleteStudyPlan(planId) {
   saveConfig({ immediate: true });
 }
 
-// ===== 목표 · 버킷리스트 · 여행 플래너 CRUD (targetDate 통합) =====
+// ===== 목표 · 버킷리스트 · 여행 플래너 CRUD =====
 export function addGoalPlanner({ title, cat = '버킷리스트', targetDate = '', milestones = [] }) {
   const v = (title || '').trim();
   if (!v) return;
@@ -497,7 +520,8 @@ export async function resetAllData() {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
         schemaVersion: 10, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
         digitalRules: store.digitalRules, prayers: [], homeTips: store.homeTips,
-        customQuotes: [], customHobbies: [], studyPlans: [], lifePlanners: [], goalPlanners: [],
+        customQuotes: [], customHobbies: [], customExpenseCats: [],
+        studyPlans: [], lifePlanners: [], goalPlanners: [],
         mailbox: [], expensesByMonth: {}, decor: store.decor
       })));
     } catch {}
@@ -549,6 +573,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const allNotes = yms.flatMap(ym => Object.values(store.notesByMonth[ym] || {})).filter(n => n && dateSet.has(n.date));
   const allMail = (store.mailbox || []).filter(m => m && dateSet.has(m.date));
   const exList = yms.flatMap(ym => store.expensesByMonth[ym] || []).filter(e => e && dateSet.has(e.date));
+  const allExpCats = getAllExpenseCats();
 
   const countLit = (dList) => {
     let cnt = 0;
@@ -643,7 +668,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const needPct = totalSpend ? Math.round((needAmt / totalSpend) * 100) : 0;
   const mehPct = totalSpend ? Math.max(0, 100 - goodPct - needPct) : 0;
   const goodSpendPct = exList.length ? Math.round(((goodCnt + needCnt) / exList.length) * 100) : 100;
-  const topExpObj = topCats[0] ? EXPENSE_CATS.find(c => c.id === topCats[0][0]) : null;
+  const topExpObj = topCats[0] ? allExpCats.find(c => c.id === topCats[0][0]) : null;
   const topCatPct = totalSpend && topCats[0] ? Math.round((topCats[0][1] / totalSpend) * 100) : 0;
   const foodCafePct = totalSpend ? Math.round((((byCat.food || 0) + (byCat.cafe || 0)) / totalSpend) * 100) : 0;
   const avgPerTx = exList.length ? Math.round(totalSpend / exList.length) : 0;
@@ -784,6 +809,7 @@ export function saveConfig({ immediate = false } = {}) {
         schemaVersion: 10, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
         digitalRules: store.digitalRules, prayers: store.prayers, homeTips: store.homeTips,
         customQuotes: store.customQuotes, customHobbies: store.customHobbies,
+        customExpenseCats: store.customExpenseCats || [],
         studyPlans: store.studyPlans, lifePlanners: [], goalPlanners: store.goalPlanners,
         mailbox: store.mailbox, expensesByMonth: store.expensesByMonth, decor: store.decor
       })));
