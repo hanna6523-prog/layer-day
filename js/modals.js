@@ -1,17 +1,19 @@
 import {
   ASSET_BASE, EMOTION_STAMPS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
-  GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOUSE_MOODS, KID_PILLARS, READING_GENRES,
-  ROUTINE_EXAMPLES, WISDOM_LOCATIONS, buildPreset, computePersonality, floorLabel
+  GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOME_TIP_CATS, HOUSE_MOODS, KID_PILLARS,
+  READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS, buildPreset, computePersonality,
+  floorLabel
 } from './config.js';
 import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
 import {
-  addCustomQuote, addGoalPlanner, addGoalStep, addMailboxLetter, addStudyPlan, addStudyTask,
-  calcDDay, claimBox, clearAllRoomsDecor, countOpenedDays, currentUser, deleteCustomQuote,
-  deleteGoalPlanner, deleteGoalStep, deleteStudyPlan, deleteStudyTask, displayFloorNum,
-  ensureDefaultRoutines, esc, genId, getAllExpenseCats, getDayRec, getHealthAxesStatus,
-  getLocalDateStr, getPeriodReport, getUnlockStats, getYM, isFloorEnabled, persistLocal,
-  resetAllData, resetDayRecord, saveBook, saveConfig, saveNote, stepStudyRound, store,
-  toggleGoalStep, toggleStudyTask
+  addCustomQuote, addGoalPlanner, addGoalStep, addHomeTip, addMailboxLetter, addStudyPlan,
+  addStudyTask, calcDDay, claimBox, clearAllRoomsDecor, countOpenedDays, currentUser,
+  deleteCustomQuote, deleteGoalPlanner, deleteGoalStep, deleteHomeTip, deleteStudyPlan,
+  deleteStudyTask, displayFloorNum, ensureDefaultRoutines, esc, genId, getAllExpenseCats,
+  getDayRec, getHealthAxesStatus, getLocalDateStr, getPeriodReport, getUnlockStats, getYM,
+  isFloorEnabled, persistLocal, resetAllData, resetDayRecord, rewardHabitAction, saveBook,
+  saveConfig, saveGratitudeLine, saveNote, stepStudyRound, store, toggleGoalStep,
+  toggleHomeTipFav, toggleStudyTask
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -21,6 +23,114 @@ function badgeImgHtml(f, size = 36) {
   return `
     <img src="${ASSET_BASE}${f.badge}" style="width:${size}px;height:${size}px;border-radius:9px;object-fit:cover;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
     <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.72)}px;flex-shrink:0;">${f.icon}</span>`;
+}
+
+// ===== 감사 1줄 남기기 팝업 (로비 고정습관 · 2F 연동) =====
+export function openGratitudeEditor(dateStr, onDone, toast) {
+  const rec = getDayRec(dateStr);
+  const ym = getYM(dateStr);
+  const recent = Object.entries(store.daysByMonth?.[ym] || {})
+    .filter(([ds, r]) => ds !== dateStr && (r?.gratitude || '').trim())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 3);
+
+  document.getElementById('editorModalTitle').textContent = '💛 오늘 감사한 일 1줄';
+  document.getElementById('editorBody').innerHTML = `
+    <div class="form-group">
+      <label>오늘 마음에 남은 고마운 순간 하나를 적어보세요</label>
+      <textarea class="input" id="grModalInput" placeholder="예: 따뜻한 차 한 잔 마시며 잠깐 숨 고른 시간">${esc(rec.gratitude || '')}</textarea>
+    </div>
+    <button class="btn btn-primary" id="grModalSaveBtn" type="button">💛 저장하고 습관 완료 ✓</button>
+    ${recent.length ? `
+      <div class="form-group" style="margin-top:6px;">
+        <label>이번 달 최근 감사 기록</label>
+        <div class="list" style="gap:5px;">
+          ${recent.map(([ds, r]) => `
+            <div class="note-card" style="padding:7px 9px;">
+              <div class="row-sub" style="margin:0 0 2px;font-size:0.74rem;">${ds}</div>
+              <div style="font-size:0.86rem;">💛 ${esc(r.gratitude)}</div>
+            </div>`).join('')}
+        </div>
+      </div>` : ''}`;
+
+  const save = () => {
+    const val = document.getElementById('grModalInput')?.value.trim() || '';
+    if (!val) { if (toast) toast('감사한 일 한 줄을 적어보세요!'); return; }
+    saveGratitudeLine(dateStr, val);
+    closeModal('editorModal');
+    if (toast) toast('오늘의 감사 1줄을 남기고 완료했어요! 💛');
+    if (typeof onDone === 'function') onDone();
+  };
+  document.getElementById('grModalSaveBtn').onclick = save;
+  openModal('editorModal');
+  setTimeout(() => document.getElementById('grModalInput')?.focus(), 80);
+}
+
+// ===== 4F 살림 팁 전용 팝업 (분류별 아코디언 접힘) =====
+export function openHomeTipsModal(onDone, toast) {
+  const openCats = {};
+  const body = document.getElementById('editorBody');
+  document.getElementById('editorModalTitle').textContent = '💡 나만의 살림 · 정리 팁';
+
+  function draw() {
+    const allTips = store.homeTips || [];
+    const favTips = allTips.filter(t => t.fav);
+    const groups = [
+      ...(favTips.length ? [{ id: 'fav', icon: '★', ko: '즐겨찾기 팁', items: favTips }] : []),
+      ...HOME_TIP_CATS.map(c => ({ id: c.id, icon: c.icon, ko: c.ko, items: allTips.filter(t => t.cat === c.id) }))
+    ];
+
+    body.innerHTML = `
+      <div class="inline-add">
+        <select class="input" id="mTipCat" style="width:116px;flex-shrink:0;">
+          ${HOME_TIP_CATS.map(c => `<option value="${c.id}">${c.icon} ${c.ko}</option>`).join('')}
+        </select>
+        <input class="input" id="mTipText" placeholder="나만의 청소·수납·살림 팁 적기" />
+        <button class="btn btn-primary btn-sm" id="mTipAddBtn" type="button">추가</button>
+      </div>
+      <div class="list" style="gap:6px;">
+        ${groups.map(g => {
+          const isOpen = Boolean(openCats[g.id]);
+          return `
+            <div class="tip-acc-group">
+              <button class="tip-acc-head" data-mtip-acc="${g.id}" type="button">
+                <span>${g.icon} ${esc(g.ko)} <span class="pill pill-amber" style="margin-left:4px;padding:1px 6px;font-size:0.72rem;">${g.items.length}</span></span>
+                <span style="font-size:0.76rem;color:var(--text-muted);">${isOpen ? '▲ 접기' : '▼ 펼치기'}</span>
+              </button>
+              ${isOpen ? `
+                <div class="tip-acc-body">
+                  ${g.items.length ? g.items.map(t => `
+                    <div class="todo-row" style="background:var(--surface);">
+                      <div class="row-main"><div class="row-title" style="font-size:0.84rem;">${esc(t.text)}</div></div>
+                      <button class="btn btn-soft btn-sm" data-mtip-fav="${t.id}" type="button">${t.fav ? '★' : '☆'}</button>
+                      <button class="btn btn-soft btn-sm" data-mtip-del="${t.id}" type="button">×</button>
+                    </div>`).join('') : `<div class="empty">저장된 팁이 없어요.</div>`}
+                </div>` : ''}
+            </div>`;
+        }).join('')}
+      </div>`;
+
+    body.querySelector('#mTipAddBtn')?.addEventListener('click', () => {
+      const txt = body.querySelector('#mTipText')?.value.trim(); if (!txt) return;
+      const cat = body.querySelector('#mTipCat').value;
+      addHomeTip(cat, txt);
+      openCats[cat] = true;
+      rewardHabitAction({ floorId: '4F', kind: 'hometip' });
+      if (toast) toast('살림 팁을 추가했어요! 💡');
+      if (typeof onDone === 'function') onDone();
+      draw();
+    });
+    body.querySelectorAll('[data-mtip-acc]').forEach(b => b.onclick = () => {
+      const id = b.dataset.mtipAcc;
+      openCats[id] = !openCats[id];
+      draw();
+    });
+    body.querySelectorAll('[data-mtip-fav]').forEach(b => b.onclick = () => { toggleHomeTipFav(b.dataset.mtipFav); draw(); });
+    body.querySelectorAll('[data-mtip-del]').forEach(b => b.onclick = () => { deleteHomeTip(b.dataset.mtipDel); draw(); });
+  }
+
+  draw();
+  openModal('editorModal');
 }
 
 export function openGiftModal(dateStr, onRefresh, toast) {
@@ -106,26 +216,26 @@ export function openResourceGuideModal() {
   document.getElementById('guideBody').innerHTML = `
     <div class="modal-hero-banner">
       <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
-      <div class="hero-copy">매일 습관을 체크하면 3가지 선물이 쌓여요! 모은 선물로 우리 집을 꾸며 봐요.</div>
+      <div class="hero-copy">매일 습관을 체크하면 3가지 선물이 쌓여요! 모은 선물로 실내를 꾸미고 옥상 정원을 키워봐요.</div>
     </div>
 
     <div class="list">
       <div class="card" style="margin:0;">
         <div class="card-title">✦ 별빛 코인 (보유 ${store.decor.coins || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 모든 층 습관 체크, 오늘의 선물, 옥상 새 모이 주기(+10✦)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [꾸미기 → 상점 열기]에서 새 가구·반려동물·정원 아이템 열기</div>
+        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 모든 층 습관 체크, 오늘의 선물, 옥상 꽃·채소 수확(+20✦) & 새 모이(+10✦)</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [꾸미기 → 상점 열기]에서 실내 가구·소품·반려동물 열기</div>
       </div>
 
       <div class="card" style="margin:0;">
         <div class="card-title">💧 물방울 (보유 ${store.decor.waterDrops || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 3F 건강방 체크(+2💧), 2F 마음방·B1 밤 쉼터 체크(+1💧)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 실내 화분 4단계 성장(🌱→🌿→🪴→🌸) & RF 옥상 정원 물 주기</div>
+        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 3F 건강방(틈새 운동·식단) 체크(+2💧), 2F 마음방·B1 밤 쉼터 체크(+1💧)</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 실내 화분 성장 & RF 옥상 5칸 화분 물 주기</div>
       </div>
 
       <div class="card" style="margin:0;">
         <div class="card-title">🌱 씨앗 (보유 ${store.decor.seeds || 0})</div>
         <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 살림·아이·알뜰·공부·취미방 습관 체크(+1🌱)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> RF 옥상 정원에서 <b>[새 모이]</b> 주기 → 새 친구 방문 & +10✦ 보너스!</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> RF 옥상 정원에서 <b>[새 모이 주기]</b> → 새 친구 방문 & +10✦ 보너스!</div>
       </div>
 
       <div class="card soft-green" style="margin:0;">
@@ -436,7 +546,6 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   openModal('editorModal');
 }
 
-// 우편함: 층별 맞춤 분석 기본 1F·2F·3F 먼저 노출
 export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
@@ -479,7 +588,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
     if (ex.kind === 'kids' && ex.kidTotals) {
       return `
         <div style="margin-top:4px;">
-          <div class="row-sub" style="margin:0 0 5px;font-size:0.76rem;">아이와 하루 동안 챙긴 4가지 핵심 영역(건강·공부·예체능·대화) 도장 집계예요.</div>
+          <div class="row-sub" style="margin:0 0 5px;font-size:0.76rem;">아이와 챙긴 4대 영역(건강·읽기·예체능·대화) 도장 집계예요.</div>
           <div class="choice-grid-4">
             ${KID_PILLARS.map(p => `<div class="pill ${p.cls}" style="justify-content:center;padding:4px 6px;font-size:0.76rem;">${p.icon} ${p.ko} ${ex.kidTotals[p.id] || 0}회</div>`).join('')}
           </div>
@@ -697,12 +806,11 @@ export function openOnboardingModal(onDone) {
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else if (ob.step === 3) {
       body.innerHTML = `
-        <div><b>3/4 · 습관으로 집을 꾸미는 방법</b><div class="row-sub">처음엔 빈 방으로 시작해요. 아래 아이템함에서 하나씩 꾸며보세요!</div></div>
+        <div><b>3/4 · 습관으로 집을 꾸미는 방법</b><div class="row-sub">실내는 자유롭게 꾸미고, 옥상 정원에서는 5칸 화분에 꽃과 채소를 직접 키워요!</div></div>
         <div class="list">
-          <div class="todo-row"><span style="font-size:1.5rem;">✦</span><div class="row-main"><div class="row-title">별빛 코인</div><div class="row-sub">습관 체크·오늘의 선물로 모아 [상점]에서 새 아이템을 열어요.</div></div></div>
-          <div class="todo-row"><span style="font-size:1.5rem;">💧</span><div class="row-main"><div class="row-title">물방울</div><div class="row-sub">건강방·마음방 체크로 모아 화분과 옥상 정원에 물을 줘요.</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">✦</span><div class="row-main"><div class="row-title">별빛 코인</div><div class="row-sub">습관 체크·선물·옥상 수확으로 모아 [상점]에서 실내 아이템을 열어요.</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">💧</span><div class="row-main"><div class="row-title">물방울</div><div class="row-sub">건강방·마음방 체크로 모아 화분과 옥상 5칸 화분에 물을 줘요.</div></div></div>
           <div class="todo-row"><span style="font-size:1.5rem;">🌱</span><div class="row-main"><div class="row-title">씨앗</div><div class="row-sub">살림·아이·알뜰·공부·취미방 체크로 모아 옥상 새 친구에게 모이를 줘요.</div></div></div>
-          <div class="todo-row"><span style="font-size:1.5rem;">🧭</span><div class="row-main"><div class="row-title">목표 · 학습 플래너</div><div class="row-sub">목표·버킷리스트·여행 계획과 시험·아이 학습 플래너까지 함께 관리해요.</div></div></div>
         </div>
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else {
@@ -775,7 +883,6 @@ export function openOnboardingModal(onDone) {
   openModal('onboardingModal');
 }
 
-// 설정 모달: 기본 층 1F·2F·3F 우선 노출 + 간편 모드 1줄화
 export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authControls = {}) {
   let tab = ctx.settingsTab || 'floors';
   let showAllBase = false;
@@ -1052,7 +1159,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
       closeModal('settingsModal'); toast(`${targetDate} 기록을 초기화했어요!`); onRerender();
     });
     body.querySelector('#resetAllRoomsBtn')?.addEventListener('click', () => {
-      if (confirm('모든 층(옥상 포함)에 배치된 꾸미기 아이템을 전부 치울까요?\n(보유한 아이템과 습관 기록은 그대로 유지돼요)')) {
+      if (confirm('모든 층에 배치된 꾸미기 아이템을 전부 치울까요?\n(보유한 아이템과 습관 기록은 그대로 유지돼요)')) {
         clearAllRoomsDecor(); ctx.selectedObjId = ''; toast('전체 방 꾸미기를 깨끗하게 비웠어요!'); closeModal('settingsModal'); onRerender();
       }
     });
@@ -1184,18 +1291,141 @@ export function openRoutineEditor({ floorId, roomId, routineId }, onDone) {
   openModal('editorModal');
 }
 
+// ===== 책장 책 꽂기 (제목 일부·작가 이름 실시간 자동 검색 + 책 표지 썸네일 저장) =====
 export function openBookEditor(onDone) {
-  document.getElementById('editorModalTitle').textContent = '📚 책장에 책 꽂기';
-  document.getElementById('editorBody').innerHTML = `
-    <div class="form-group"><label>책 제목</label><input class="input" id="bkTitle" placeholder="예: 쇼펜하우어 인생수업" /></div>
-    <div class="form-group"><label>지은이 (선택)</label><input class="input" id="bkAuthor" /></div>
-    <button class="btn btn-primary" id="bkSaveBtn" type="button">책장에 꽂기</button>`;
+  document.getElementById('editorModalTitle').textContent = '📚 책 검색 · 책장에 꽂기';
+  const body = document.getElementById('editorBody');
+  let selectedCover = '';
+  let searchTimer = null;
+  let lastQuery = '';
+
+  body.innerHTML = `
+    <div class="form-group">
+      <label>🔍 책 제목 일부 또는 작가 이름으로 자동 검색</label>
+      <div class="inline-add">
+        <input class="input" id="bkSearchIn" placeholder="예: 한강, 몰입, 어린왕자, 데미안" />
+        <button class="btn btn-soft btn-sm" id="bkSearchBtn" type="button">검색</button>
+      </div>
+      <div id="bkSearchStatus" class="row-sub" style="margin-top:4px;font-size:0.76rem;">2글자 이상 입력하면 자동으로 책을 찾아 지은이와 표지를 채워줘요.</div>
+      <div class="book-search-list" id="bkSearchResults"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:flex-start;">
+      <div id="bkCoverPreview" class="book-cover-ph" style="flex-shrink:0;">📖</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+        <div class="form-group" style="margin:0;">
+          <label>책 제목 (직접 입력 가능)</label>
+          <input class="input" id="bkTitle" placeholder="예: 쇼펜하우어 인생수업" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>지은이</label>
+          <input class="input" id="bkAuthor" placeholder="자동 입력 또는 직접 작성" />
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="bkSaveBtn" type="button">📚 책장에 꽂기</button>`;
+
+  const searchIn = document.getElementById('bkSearchIn');
+  const statusEl = document.getElementById('bkSearchStatus');
+  const resultsEl = document.getElementById('bkSearchResults');
+  const titleEl = document.getElementById('bkTitle');
+  const authorEl = document.getElementById('bkAuthor');
+  const previewEl = document.getElementById('bkCoverPreview');
+
+  function updateCoverPreview(url) {
+    selectedCover = url || '';
+    if (selectedCover) {
+      previewEl.innerHTML = `<img class="book-cover-thumb" src="${esc(selectedCover)}" alt="표지" style="width:100%;height:100%;border:none;" />`;
+      previewEl.className = 'book-cover-thumb';
+      previewEl.style.padding = '0';
+    } else {
+      previewEl.className = 'book-cover-ph';
+      previewEl.textContent = '📖';
+    }
+  }
+
+  async function runSearch(rawQ) {
+    const q = (rawQ || '').trim();
+    if (q.length < 2) {
+      resultsEl.innerHTML = '';
+      statusEl.textContent = '2글자 이상 입력하면 자동으로 책을 찾아줘요.';
+      return;
+    }
+    if (q === lastQuery) return;
+    lastQuery = q;
+    statusEl.textContent = '🔍 책을 찾는 중이에요…';
+    try {
+      const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const items = (data.items || []).map(it => {
+        const v = it.volumeInfo || {};
+        const thumb = (v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '').replace(/^http:/, 'https:');
+        return {
+          title: v.title || '',
+          author: (v.authors || []).join(', '),
+          publisher: v.publisher || '',
+          cover: thumb
+        };
+      }).filter(x => x.title);
+
+      if (!items.length) {
+        statusEl.textContent = '검색 결과가 없어요. 아래 칸에 직접 입력해 저장할 수 있어요.';
+        resultsEl.innerHTML = '';
+        return;
+      }
+      statusEl.textContent = `✨ ${items.length}권을 찾았어요. 톡 눌러 선택해 보세요!`;
+      resultsEl.innerHTML = items.map((bk, idx) => `
+        <button class="book-search-item" data-bk-pick="${idx}" type="button">
+          ${bk.cover ? `<img src="${esc(bk.cover)}" alt="" loading="lazy" />` : `<div style="width:34px;height:48px;display:flex;align-items:center;justify-content:center;background:var(--surface);border-radius:5px;">📖</div>`}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:0.84rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(bk.title)}</div>
+            <div class="row-sub" style="margin:0;font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(bk.author || '지은이 미상')}${bk.publisher ? ` · ${esc(bk.publisher)}` : ''}</div>
+          </div>
+        </button>`).join('');
+
+      resultsEl.querySelectorAll('[data-bk-pick]').forEach(btn => {
+        btn.onclick = () => {
+          const picked = items[Number(btn.dataset.bkPick)];
+          if (!picked) return;
+          titleEl.value = picked.title;
+          authorEl.value = picked.author;
+          updateCoverPreview(picked.cover);
+          resultsEl.innerHTML = '';
+          statusEl.textContent = `✓ '${picked.title}' 정보를 채웠어요!`;
+        };
+      });
+    } catch {
+      statusEl.textContent = '잠시 검색이 원활하지 않아요. 아래에 직접 적어 저장해 주세요.';
+      resultsEl.innerHTML = '';
+    }
+  }
+
+  searchIn.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch(searchIn.value), 420);
+  });
+  searchIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { clearTimeout(searchTimer); lastQuery = ''; runSearch(searchIn.value); }
+  });
+  document.getElementById('bkSearchBtn').onclick = () => {
+    clearTimeout(searchTimer); lastQuery = ''; runSearch(searchIn.value);
+  };
+
   document.getElementById('bkSaveBtn').onclick = async () => {
-    const title = document.getElementById('bkTitle').value.trim(); if (!title) return;
-    await saveBook({ id: genId('bk'), title, author: document.getElementById('bkAuthor').value.trim(), status: 'reading' });
+    const title = titleEl.value.trim() || searchIn.value.trim();
+    if (!title) return;
+    await saveBook({
+      id: genId('bk'),
+      title,
+      author: authorEl.value.trim(),
+      cover: selectedCover,
+      status: 'reading'
+    });
     closeModal('editorModal'); onDone();
   };
   openModal('editorModal');
+  setTimeout(() => searchIn?.focus(), 80);
 }
 
 export function openNoteEditor(dateStr, onDone) {
