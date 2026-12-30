@@ -1,13 +1,17 @@
 import {
-  ASSET_BASE, EMOTION_STAMPS, EXPENSE_CATS, FLOORS, FLOOR_MAP, FLOOR_ORDER, HOBBY_LIST,
-  HOUSE_MOODS, KID_PILLARS, READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS,
-  buildPreset, computePersonality, floorLabel
+  ASSET_BASE, EMOTION_STAMPS, EXPENSE_CATS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
+  GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOUSE_MOODS, KID_PILLARS, LIFE_PLANNER_TEMPLATES,
+  READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS, buildPreset, computePersonality, floorLabel
 } from './config.js';
 import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
 import {
-  addCustomQuote, addMailboxLetter, clearAllRoomsDecor, deleteCustomQuote, displayFloorNum,
-  ensureDefaultRoutines, esc, genId, getLocalDateStr, getPeriodReport, getUnlockStats,
-  isFloorEnabled, persistLocal, resetAllData, resetDayRecord, saveBook, saveConfig, saveNote, store
+  addCustomQuote, addGoalPlanner, addGoalStep, addLifeStep, addMailboxLetter, addStudyPlan,
+  addStudyTask, calcDDay, clearAllRoomsDecor, createLifePlanner, deleteCustomQuote,
+  deleteGoalPlanner, deleteGoalStep, deleteLifePlanner, deleteLifeStep, deleteStudyPlan,
+  deleteStudyTask, displayFloorNum, ensureDefaultRoutines, esc, genId, getLocalDateStr,
+  getPeriodReport, getUnlockStats, isFloorEnabled, persistLocal, resetAllData, resetDayRecord,
+  saveBook, saveConfig, saveNote, stepStudyRound, store, toggleGoalStep, toggleLifeStep,
+  toggleStudyTask
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -23,16 +27,16 @@ export function openResourceGuideModal() {
   const st = getUnlockStats();
   document.getElementById('guideModalTitle').textContent = '💡 코인 · 물방울 · 씨앗 사용법';
   document.getElementById('guideBody').innerHTML = `
-    <div style="display:flex;align-items:center;gap:12px;background:var(--amber-soft);padding:12px;border-radius:14px;">
+    <div class="modal-hero-banner">
       <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
-      <div style="font-size:0.9rem;">매일 습관을 체크하면 3가지 선물이 쌓여요! 모은 선물로 우리 집과 옥상 정원을 꾸며 보세요.</div>
+      <div class="hero-copy">매일 습관을 체크하면 3가지 선물이 쌓여요! 모은 선물로 우리 집을 꾸며 봐요.</div>
     </div>
 
     <div class="list">
       <div class="card" style="margin:0;">
         <div class="card-title">✦ 별빛 코인 (보유 ${store.decor.coins || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 모든 층 습관 체크, 선물 상자, 옥상 새 모이 주기(+10✦)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [꾸미기 → 상점 열기]에서 새 꾸미기 아이템·반려동물·정원 아이템 열기</div>
+        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 모든 층 습관 체크, 1·2·3단계 선물 상자, 옥상 새 모이 주기(+10✦)</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [꾸미기 → 상점 열기]에서 새 가구·반려동물·정원 아이템 열기</div>
       </div>
 
       <div class="card" style="margin:0;">
@@ -49,8 +53,7 @@ export function openResourceGuideModal() {
 
       <div class="card soft-green" style="margin:0;">
         <div class="card-title">🔒 잠긴 아이템 해금 진척도</div>
-        <div class="row-sub" style="margin-top:4px;">조건을 채우면 [상점]의 잠긴 아이템이 열리고, 1F 선물 상자에서도 깜짝 획득할 수 있어요!</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
           <span class="pill pill-amber">🪟 불 켜진 날 ${st.days}일</span>
           <span class="pill pill-blue">💧 물 주기 ${st.water}회</span>
           <span class="pill pill-accent">✓ 습관 체크 ${st.habits}회</span>
@@ -67,9 +70,9 @@ export function renderElevatorModal(ctx, onGoFloor) {
   const body = document.getElementById('elevatorBody');
   const enabled = FLOOR_ORDER.filter(isFloorEnabled);
   body.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;background:var(--surface-soft);padding:8px 10px;border-radius:13px;">
-      <img class="mascot-pop" style="width:72px;height:72px;" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
-      <div class="row-sub">가고 싶은 층을 누르면 엘리베이터로 바로 이동해요!</div>
+    <div class="modal-hero-banner" style="background:var(--surface-soft);">
+      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
+      <div class="hero-copy">가고 싶은 층을 톡 누르면 엘리베이터로 바로 이동해요!</div>
     </div>
     <div class="elev-grid">
       ${enabled.map(id => {
@@ -97,9 +100,9 @@ export function openGuideModal(ctx, onGoFloor) {
   document.getElementById('guideModalTitle').textContent = '🗺️ 우리 집 층별 안내도';
   const body = document.getElementById('guideBody');
   body.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;background:var(--amber-soft);padding:10px 12px;border-radius:14px;">
+    <div class="modal-hero-banner">
       <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
-      <div style="font-size:0.88rem;font-weight:700;">건강한 습관은 한 번에 다 하지 않고 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순서로 불을 켜면 가장 오래 가요!</div>
+      <div class="hero-copy">건강한 습관은 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순으로 불을 켜면 가장 오래 가요!</div>
     </div>
     <button class="btn btn-soft" id="guideToResBtn" type="button">💡 코인 · 물방울 · 씨앗 & 잠긴 아이템 해금 안내 보기</button>
     <div class="list">
@@ -109,7 +112,7 @@ export function openGuideModal(ctx, onGoFloor) {
         const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
         return `
           <div class="todo-row">
-            ${badgeImgHtml(f, 40)}
+            ${badgeImgHtml(f, 38)}
             <div class="row-main"><div class="row-title">${dNum} ${esc(lbl.name)}</div><div class="row-sub">${esc(f.tipKo)}</div></div>
             <button class="btn btn-soft btn-sm" data-guide-go="${id}" type="button">이동</button>
           </div>`;
@@ -129,12 +132,9 @@ export function openFloorTutorial(floorId) {
   document.getElementById('guideModalTitle').textContent = `${dNum} ${f.ko} 안내`;
   const body = document.getElementById('guideBody');
   body.innerHTML = `
-    <div style="display:flex;align-items:center;gap:12px;">
+    <div class="modal-hero-banner">
       <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
-      <div>
-        <div style="font-weight:900;font-size:1.04rem;margin-bottom:4px;">${f.icon} ${esc(f.ko)}에 오신 걸 환영해요!</div>
-        <div style="font-size:0.9rem;">${esc(f.tipKo)}</div>
-      </div>
+      <div class="hero-copy">${f.icon} ${esc(f.ko)}에 잘 왔어!<div class="row-sub" style="margin-top:3px;font-weight:600;">${esc(f.tipKo)}</div></div>
     </div>
     <div class="card soft-green" style="margin:0;">
       <div style="font-size:0.9rem;"><b>① 오늘 딱 이것만:</b> ${esc(f.actKo)}</div>
@@ -148,6 +148,238 @@ export function openFloorTutorial(floorId) {
   openModal('guideModal');
 }
 
+// ===== 확장 플래너 통합 센터 (인생 이벤트 · 목표/버킷리스트 · 학습 플래너) =====
+export function openPlannerHubModal(initialTab = 'life', onRefresh, toast) {
+  let tab = initialTab || 'life';
+  let selTpl = 'travel';
+  const body = document.getElementById('editorBody');
+
+  function draw() {
+    document.getElementById('editorModalTitle').textContent = '🧭 확장 플래너 센터';
+    const tabsHtml = `
+      <div class="seg">
+        <button class="seg-btn ${tab === 'life' ? 'active' : ''}" data-ptab="life" type="button">✈️ 인생 이벤트</button>
+        <button class="seg-btn ${tab === 'goal' ? 'active' : ''}" data-ptab="goal" type="button">🌟 목표·버킷</button>
+        <button class="seg-btn ${tab === 'study' ? 'active' : ''}" data-ptab="study" type="button">📚 학습 플래너</button>
+      </div>`;
+
+    if (tab === 'life') {
+      const tpls = Object.values(LIFE_PLANNER_TEMPLATES);
+      const list = store.lifePlanners || [];
+      body.innerHTML = `${tabsHtml}
+        <div class="card soft-green" style="margin:0;">
+          <div class="card-title" style="margin-bottom:6px;">✨ 굵직한 인생 준비 선택해 시작하기</div>
+          <div class="choice-grid" style="margin-bottom:8px;">
+            ${tpls.map(t => `
+              <button class="choice-card compact ${selTpl === t.id ? 'selected' : ''}" data-pick-ltpl="${t.id}" type="button">
+                <b>${t.icon} ${esc(t.ko)}</b>
+                <div class="row-sub" style="font-size:0.76rem;">${esc(t.desc)}</div>
+              </button>`).join('')}
+          </div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <input class="input" id="lpTitleIn" placeholder="이름 (예: 제주 가족여행, 40평 이사)" />
+            <input class="input" id="lpDateIn" type="date" title="목표 날짜(선택)" />
+          </div>
+          <div class="inline-add">
+            <input class="input" id="lpBudgetIn" placeholder="예산 메모 (선택 · 예: 200만원)" />
+            <button class="btn btn-primary btn-sm" id="createLifeBtn" type="button">+ 플래너 만들기</button>
+          </div>
+        </div>
+
+        <div class="list">
+          ${list.length ? list.map(pl => {
+            const tpl = LIFE_PLANNER_TEMPLATES[pl.templateId] || LIFE_PLANNER_TEMPLATES.travel;
+            const done = (pl.steps || []).filter(s => s.done).length;
+            const total = (pl.steps || []).length || 1;
+            const pct = Math.round((done / total) * 100);
+            const dd = calcDDay(pl.targetDate);
+            return `
+              <div class="study-plan-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div style="font-weight:900;">${tpl.icon} ${esc(pl.title)} ${dd ? `<span class="dday-badge">${dd}</span>` : ''}</div>
+                  <div style="display:flex;gap:5px;align-items:center;">
+                    <span class="pill pill-accent">${done}/${total} (${pct}%)</span>
+                    <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-del-lp="${pl.id}" type="button">×</button>
+                  </div>
+                </div>
+                ${pl.budget ? `<div class="row-sub" style="margin:0;">💰 예산: ${esc(pl.budget)}</div>` : ''}
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+                <div class="list" style="gap:4px;">
+                  ${(pl.steps || []).map(st => `
+                    <div class="milestone-row ${st.done ? 'done' : ''}">
+                      <button class="status-box" style="width:26px;height:26px;border-radius:7px;font-size:0.82rem;${st.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-lstep="${pl.id}:${st.id}" type="button">${st.done ? '✓' : ''}</button>
+                      <div class="row-main"><div class="row-title" style="font-size:0.86rem;">${esc(st.text)}</div></div>
+                      <button class="btn btn-soft btn-sm" style="padding:2px 6px;" data-del-lstep="${pl.id}:${st.id}" type="button">×</button>
+                    </div>`).join('')}
+                </div>
+                <div class="inline-add">
+                  <input class="input" data-lstep-in="${pl.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="세부 준비 단계 계속 추가하기" />
+                  <button class="btn btn-soft btn-sm" data-add-lstep="${pl.id}" type="button">+ 단계</button>
+                </div>
+              </div>`;
+          }).join('') : `<div class="empty">위에서 여행·결혼·이사·사업 중 하나를 골라 나만의 준비 플래너를 만들어 보세요.</div>`}
+        </div>`;
+    } else if (tab === 'goal') {
+      const list = store.goalPlanners || [];
+      body.innerHTML = `${tabsHtml}
+        <div class="card soft-green" style="margin:0;">
+          <div class="card-title" style="margin-bottom:6px;">🌟 목표 · 버킷리스트를 실행 단계로 구체화하기</div>
+          <div class="chip-bar" style="margin-bottom:8px;">
+            ${GOAL_BUCKET_TEMPLATES.map(t => `<button class="chip" data-pick-gtpl="${esc(t.cat)}||${esc(t.title)}" type="button">+ ${esc(t.title)}</button>`).join('')}
+          </div>
+          <div class="inline-add">
+            <select class="input" id="gpCatIn" style="width:116px;flex-shrink:0;">
+              <option value="버킷리스트">버킷리스트</option>
+              <option value="성장 목표">성장 목표</option>
+              <option value="여행 버킷">여행 버킷</option>
+              <option value="공간 목표">공간 목표</option>
+              <option value="경제 목표">경제 목표</option>
+            </select>
+            <input class="input" id="gpTitleIn" placeholder="이루고 싶은 목표·버킷리스트 적기" />
+            <button class="btn btn-primary btn-sm" id="addGoalBtn" type="button">추가</button>
+          </div>
+        </div>
+
+        <div class="list">
+          ${list.length ? list.map(g => {
+            const done = (g.steps || []).filter(s => s.done).length;
+            const total = (g.steps || []).length || 1;
+            const pct = Math.round((done / total) * 100);
+            return `
+              <div class="study-plan-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <div style="font-weight:900;"><span class="pill pill-amber" style="margin-right:4px;">${esc(g.cat)}</span>${esc(g.title)}</div>
+                  <div style="display:flex;gap:5px;align-items:center;">
+                    <span class="pill pill-accent">${done}/${total} (${pct}%)</span>
+                    <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-del-gp="${g.id}" type="button">×</button>
+                  </div>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+                <div class="list" style="gap:4px;">
+                  ${(g.steps || []).map(st => `
+                    <div class="milestone-row ${st.done ? 'done' : ''}">
+                      <button class="status-box" style="width:26px;height:26px;border-radius:7px;font-size:0.82rem;${st.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-gstep="${g.id}:${st.id}" type="button">${st.done ? '✓' : ''}</button>
+                      <div class="row-main"><div class="row-title" style="font-size:0.86rem;">${esc(st.text)}</div></div>
+                      <button class="btn btn-soft btn-sm" style="padding:2px 6px;" data-del-gstep="${g.id}:${st.id}" type="button">×</button>
+                    </div>`).join('')}
+                </div>
+                <div class="inline-add">
+                  <input class="input" data-gstep-in="${g.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="다음 실행 단계를 계속 쪼개서 추가하기" />
+                  <button class="btn btn-soft btn-sm" data-add-gstep="${g.id}" type="button">+ 단계</button>
+                </div>
+              </div>`;
+          }).join('') : `<div class="empty">위 추천 칩을 누르거나 나만의 목표를 적어 단계별 플래너를 시작해 보세요.</div>`}
+        </div>`;
+    } else {
+      const owners = [{ id: 'self', name: '나 (공부·시험)' }, ...(store.config.children || []).map(c => ({ id: c.id, name: `아이 · ${c.name}` }))];
+      const plans = store.studyPlans || [];
+      body.innerHTML = `${tabsHtml}
+        <div class="card soft-green" style="margin:0;">
+          <div class="card-title" style="margin-bottom:6px;">📚 나 & 아이들 학습 플래너 한곳에서 추가</div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <select class="input" id="msOwnerIn">
+              ${owners.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}
+            </select>
+            <input class="input" id="msSubIn" placeholder="과목·교재명 (예: 회계학, 영어)" />
+          </div>
+          <div class="inline-add">
+            <input class="input" id="msDateIn" type="date" title="시험·목표일(선택)" />
+            <input class="input" id="msRoundsIn" type="number" min="1" max="20" value="3" style="width:74px;flex-shrink:0;" title="목표 회독" />
+            <button class="btn btn-primary btn-sm" id="msAddBtn" type="button">+ 과목 추가</button>
+          </div>
+        </div>
+        <div class="list">
+          ${plans.length ? plans.map(p => {
+            const ownerName = owners.find(o => o.id === p.ownerId)?.name || '나';
+            const dd = calcDDay(p.examDate);
+            const pct = Math.round(((p.doneRounds || 0) / Math.max(1, p.targetRounds || 1)) * 100);
+            return `
+              <div class="study-plan-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div style="font-weight:900;"><span class="pill pill-blue" style="margin-right:4px;">${esc(ownerName)}</span>${esc(p.subject)} ${dd ? `<span class="dday-badge">${dd}</span>` : ''}</div>
+                  <div style="display:flex;gap:5px;">
+                    <button class="btn btn-primary btn-sm" style="padding:3px 8px;" data-m-step-round="${p.id}" type="button">${p.doneRounds}/${p.targetRounds}회독 +1</button>
+                    <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-m-del-sp="${p.id}" type="button">×</button>
+                  </div>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+                <div class="list" style="gap:4px;">
+                  ${(p.tasks || []).map(t => `
+                    <div class="milestone-row ${t.done ? 'done' : ''}">
+                      <button class="status-box" style="width:26px;height:26px;border-radius:7px;font-size:0.82rem;${t.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-m-toggle-st="${p.id}:${t.id}" type="button">${t.done ? '✓' : ''}</button>
+                      <div class="row-main"><div class="row-title" style="font-size:0.86rem;">${esc(t.text)}</div></div>
+                      <button class="btn btn-soft btn-sm" style="padding:2px 6px;" data-m-del-st="${p.id}:${t.id}" type="button">×</button>
+                    </div>`).join('')}
+                </div>
+                <div class="inline-add">
+                  <input class="input" data-m-st-in="${p.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="세부 공부 항목 추가" />
+                  <button class="btn btn-soft btn-sm" data-m-add-st="${p.id}" type="button">+ 할 일</button>
+                </div>
+              </div>`;
+          }).join('') : `<div class="empty">위에서 나 또는 아이의 학습 과목을 추가해 보세요. (공부방·아이방과 실시간 연동돼요!)</div>`}
+        </div>`;
+    }
+
+    body.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { tab = b.dataset.ptab; draw(); });
+    body.querySelectorAll('[data-pick-ltpl]').forEach(b => b.onclick = () => { selTpl = b.dataset.pickLtpl; draw(); });
+    body.querySelector('#createLifeBtn')?.addEventListener('click', () => {
+      createLifePlanner(selTpl, body.querySelector('#lpTitleIn').value, body.querySelector('#lpDateIn').value, body.querySelector('#lpBudgetIn').value);
+      if (toast) toast('새 인생 플래너를 만들었어요!');
+      onRefresh(); draw();
+    });
+    body.querySelectorAll('[data-toggle-lstep]').forEach(b => b.onclick = () => { const [pid, sid] = b.dataset.toggleLstep.split(':'); toggleLifeStep(pid, sid); onRefresh(); draw(); });
+    body.querySelectorAll('[data-del-lstep]').forEach(b => b.onclick = () => { const [pid, sid] = b.dataset.delLstep.split(':'); deleteLifeStep(pid, sid); onRefresh(); draw(); });
+    body.querySelectorAll('[data-add-lstep]').forEach(b => b.onclick = () => {
+      const pid = b.dataset.addLstep;
+      const v = body.querySelector(`[data-lstep-in="${pid}"]`)?.value || '';
+      if (!v.trim()) return;
+      addLifeStep(pid, v); onRefresh(); draw();
+    });
+    body.querySelectorAll('[data-del-lp]').forEach(b => b.onclick = () => { if (confirm('이 플래너를 삭제할까요?')) { deleteLifePlanner(b.dataset.delLp); onRefresh(); draw(); } });
+
+    body.querySelectorAll('[data-pick-gtpl]').forEach(b => b.onclick = () => {
+      const [cat, title] = b.dataset.pickGtpl.split('||');
+      addGoalPlanner({ cat, title });
+      if (toast) toast('목표 플래너가 추가되었어요!');
+      onRefresh(); draw();
+    });
+    body.querySelector('#addGoalBtn')?.addEventListener('click', () => {
+      const title = body.querySelector('#gpTitleIn').value.trim(); if (!title) return;
+      addGoalPlanner({ cat: body.querySelector('#gpCatIn').value, title });
+      onRefresh(); draw();
+    });
+    body.querySelectorAll('[data-toggle-gstep]').forEach(b => b.onclick = () => { const [gid, sid] = b.dataset.toggleGstep.split(':'); toggleGoalStep(gid, sid); onRefresh(); draw(); });
+    body.querySelectorAll('[data-del-gstep]').forEach(b => b.onclick = () => { const [gid, sid] = b.dataset.delGstep.split(':'); deleteGoalStep(gid, sid); onRefresh(); draw(); });
+    body.querySelectorAll('[data-add-gstep]').forEach(b => b.onclick = () => {
+      const gid = b.dataset.addGstep;
+      const v = body.querySelector(`[data-gstep-in="${gid}"]`)?.value || '';
+      if (!v.trim()) return;
+      addGoalStep(gid, v); onRefresh(); draw();
+    });
+    body.querySelectorAll('[data-del-gp]').forEach(b => b.onclick = () => { if (confirm('이 목표를 삭제할까요?')) { deleteGoalPlanner(b.dataset.delGp); onRefresh(); draw(); } });
+
+    body.querySelector('#msAddBtn')?.addEventListener('click', () => {
+      const sub = body.querySelector('#msSubIn').value.trim(); if (!sub) return;
+      addStudyPlan({ ownerId: body.querySelector('#msOwnerIn').value, subject: sub, examDate: body.querySelector('#msDateIn').value, targetRounds: body.querySelector('#msRoundsIn').value });
+      onRefresh(); draw();
+    });
+    body.querySelectorAll('[data-m-step-round]').forEach(b => b.onclick = () => { stepStudyRound(b.dataset.mStepRound); onRefresh(); draw(); });
+    body.querySelectorAll('[data-m-del-sp]').forEach(b => b.onclick = () => { deleteStudyPlan(b.dataset.mDelSp); onRefresh(); draw(); });
+    body.querySelectorAll('[data-m-toggle-st]').forEach(b => b.onclick = () => { const [pid, tid] = b.dataset.mToggleSt.split(':'); toggleStudyTask(pid, tid); onRefresh(); draw(); });
+    body.querySelectorAll('[data-m-del-st]').forEach(b => b.onclick = () => { const [pid, tid] = b.dataset.mDelSt.split(':'); deleteStudyTask(pid, tid); onRefresh(); draw(); });
+    body.querySelectorAll('[data-m-add-st]').forEach(b => b.onclick = () => {
+      const pid = b.dataset.mAddSt;
+      const v = body.querySelector(`[data-m-st-in="${pid}"]`)?.value || '';
+      if (!v.trim()) return;
+      addStudyTask(pid, v); onRefresh(); draw();
+    });
+  }
+
+  draw();
+  openModal('editorModal');
+}
+
+// ===== 우편함: 중복 제거 & 모든 층 균형 맞춤 통합 분석 (진단 먼저 → 맨 아래 제안) =====
 export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
@@ -156,16 +388,66 @@ export function openReportModal(initialDays = 7, onRefresh) {
 
   let daysCount = initialDays;
   let sortMode = 'floor';
-  let expandedFloors = new Set();
+  let expandAll = false;
+  let expandedFloors = new Set(['7F', '9F']);
 
   const body = document.getElementById('guideBody');
+
+  function renderFloorExtraHtml(s) {
+    const ex = s.extra || {};
+    if (ex.kind === 'money' && ex.spendingProfile) {
+      const sp = ex.spendingProfile;
+      const topCats = ex.topCats || [];
+      return `
+        <div style="margin-top:4px;">
+          <span class="pill pill-blue" style="margin-bottom:4px;">${esc(sp.type)}</span>
+          ${sp.totalSpend > 0 ? `
+            <div class="spend-split-bar" title="만족 / 필요 / 아쉬움 비율">
+              <div class="spend-seg-good" style="width:${sp.goodPct}%;"></div>
+              <div class="spend-seg-need" style="width:${sp.needPct}%;"></div>
+              <div class="spend-seg-meh" style="width:${sp.mehPct}%;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--text-muted);margin-bottom:5px;">
+              <span>😊 만족 ${sp.goodPct}%</span><span>✓ 필요 ${sp.needPct}%</span><span>😅 아쉬움 ${sp.mehPct}%</span>
+            </div>` : ''}
+          ${topCats.length ? topCats.map(([cid, amt]) => {
+            const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
+            const pct = sp.totalSpend ? Math.round((amt / sp.totalSpend) * 100) : 0;
+            return `<div style="font-size:0.78rem;display:flex;justify-content:space-between;margin-top:2px;"><span>${c.icon} ${c.ko}</span><b>${amt.toLocaleString()}원 (${pct}%)</b></div>`;
+          }).join('') : ''}
+        </div>`;
+    }
+    if (ex.kind === 'kids' && ex.kidTotals) {
+      return `
+        <div style="margin-top:4px;">
+          <div class="row-sub" style="margin:0 0 5px;font-size:0.76rem;">아이와 하루 동안 챙긴 4가지 핵심 영역(건강·공부·예체능·대화) 도장 집계예요.</div>
+          <div class="choice-grid-4">
+            ${KID_PILLARS.map(p => `<div class="pill ${p.cls}" style="justify-content:center;padding:4px 6px;font-size:0.76rem;">${p.icon} ${p.ko} ${ex.kidTotals[p.id] || 0}회</div>`).join('')}
+          </div>
+        </div>`;
+    }
+    if (ex.kind === 'health') {
+      return `
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+          <span class="pill">3천보 ${ex.walkT1 || 0}일</span>
+          <span class="pill pill-blue">6천보 ${ex.walkT2 || 0}일</span>
+          <span class="pill pill-accent">만보 ${ex.manboDays || 0}일</span>
+        </div>`;
+    }
+    if (ex.kind === 'mind' && ((ex.posStamps || 0) + (ex.heavyStamps || 0) > 0)) {
+      return `
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+          <span class="pill pill-accent">😊 평온·감사 우표 ${ex.posStamps}통</span>
+          <span class="pill pill-rose">🌧️ 지침·속상 우표 ${ex.heavyStamps}통</span>
+        </div>`;
+    }
+    return '';
+  }
 
   function draw() {
     const rep = getPeriodReport(daysCount);
     const best = FLOOR_MAP[rep.bestFloor] || FLOOR_MAP['3F'];
     const bestNum = displayFloorNum(rep.bestFloor);
-    const sp = rep.spendingProfile;
-
     const litPct = Math.round((rep.litDays / daysCount) * 100);
     const deltaBadge = rep.litDelta > 0
       ? `<span class="pill pill-accent">▲ 직전 대비 +${rep.litDelta}일</span>`
@@ -185,10 +467,10 @@ export function openReportModal(initialDays = 7, onRefresh) {
         <button class="seg-btn ${daysCount === 30 ? 'active' : ''}" data-rep-days="30" type="button">최근 30일 (월간)</button>
       </div>
 
-      <div style="display:flex;align-items:center;gap:12px;background:var(--amber-soft);padding:12px;border-radius:14px;">
+      <div class="modal-hero-banner">
         <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
-        <div style="font-size:0.9rem;flex:1;">
-          <div><b>최근 ${daysCount}일 중 ${rep.litDays}일 (${litPct}%)</b> 불이 켜졌어요!</div>
+        <div class="hero-copy">
+          <div>최근 ${daysCount}일 중 <b>${rep.litDays}일 (${litPct}%)</b> 불이 켜졌어요!</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
             ${deltaBadge}
             <span class="pill pill-amber">👑 ${bestNum} ${esc(best.ko)}</span>
@@ -217,49 +499,14 @@ export function openReportModal(initialDays = 7, onRefresh) {
         </div>
       </div>
 
-      ${isFloorEnabled('7F') ? `
-        <div class="card" style="margin:0;">
-          <div class="card-head" style="margin-bottom:6px;">
-            <div class="card-title">🪐 ${displayFloorNum('7F')} 소비 성향 분석</div>
-            <span class="pill pill-blue">${esc(sp.type)}</span>
-          </div>
-          <div style="font-size:0.88rem;font-weight:700;margin-bottom:4px;">${esc(sp.summary)}</div>
-          <div class="row-sub">
-            총 <b>${sp.totalSpend.toLocaleString()}원</b> (${sp.txCount}건 · 1회 평균 ${sp.avgPerTx.toLocaleString()}원) · 무지출 <b>${sp.noSpendDays}일</b>
-          </div>
-
-          ${sp.totalSpend > 0 ? `
-            <div class="spend-split-bar" title="만족 / 필요 / 아쉬움 비율">
-              <div class="spend-seg-good" style="width:${sp.goodPct}%;"></div>
-              <div class="spend-seg-need" style="width:${sp.needPct}%;"></div>
-              <div class="spend-seg-meh" style="width:${sp.mehPct}%;"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">
-              <span>😊 만족 ${sp.goodPct}%</span>
-              <span>✓ 필요 ${sp.needPct}%</span>
-              <span>😅 아쉬움 ${sp.mehPct}%</span>
-            </div>` : ''}
-
-          ${rep.topCats.length ? `
-            <div style="margin-bottom:8px;">
-              ${rep.topCats.map(([cid, amt]) => {
-                const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
-                const pct = sp.totalSpend ? Math.round((amt / sp.totalSpend) * 100) : 0;
-                return `<div style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;"><span>${c.icon} ${c.ko}</span><span>${amt.toLocaleString()}원 (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div></div>`;
-              }).join('')}
-            </div>` : ''}
-
-          <div class="list" style="gap:5px;">
-            ${sp.advice.map(a => `<div class="rep-advice-line" style="font-size:0.83rem;">🌱 다음 한 걸음: ${esc(a)}</div>`).join('')}
-          </div>
-        </div>` : ''}
-
+      <!-- 중복 없이 모든 층별 맞춤 분석을 한곳에 통합 -->
       <div class="card" style="margin:0;">
         <div class="card-head" style="margin-bottom:6px;">
-          <div class="card-title">📊 층별 상세 분석 (톡 눌러 펼치기)</div>
-          <div style="display:flex;gap:4px;">
+          <div class="card-title">📊 층별 맞춤 분석</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
             <button class="chip ${sortMode === 'floor' ? 'active' : ''}" data-rep-sort="floor" type="button">층 순서</button>
             <button class="chip ${sortMode === 'rank' ? 'active' : ''}" data-rep-sort="rank" type="button">활동 순</button>
+            <button class="chip" id="repToggleAllBtn" type="button">${expandAll ? '모두 접기' : '모두 펼치기'}</button>
           </div>
         </div>
         <div class="list">
@@ -267,7 +514,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
             const f = FLOOR_MAP[s.fid] || FLOOR_MAP['1F'];
             const dNum = displayFloorNum(s.fid);
             const lbl = floorLabel(s.fid, 'ko', store.config.devotionOn);
-            const isOpen = expandedFloors.has(s.fid);
+            const isOpen = expandAll || expandedFloors.has(s.fid);
             return `
               <div class="rep-floor-row clickable" data-rep-toggle-floor="${s.fid}">
                 <div class="rep-floor-head">
@@ -285,6 +532,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
                 <div class="rep-floor-detail">${esc(s.detail)}</div>
                 ${isOpen ? `
                   <div class="rep-deep-box">
+                    ${renderFloorExtraHtml(s)}
                     <div><b>🔍 층층이의 관찰:</b> ${esc(s.analysis)}</div>
                     <div class="rep-advice-line">🌱 다음 한 걸음: ${esc(s.nextStep)}</div>
                   </div>` : ''}
@@ -292,14 +540,6 @@ export function openReportModal(initialDays = 7, onRefresh) {
           }).join('')}
         </div>
       </div>
-
-      ${isFloorEnabled('9F') ? `
-        <div class="card" style="margin:0;">
-          <div class="card-title" style="margin-bottom:6px;">🧒 ${displayFloorNum('9F')} 아이방 4대 영역 도장</div>
-          <div class="choice-grid-4">
-            ${KID_PILLARS.map(p => `<div class="pill ${p.cls}" style="justify-content:center;padding:6px;">${p.icon} ${p.ko} ${rep.kidTotals[p.id] || 0}회</div>`).join('')}
-          </div>
-        </div>` : ''}
 
       ${rep.warmLetter ? `
         <div class="card soft-green" style="margin:0;">
@@ -321,10 +561,14 @@ export function openReportModal(initialDays = 7, onRefresh) {
 
     body.querySelectorAll('[data-rep-days]').forEach(b => { b.onclick = () => { daysCount = Number(b.dataset.repDays); draw(); }; });
     body.querySelectorAll('[data-rep-sort]').forEach(b => { b.onclick = () => { sortMode = b.dataset.repSort; draw(); }; });
+    body.querySelector('#repToggleAllBtn')?.addEventListener('click', () => { expandAll = !expandAll; if (!expandAll) expandedFloors.clear(); draw(); });
     body.querySelectorAll('[data-rep-toggle-floor]').forEach(el => {
       el.onclick = () => {
         const fid = el.dataset.repToggleFloor;
-        if (expandedFloors.has(fid)) expandedFloors.delete(fid);
+        if (expandAll) {
+          expandAll = false;
+          expandedFloors = new Set(rep.floorStats.map(x => x.fid).filter(x => x !== fid));
+        } else if (expandedFloors.has(fid)) expandedFloors.delete(fid);
         else expandedFloors.add(fid);
         draw();
       };
@@ -338,10 +582,11 @@ export function openReportModal(initialDays = 7, onRefresh) {
 
 export function openOnboardingModal(onDone) {
   const ob = {
-    step: 1, fontScale: store.config.fontScale || 'md', simpleMode: Boolean(store.config.simpleMode),
+    step: 1, fontScale: store.config.fontScale || 'md', fontFamily: store.config.fontFamily || 'dodum',
+    simpleMode: Boolean(store.config.simpleMode),
     enabledFloors: [...FLOOR_ORDER],
     devotionOn: Boolean(store.config.devotionOn), kidsCount: store.config.children?.length || 1,
-    houseMood: store.config.houseMood || 'french_wood', hobbies: [...(store.config.hobbies || ['독서', '음악 감상'])],
+    houseMood: store.config.houseMood || 'french_wood', hobbies: [...(store.config.hobbies || ['카페 가서 책 읽기', '하고 싶은 거 하기'])],
     readingGenres: [...(store.config.readingGenres || ['essay', 'health'])]
   };
   const body = document.getElementById('onboardingBody');
@@ -349,15 +594,22 @@ export function openOnboardingModal(onDone) {
   function draw() {
     if (ob.step === 1) {
       body.innerHTML = `
-        <div style="display:flex;align-items:center;gap:10px;">
+        <div class="modal-hero-banner">
           <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
-          <div><b>1/4 · 화면 글자 크기를 골라주세요</b><div class="row-sub">누르는 즉시 크기를 미리 볼 수 있고, 설정에서 언제든 바꿀 수 있어요.</div></div>
+          <div class="hero-copy">1/4 · 따뜻한 글씨체와 크기를 골라주세요<div class="row-sub" style="font-weight:600;">누르는 즉시 화면에 반영돼요.</div></div>
         </div>
-        <div class="choice-stack">
-          <button class="choice-card ${ob.fontScale === 'sm' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="sm:0" type="button"><b>작게</b><div class="row-sub">한 화면에 여러 기록을 넉넉히 표시</div></button>
-          <button class="choice-card ${ob.fontScale === 'md' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="md:0" type="button"><b>보통 (추천)</b><div class="row-sub">편안한 글자 크기 · 체크와 글쓰기 모두 사용</div></button>
-          <button class="choice-card ${ob.fontScale === 'lg' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="lg:0" type="button"><b>크게</b><div class="row-sub">시원하게 읽기 좋은 큼직한 글자</div></button>
-          <button class="choice-card ${ob.fontScale === 'xl' || ob.simpleMode ? 'selected' : ''}" data-ob-view="xl:1" type="button"><b>아주 크게 (간편 모드)</b><div class="row-sub">아주 큰 글자 · 버튼 체크 위주로 단순하게</div></button>
+        <div class="form-group"><label>따뜻한 감성 글씨체 (4종)</label>
+          <div class="choice-grid">
+            ${FONT_OPTIONS.map(fn => `<button class="choice-card compact ${ob.fontFamily === fn.id ? 'selected' : ''}" data-ob-font="${fn.id}" type="button"><b>${esc(fn.ko)}</b><div class="row-sub">${esc(fn.desc)}</div></button>`).join('')}
+          </div>
+        </div>
+        <div class="form-group"><label>화면 글자 크기</label>
+          <div class="choice-grid">
+            <button class="choice-card compact ${ob.fontScale === 'sm' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="sm:0" type="button"><b>작게</b></button>
+            <button class="choice-card compact ${ob.fontScale === 'md' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="md:0" type="button"><b>보통 (추천)</b></button>
+            <button class="choice-card compact ${ob.fontScale === 'lg' && !ob.simpleMode ? 'selected' : ''}" data-ob-view="lg:0" type="button"><b>크게</b></button>
+            <button class="choice-card compact ${ob.fontScale === 'xl' || ob.simpleMode ? 'selected' : ''}" data-ob-view="xl:1" type="button"><b>아주 크게 (간편)</b></button>
+          </div>
         </div>
         <button class="btn btn-primary" id="obNext" type="button">다음 →</button>`;
     } else if (ob.step === 2) {
@@ -373,8 +625,8 @@ export function openOnboardingModal(onDone) {
           <button class="choice-card ${ob.devotionOn ? 'selected' : ''}" data-ob-dev="1" type="button"><b>🙏 2F 말씀 · 기도 ${ob.devotionOn ? '✓' : ''}</b><div class="row-sub">2층 마음방 안에 함께 열기</div></button>
         </div>
         ${ob.enabledFloors.includes('9F') ? `
-          <div class="form-group"><label>아이방 인원 수</label>
-            <div class="choice-grid-3">${[1, 2, 3].map(n => `<button class="choice-card compact ${ob.kidsCount === n ? 'selected' : ''}" data-ob-kids="${n}" type="button">${n}명</button>`).join('')}</div>
+          <div class="form-group"><label>아이방 인원 수 (최대 4명)</label>
+            <div class="choice-grid-4">${[1, 2, 3, 4].map(n => `<button class="choice-card compact ${ob.kidsCount === n ? 'selected' : ''}" data-ob-kids="${n}" type="button">${n}명</button>`).join('')}</div>
           </div>` : ''}
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else if (ob.step === 3) {
@@ -384,7 +636,7 @@ export function openOnboardingModal(onDone) {
           <div class="todo-row"><span style="font-size:1.5rem;">✦</span><div class="row-main"><div class="row-title">별빛 코인</div><div class="row-sub">습관 체크·선물 상자로 모아 [상점]에서 새 아이템을 열어요.</div></div></div>
           <div class="todo-row"><span style="font-size:1.5rem;">💧</span><div class="row-main"><div class="row-title">물방울</div><div class="row-sub">건강방·마음방 체크로 모아 화분과 옥상 정원에 물을 줘요.</div></div></div>
           <div class="todo-row"><span style="font-size:1.5rem;">🌱</span><div class="row-main"><div class="row-title">씨앗</div><div class="row-sub">살림·아이·알뜰·공부·취미방 체크로 모아 옥상 새 친구에게 모이를 줘요.</div></div></div>
-          <div class="todo-row"><span style="font-size:1.5rem;">🔒</span><div class="row-main"><div class="row-title">잠긴 아이템 해금</div><div class="row-sub">불 켜진 날·물 주기·습관 횟수를 채우면 잠긴 아이템이 하나씩 열려요!</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">🧭</span><div class="row-main"><div class="row-title">확장 플래너</div><div class="row-sub">여행·결혼·이사·사업, 목표/버킷리스트, 학습 플래너까지 함께 관리해요.</div></div></div>
         </div>
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else {
@@ -403,6 +655,11 @@ export function openOnboardingModal(onDone) {
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obFinish" type="button">🏠 입주 완료!</button></div>`;
     }
 
+    body.querySelectorAll('[data-ob-font]').forEach(b => b.onclick = () => {
+      ob.fontFamily = b.dataset.obFont;
+      document.documentElement.setAttribute('data-font', ob.fontFamily);
+      draw();
+    });
     body.querySelectorAll('[data-ob-view]').forEach(b => b.onclick = () => {
       const [fs, sm] = b.dataset.obView.split(':');
       ob.fontScale = fs; ob.simpleMode = sm === '1';
@@ -427,17 +684,20 @@ export function openOnboardingModal(onDone) {
     body.querySelector('#obPrev')?.addEventListener('click', () => { ob.step--; draw(); });
     body.querySelector('#obNext')?.addEventListener('click', () => { ob.step++; draw(); });
     body.querySelector('#obFinish')?.addEventListener('click', () => {
-      const children = ob.enabledFloors.includes('9F') ? Array.from({ length: Math.max(1, ob.kidsCount) }, (_, i) => ({ id: `k${i + 1}`, name: i === 0 ? '첫째' : i === 1 ? '둘째' : '셋째' })) : [];
+      const names = ['첫째', '둘째', '셋째', '넷째'];
+      const children = ob.enabledFloors.includes('9F') ? Array.from({ length: Math.max(1, ob.kidsCount) }, (_, i) => ({ id: `k${i + 1}`, name: names[i] || `아이${i + 1}` })) : [];
       const preset = buildPreset({ ...ob, children });
       store.config = { ...store.config, ...preset.config, onboarded: true };
       if (!store.routines.length) store.routines = preset.routines;
       else store.config.enabledFloors.forEach(ensureDefaultRoutines);
       try {
         localStorage.setItem('layer_day_fontscale', ob.fontScale);
+        localStorage.setItem('layer_day_font', ob.fontFamily);
         localStorage.setItem('layer_day_simple', ob.simpleMode ? '1' : '0');
         localStorage.setItem('layer_day_mood', ob.houseMood);
       } catch {}
       document.documentElement.setAttribute('data-fontscale', ob.fontScale);
+      document.documentElement.setAttribute('data-font', ob.fontFamily);
       document.documentElement.setAttribute('data-simple', ob.simpleMode ? '1' : '0');
       document.documentElement.setAttribute('data-mood', ob.houseMood);
       saveConfig({ immediate: true });
@@ -466,7 +726,8 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
     if (tab === 'floors') {
       const baseFloors = FLOORS.filter(f => f.alwaysOn);
       const optFloors = FLOORS.filter(f => !f.alwaysOn);
-      const kidsCnt = store.config.children?.length || 1;
+      const kids = store.config.children?.length ? store.config.children : [{ id: 'k1', name: '첫째' }];
+      const kidsCnt = kids.length;
       const rowHtml = (f) => {
         const on = isFloorEnabled(f.id);
         const floorTag = on ? displayFloorNum(f.id) : '꺼짐';
@@ -483,9 +744,12 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
         } else if (f.id === '9F' && on) {
           sub = `
             <div class="todo-row sub-setting-row" style="flex-wrap:wrap;">
-              <div class="row-main"><div class="row-title">↳ 🧒 ${floorTag} 아이방 인원 수</div></div>
-              <div style="display:flex;gap:5px;">
-                ${[1, 2, 3].map(n => `<button class="btn ${kidsCnt === n ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:4px 9px;" data-set-kids="${n}" type="button">${n}명</button>`).join('')}
+              <div class="row-main"><div class="row-title">↳ 🧒 ${floorTag} 아이방 인원 수 (최대 4명)</div></div>
+              <div style="display:flex;gap:4px;">
+                ${[1, 2, 3, 4].map(n => `<button class="btn ${kidsCnt === n ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:4px 8px;" data-set-kids="${n}" type="button">${n}명</button>`).join('')}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:100%;margin-top:4px;">
+                ${kids.map((k, idx) => `<input class="input" style="padding:5px 8px;font-size:0.82rem;" data-kid-name-idx="${idx}" value="${esc(k.name)}" placeholder="아이 ${idx + 1} 이름" />`).join('')}
               </div>
             </div>`;
         }
@@ -506,9 +770,18 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
         <button class="btn btn-soft" id="reopenObBtn" type="button">🏠 입주 안내 다시 보기</button>`;
     } else if (tab === 'view') {
       const fs = store.config.fontScale || 'md';
+      const fn = store.config.fontFamily || 'dodum';
       const wLoc = store.config.wisdomLocation || 'B1';
       const curMood = store.config.houseMood || 'french_wood';
       body.innerHTML = `${tabsHtml}
+        <div class="form-group"><label>✍️ 따뜻한 감성 글씨체 (무료 4종)</label>
+          <div class="choice-grid">
+            ${FONT_OPTIONS.map(f => `
+              <button class="choice-card compact ${fn === f.id ? 'selected' : ''}" data-set-font="${f.id}" type="button">
+                <b>${esc(f.ko)}</b><div class="row-sub">${esc(f.desc)}</div>
+              </button>`).join('')}
+          </div>
+        </div>
         <div class="form-group"><label>글자 크기</label>
           <div class="choice-grid-4">
             ${[{ id: 'sm', l: '작게' }, { id: 'md', l: '보통' }, { id: 'lg', l: '크게' }, { id: 'xl', l: '아주 크게' }].map(s => `
@@ -588,12 +861,25 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
     });
     body.querySelectorAll('[data-set-kids]').forEach(b => b.onclick = () => {
       const n = Number(b.dataset.setKids);
-      const names = ['첫째', '둘째', '셋째'];
+      const names = ['첫째', '둘째', '셋째', '넷째'];
       store.config.children = Array.from({ length: n }, (_, i) => store.config.children?.[i] || { id: `k${i + 1}`, name: names[i] });
       saveConfig({ immediate: true }); onRerender(); draw();
     });
+    body.querySelectorAll('[data-kid-name-idx]').forEach(inp => inp.addEventListener('change', () => {
+      const idx = Number(inp.dataset.kidNameIdx);
+      if (store.config.children?.[idx]) {
+        store.config.children[idx].name = inp.value.trim() || `아이${idx + 1}`;
+        saveConfig({ immediate: true }); onRerender();
+      }
+    }));
     body.querySelector('[data-toggle-dev]')?.addEventListener('click', () => { store.config.devotionOn = !store.config.devotionOn; saveConfig({ immediate: true }); onRerender(); draw(); });
     body.querySelector('#reopenObBtn')?.addEventListener('click', () => { closeModal('settingsModal'); openOnboardingModal(onRerender); });
+    body.querySelectorAll('[data-set-font]').forEach(b => b.onclick = () => {
+      store.config.fontFamily = b.dataset.setFont;
+      try { localStorage.setItem('layer_day_font', b.dataset.setFont); } catch {}
+      document.documentElement.setAttribute('data-font', b.dataset.setFont);
+      saveConfig({ immediate: true }); draw();
+    });
     body.querySelectorAll('[data-set-fs]').forEach(b => b.onclick = () => {
       store.config.fontScale = b.dataset.setFs;
       try { localStorage.setItem('layer_day_fontscale', b.dataset.setFs); } catch {}
