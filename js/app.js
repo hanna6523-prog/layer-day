@@ -24,7 +24,8 @@ import {
 
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
-  decorFloor: '2F', decorCat: 'all', decorSeason: 'all', bagExpanded: false, selectedObjId: '',
+  decorFloor: '2F', decorCat: 'all', bagExpanded: false, selectedObjId: '',
+  showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
   lobbyHubOpen: true, showTodoTime: false,
   mascotTipIdx: 0, quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
@@ -72,29 +73,30 @@ function updateHeaderAndNav() {
   document.getElementById('logoutBtn')?.addEventListener('click', () => { if (confirm('로그아웃할까요?')) signOut(auth); });
 
   const ind = document.getElementById('floorIndicator');
-  const isLobbyHome = ctx.view === 'floor' && ctx.floor === '1F';
-  if (isLobbyHome) {
+  if (ctx.view !== 'decor') {
     ind.style.display = 'none';
     ind.innerHTML = '';
   } else {
     ind.style.display = 'flex';
-    const activeFid = ctx.view === 'decor' ? (ctx.decorFloor || '2F') : ctx.floor;
+    const activeFid = ctx.decorFloor || '2F';
     const f = FLOOR_MAP[activeFid] || FLOOR_MAP['1F'];
     const lbl = floorLabel(activeFid, ctx.lang, store.config.devotionOn);
     const dNum = displayFloorNum(activeFid);
     ind.innerHTML = `
       <div class="floor-badge">
-        <span class="floor-num">${ctx.view === 'decor' ? '꾸미기' : dNum}</span>
+        <span class="floor-num">꾸미기</span>
         <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
         <span style="display:none;font-size:1.3rem;">${f.icon}</span>
-        <span>${ctx.view === 'decor' ? `${dNum} ${lbl.name}` : lbl.name}</span>
+        <span>${dNum} ${lbl.name}</span>
       </div>
       <div style="display:flex;gap:5px;">
+        ${activeFid !== '1F' ? `<button class="btn btn-soft btn-sm" id="indBackRoomBtn" type="button">← ${dNum}로</button>` : ''}
         <button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>
-        <button class="btn btn-soft btn-sm" id="indElevBtn" type="button">🛗 층 이동</button>
+        <button class="btn ${ctx.showDecorHelp ? 'btn-primary' : 'btn-soft'} btn-sm" id="indHelpBtn" type="button" title="꾸미기 도움말">?</button>
       </div>`;
+    document.getElementById('indBackRoomBtn')?.addEventListener('click', () => goFloor(activeFid));
     document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
-    document.getElementById('indElevBtn')?.addEventListener('click', () => renderElevatorModal(ctx, goFloor));
+    document.getElementById('indHelpBtn')?.addEventListener('click', () => { ctx.showDecorHelp = !ctx.showDecorHelp; render(); });
   }
 
   document.querySelectorAll('.bnav-btn').forEach(b => {
@@ -229,10 +231,11 @@ function bindMainInputs(main) {
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+  if (t.dataset.openElev) { renderElevatorModal(ctx, goFloor); return; }
   if (t.dataset.toggleLobbyHub) { ctx.lobbyHubOpen = ctx.lobbyHubOpen === false; render(); return; }
   if (t.dataset.toggleTodoTime) { ctx.showTodoTime = !ctx.showTodoTime; render(); return; }
   if (t.dataset.backLobby) { goLobbyInstant(); return; }
@@ -249,7 +252,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     e.stopPropagation();
     if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
     ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor;
-    ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.mascotTipIdx = 0;
+    ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false;
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -373,7 +376,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('clic
       ctx.prevFloor = ctx.floor;
       ctx.decorFloor = isFloorEnabled(ctx.floor) ? ctx.floor : '2F';
     }
-    ctx.view = 'decor'; ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.mascotTipIdx = 0;
+    ctx.view = 'decor'; ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false;
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   else if (k === 'report') openReportModal(7, render);
