@@ -1,8 +1,8 @@
-const CACHE_NAME = 'layer-day-pwa-v14';
+const CACHE_NAME = 'layer-day-pwa-v18';
 const APP_SHELL = [
-  './', './index.html', './manifest.json', './styles.css?v=14', './icon.png',
-  './js/config.js', './js/gcal.js', './js/store.js', './js/decor.js',
-  './js/floors_core.js', './js/modals.js', './js/app.js?v=14'
+  './', './index.html', './manifest.json', './styles.css?v=18', './icon.png',
+  './js/config.js?v=18', './js/gcal.js?v=18', './js/store.js?v=18',
+  './js/decor.js?v=18', './js/floors_core.js?v=18', './js/modals.js?v=18', './js/app.js?v=18'
 ];
 
 self.addEventListener('install', (e) => {
@@ -22,8 +22,12 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(req, { cache: 'no-store' }).then((res) => {
-      if (res && res.ok) { const cp = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, cp)).catch(() => {}); }
+      if (res && res.ok) {
+        const cp = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, cp)).catch(() => {});
+      }
       return res;
     }).catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
   );
 });
+// === END OF sw.js ===
