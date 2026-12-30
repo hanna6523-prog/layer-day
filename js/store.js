@@ -2,9 +2,9 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {
-  DECOR_ITEMS, DEFAULT_HOME_TIPS, DEFAULT_ROUTINES_BY_FLOOR, FLOOR_ORDER, PET_TYPES,
-  ROOF_ITEMS, buildPreset, getDisplayFloorNum, getPlantStage, getRoomPrefix,
-  isAlwaysOnFloor, itemObj, makeDefaultRoom, roofItemObj
+  DECOR_ITEMS, DEFAULT_HOME_TIPS, DEFAULT_ROUTINES_BY_FLOOR, EXPENSE_CATS, FLOOR_ORDER,
+  KID_PILLARS, PET_TYPES, ROOF_ITEMS, buildPreset, getDisplayFloorNum, getPlantStage,
+  getRoomPrefix, isAlwaysOnFloor, itemObj, makeDefaultRoom, roofItemObj
 } from './config.js';
 
 const firebaseConfig = {
@@ -68,7 +68,6 @@ function hydrateStore(rawObj) {
     .filter(f => f !== '6F' && FLOOR_ORDER.includes(f));
   const enabledFloors = Array.from(new Set(['RF', '1F', '2F', '3F', 'B1', ...rawFloors]));
 
-  // 구 4K→9F 정리, 삭제된 6F(일터) 루틴은 1F 로비로 안전 이동
   const rawRoutines = (rawObj.routines || base.routines)
     .map(r => (r.floorId === '4K' ? { ...r, floorId: '9F' } : r.floorId === '6F' ? { ...r, floorId: '1F', roomId: '101' } : r));
 
@@ -337,6 +336,13 @@ export function deleteCustomQuote(id) { store.customQuotes = store.customQuotes.
 export function addCustomHobby(name) { const v = (name || '').trim(); if (!v) return; if (!store.customHobbies.includes(v)) store.customHobbies.push(v); saveConfig({ immediate: true }); }
 
 export function clearRoomDecor(floorId) { if (store.decor.rooms[floorId]) store.decor.rooms[floorId].placed = []; saveConfig({ immediate: true }); }
+export function clearAllRoomsDecor() {
+  FLOOR_ORDER.forEach(fid => {
+    if (store.decor.rooms[fid]) store.decor.rooms[fid].placed = [];
+  });
+  saveConfig({ immediate: true });
+}
+
 export async function resetAllData() {
   try {
     ['layer_day_v10', 'layer_day_v9', 'layer_day_v8', 'layer_day_v7', 'layer_day_v6', 'layer_day_v5'].forEach(k => localStorage.removeItem(k));
@@ -390,31 +396,181 @@ export function countOpenedDays(ym) {
   return set.size;
 }
 
+// ===== 우편함 주간·월간 층별 상세 분석 리포트 =====
 export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const dates = [];
-  for (let i = 0; i < daysCount; i++) dates.push(shiftDate(baseDate, -i));
-  const floorHits = {}; let litDays = 0, bodyDays = 0, mindDays = 0, restDays = 0;
-  const kidTotals = { health: 0, study: 0, art: 0, heart: 0 };
-  dates.forEach(ds => {
-    const rec = getDayRec(ds); const ax = getHealthAxesStatus(ds);
-    if (ax.body) bodyDays++; if (ax.mind) mindDays++; if (ax.rest) restDays++;
-    if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) litDays++;
-    Object.entries(rec.checks || {}).forEach(([rid, st]) => {
-      if (st === 'O' || st === 'T') { const rt = store.routines.find(x => x.id === rid); if (rt) floorHits[rt.floorId] = (floorHits[rt.floorId] || 0) + 1; }
-    });
-    if ((rec.walkTier || 0) > 0) floorHits['3F'] = (floorHits['3F'] || 0) + 1;
-    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => { if (v) { const p = k.split(':')[1]; if (kidTotals[p] !== undefined) kidTotals[p]++; } });
-  });
-  const bestFloor = Object.entries(floorHits).sort((a, b) => b[1] - a[1])[0]?.[0] || '3F';
+  const prevDates = [];
+  for (let i = 0; i < daysCount; i++) {
+    dates.push(shiftDate(baseDate, -i));
+    prevDates.push(shiftDate(baseDate, -daysCount - i));
+  }
+  const dateSet = new Set(dates);
   const yms = Array.from(new Set(dates.map(getYM)));
-  const exList = yms.flatMap(ym => store.expensesByMonth[ym] || []).filter(e => dates.includes(e.date));
+  const allNotes = yms.flatMap(ym => Object.values(store.notesByMonth[ym] || {})).filter(n => n && dateSet.has(n.date));
+  const allMail = (store.mailbox || []).filter(m => m && dateSet.has(m.date));
+  const exList = yms.flatMap(ym => store.expensesByMonth[ym] || []).filter(e => e && dateSet.has(e.date));
+
+  const countLit = (dList) => {
+    let cnt = 0;
+    const dSet = new Set(dList);
+    const nDays = new Set(Array.from(new Set(dList.map(getYM))).flatMap(ym => Object.values(store.notesByMonth[ym] || {})).filter(n => n && dSet.has(n.date)).map(n => n.date));
+    const mDays = new Set((store.mailbox || []).filter(m => m && dSet.has(m.date)).map(m => m.date));
+    dList.forEach(ds => {
+      const r = getDayRec(ds);
+      const ax = getHealthAxesStatus(ds);
+      if (ax.count > 0 || (r.wordOfDay || '').trim() || (r.oneThing || '').trim() || nDays.has(ds) || mDays.has(ds)) cnt++;
+    });
+    return cnt;
+  };
+
+  let litDays = 0, bodyDays = 0, mindDays = 0, restDays = 0;
+  let ticketDays = 0, todoDone = 0, todoTotal = 0;
+  let walkDays = 0, manboDays = 0, ownPaceDays = 0, thoughtCnt = 0;
+  let studyQDays = 0, recallDays = 0, bedtimeOkDays = 0, dreamDays = 0;
+  let kidQCount = 0;
+  const hobbyCounts = {};
+  const kidTotals = { health: 0, study: 0, art: 0, heart: 0 };
+
+  const floorActiveSets = {};
+  const floorChecks = {};
+  FLOOR_ORDER.forEach(fid => { floorActiveSets[fid] = new Set(); floorChecks[fid] = 0; });
+
+  dates.forEach(ds => {
+    const rec = getDayRec(ds);
+    const ax = getHealthAxesStatus(ds);
+    if (ax.body) bodyDays++;
+    if (ax.mind) mindDays++;
+    if (ax.rest) restDays++;
+    if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) litDays++;
+
+    if ((rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) {
+      ticketDays++;
+      floorActiveSets['1F'].add(ds);
+    }
+    const tds = rec.todos || [];
+    todoTotal += tds.length;
+    const tdDoneToday = tds.filter(x => x.done).length;
+    todoDone += tdDoneToday;
+    if (tdDoneToday > 0) floorActiveSets['1F'].add(ds);
+
+    if (rec.ownPace) { ownPaceDays++; floorActiveSets['2F'].add(ds); }
+    if ((rec.thoughtAnswers || []).length > 0) {
+      thoughtCnt += rec.thoughtAnswers.length;
+      floorActiveSets['2F'].add(ds);
+    }
+
+    if ((rec.walkTier || 0) > 0) {
+      walkDays++;
+      if (rec.walkTier === 3) manboDays++;
+      floorActiveSets['3F'].add(ds);
+    }
+
+    if ((rec.studyQuestion || '').trim()) { studyQDays++; floorActiveSets['5F'].add(ds); }
+    if ((rec.recallNote || '').trim()) { recallDays++; floorActiveSets['5F'].add(ds); }
+
+    const hDone = rec.hobbiesDone || [];
+    if (hDone.length > 0) {
+      floorActiveSets['8F'].add(ds);
+      hDone.forEach(h => { hobbyCounts[h] = (hobbyCounts[h] || 0) + 1; });
+    }
+
+    let kidDayHit = false;
+    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => {
+      if (v) {
+        kidDayHit = true;
+        const p = k.split(':')[1];
+        if (kidTotals[p] !== undefined) kidTotals[p]++;
+      }
+    });
+    Object.values(rec.kidQuestions || {}).forEach(q => {
+      if ((q || '').trim()) { kidQCount++; kidDayHit = true; }
+    });
+    if (kidDayHit) floorActiveSets['9F'].add(ds);
+
+    if (rec.digitalLog.bedtimeOk === 'O') { bedtimeOkDays++; floorActiveSets['B1'].add(ds); }
+    if ((rec.dreamTicket || '').trim()) { dreamDays++; floorActiveSets['B1'].add(ds); }
+    if ((rec.digitalLog.altDone || []).length > 0) floorActiveSets['B1'].add(ds);
+
+    Object.entries(rec.checks || {}).forEach(([rid, st]) => {
+      if (st === 'O' || st === 'T') {
+        const rt = store.routines.find(x => x.id === rid);
+        if (rt && floorActiveSets[rt.floorId]) {
+          floorActiveSets[rt.floorId].add(ds);
+          floorChecks[rt.floorId] += 1;
+        }
+      }
+    });
+  });
+
+  allMail.forEach(m => floorActiveSets['2F'].add(m.date));
+  allNotes.forEach(n => floorActiveSets['2F'].add(n.date));
+  exList.forEach(e => floorActiveSets['7F'].add(e.date));
+
   const totalSpend = exList.reduce((s, e) => s + (e.amount || 0), 0);
-  const byCat = {}; exList.forEach(e => { byCat[e.catId] = (byCat[e.catId] || 0) + (e.amount || 0); });
+  const byCat = {};
+  exList.forEach(e => { byCat[e.catId] = (byCat[e.catId] || 0) + (e.amount || 0); });
   const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const goodCnt = exList.filter(e => e.mood === 'good' || e.mood === 'need').length;
   const goodSpendPct = exList.length ? Math.round((goodCnt / exList.length) * 100) : 100;
-  const warmLetters = (store.mailbox || []).filter(m => dates.includes(m.date) && m.mode === 'keep');
-  return { daysCount, litDays, bodyDays, mindDays, restDays, bestFloor, totalSpend, topCats, goodSpendPct, kidTotals, warmLetter: warmLetters[0] || null };
+  const topHobbies = Object.entries(hobbyCounts).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const kidStampSum = Object.values(kidTotals).reduce((a, b) => a + b, 0);
+  const topKidPillar = Object.entries(kidTotals).sort((a, b) => b[1] - a[1])[0];
+  const topKidObj = topKidPillar && topKidPillar[1] > 0 ? KID_PILLARS.find(p => p.id === topKidPillar[0]) : null;
+  const topExpObj = topCats[0] ? EXPENSE_CATS.find(c => c.id === topCats[0][0]) : null;
+
+  const enabled = FLOOR_ORDER.filter(isFloorEnabled);
+  const floorStats = enabled.map(fid => {
+    const activeDays = floorActiveSets[fid].size;
+    const checks = floorChecks[fid] || 0;
+    const rate = Math.round((activeDays / daysCount) * 100);
+    let detail = '';
+
+    if (fid === '1F') {
+      const todoPct = todoTotal ? Math.round((todoDone / todoTotal) * 100) : 0;
+      detail = `하루 티켓 ${ticketDays}일 · 할 일 완료 ${todoDone}/${todoTotal}건${todoTotal ? ` (${todoPct}%)` : ''}`;
+    } else if (fid === '2F') {
+      detail = `편지 ${allMail.length}통 · 생각정리 ${thoughtCnt}건 · 독서기록 ${allNotes.length}건 · 내 속도 ${ownPaceDays}일`;
+    } else if (fid === '3F') {
+      detail = `걷기 ${walkDays}일${manboDays ? ` (만보 ${manboDays}일)` : ''} · 건강 습관 체크 ${checks}회`;
+    } else if (fid === '4F') {
+      detail = `청소·정리 체크 ${checks}회 · 모아둔 살림 팁 ${(store.homeTips || []).length}개`;
+    } else if (fid === '9F') {
+      detail = `4대 영역 도장 ${kidStampSum}회${topKidObj ? ` (최다: ${topKidObj.ko})` : ''} · 아이 질문 ${kidQCount}건`;
+    } else if (fid === '7F') {
+      const avg = Math.round(totalSpend / daysCount);
+      detail = exList.length
+        ? `총 ${totalSpend.toLocaleString()}원 (일평균 ${avg.toLocaleString()}원) · 만족/필요 ${goodSpendPct}%${topExpObj ? ` · 최다 ${topExpObj.ko}` : ''}`
+        : `기록된 지출 없음 · 알뜰 습관 체크 ${checks}회`;
+    } else if (fid === '5F') {
+      detail = `질문 품기 ${studyQDays}일 · 3줄 정리 ${recallDays}일 · 공부 습관 ${checks}회`;
+    } else if (fid === '8F') {
+      detail = topHobbies.length
+        ? `취미 활동 ${activeDays}일 · 즐겨 한 취미: ${topHobbies.map(([h, c]) => `${h}(${c})`).join(', ')}`
+        : `취미 기록 ${activeDays}일 · 취미 습관 ${checks}회`;
+    } else if (fid === 'B1') {
+      const bedPct = Math.round((bedtimeOkDays / daysCount) * 100);
+      detail = `폰 내려놓기 성공 ${bedtimeOkDays}일 (${bedPct}%) · 꿈 티켓 ${dreamDays}일`;
+    } else if (fid === 'RF') {
+      detail = `누적 물 주기 ${store.decor.rooftop?.water || 0}회 · 새 친구 방문 ${store.decor.rooftop?.birdVisits || 0}회 · 습관 ${checks}회`;
+    }
+    return { fid, activeDays, checks, rate, detail };
+  });
+
+  const ranked = [...floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks));
+  const bestFloor = ranked[0]?.activeDays > 0 ? ranked[0].fid : '3F';
+  const focusCandidates = [...floorStats].filter(s => s.fid !== 'RF' && s.fid !== bestFloor)
+    .sort((a, b) => (a.activeDays - b.activeDays) || (a.checks - b.checks));
+  const focusFloor = focusCandidates[0]?.fid || '3F';
+
+  const prevLitDays = countLit(prevDates);
+  const litDelta = litDays - prevLitDays;
+  const warmLetters = allMail.filter(m => m.mode === 'keep');
+
+  return {
+    daysCount, litDays, prevLitDays, litDelta, bodyDays, mindDays, restDays,
+    bestFloor, focusFloor, floorStats,
+    totalSpend, topCats, goodSpendPct, kidTotals, warmLetter: warmLetters[0] || null
+  };
 }
 
 export function saveConfig({ immediate = false } = {}) {
