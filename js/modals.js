@@ -1,5 +1,5 @@
 import {
-  ASSET_BASE, EMOTION_STAMPS, EXPENSE_CATS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
+  ASSET_BASE, EMOTION_STAMPS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
   GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOUSE_MOODS, KID_PILLARS, READING_GENRES,
   ROUTINE_EXAMPLES, WISDOM_LOCATIONS, buildPreset, computePersonality, floorLabel
 } from './config.js';
@@ -8,10 +8,10 @@ import {
   addCustomQuote, addGoalPlanner, addGoalStep, addMailboxLetter, addStudyPlan, addStudyTask,
   calcDDay, claimBox, clearAllRoomsDecor, countOpenedDays, currentUser, deleteCustomQuote,
   deleteGoalPlanner, deleteGoalStep, deleteStudyPlan, deleteStudyTask, displayFloorNum,
-  ensureDefaultRoutines, esc, genId, getDayRec, getHealthAxesStatus, getLocalDateStr,
-  getPeriodReport, getUnlockStats, getYM, isFloorEnabled, persistLocal, resetAllData,
-  resetDayRecord, saveBook, saveConfig, saveNote, stepStudyRound, store, toggleGoalStep,
-  toggleStudyTask
+  ensureDefaultRoutines, esc, genId, getAllExpenseCats, getDayRec, getHealthAxesStatus,
+  getLocalDateStr, getPeriodReport, getUnlockStats, getYM, isFloorEnabled, persistLocal,
+  resetAllData, resetDayRecord, saveBook, saveConfig, saveNote, stepStudyRound, store,
+  toggleGoalStep, toggleStudyTask
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -23,7 +23,6 @@ function badgeImgHtml(f, size = 34) {
     <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.65)}px;flex-shrink:0;">${f.icon}</span>`;
 }
 
-// ===== 오늘의 선물 1·2·3단계 팝업 =====
 export function openGiftModal(dateStr, onRefresh, toast) {
   const titleEl = document.getElementById('rewardModalTitle');
   const body = document.getElementById('rewardBody');
@@ -175,38 +174,52 @@ export function renderElevatorModal(ctx, onGoFloor) {
 
 export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
   const enabled = FLOOR_ORDER.filter(isFloorEnabled);
+  let showAllGuide = false;
   document.getElementById('guideModalTitle').textContent = '🗺️ 우리 집 층별 안내도';
   const body = document.getElementById('guideBody');
-  body.innerHTML = `
-    <div class="modal-hero-banner">
-      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
-      <div class="hero-copy">건강한 습관은 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순으로 불을 켜면 가장 오래 가요!</div>
-    </div>
-    <div class="grid-2">
-      <button class="btn btn-primary btn-sm" id="guideToPlannerBtn" type="button">🧭 목표 · 학습 플래너</button>
-      <button class="btn btn-soft btn-sm" id="guideToResBtn" type="button">💡 코인·물·씨앗 안내</button>
-    </div>
-    <div class="list">
-      ${enabled.map(id => {
-        const f = FLOOR_MAP[id];
-        const dNum = displayFloorNum(id);
-        const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
-        return `
-          <div class="todo-row">
-            ${badgeImgHtml(f, 38)}
-            <div class="row-main"><div class="row-title">${dNum} ${esc(lbl.name)}</div><div class="row-sub">${esc(f.tipKo)}</div></div>
-            <button class="btn btn-soft btn-sm" data-guide-go="${id}" type="button">이동</button>
-          </div>`;
-      }).join('')}
-    </div>`;
-  document.getElementById('guideToPlannerBtn').onclick = () => {
-    closeModal('guideModal');
-    if (typeof onOpenPlanners === 'function') onOpenPlanners('goal');
-  };
-  document.getElementById('guideToResBtn').onclick = () => openResourceGuideModal();
-  body.querySelectorAll('[data-guide-go]').forEach(b => {
-    b.onclick = () => { closeModal('guideModal'); onGoFloor(b.dataset.guideGo); };
-  });
+
+  function draw() {
+    const vis = showAllGuide ? enabled : enabled.slice(0, 3);
+    const hideCnt = Math.max(0, enabled.length - vis.length);
+    body.innerHTML = `
+      <div class="modal-hero-banner">
+        <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
+        <div class="hero-copy">건강한 습관은 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순으로 불을 켜면 가장 오래 가요!</div>
+      </div>
+      <div class="grid-2">
+        <button class="btn btn-primary btn-sm" id="guideToPlannerBtn" type="button">🧭 목표 · 학습 플래너</button>
+        <button class="btn btn-soft btn-sm" id="guideToResBtn" type="button">💡 코인·물·씨앗 안내</button>
+      </div>
+      <div class="list">
+        ${vis.map(id => {
+          const f = FLOOR_MAP[id];
+          const dNum = displayFloorNum(id);
+          const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
+          return `
+            <div class="todo-row">
+              ${badgeImgHtml(f, 36)}
+              <div class="row-main"><div class="row-title">${dNum} ${esc(lbl.name)}</div><div class="row-sub">${esc(f.tipKo)}</div></div>
+              <button class="btn btn-soft btn-sm" data-guide-go="${id}" type="button">이동</button>
+            </div>`;
+        }).join('')}
+      </div>
+      ${enabled.length > 3 ? `
+        <button class="expand-toggle-btn" id="guideToggleAllBtn" type="button">
+          ${showAllGuide ? '▲ 3개만 간단히 보기' : `▼ 나머지 층 안내 더 보기 (+${hideCnt}개)`}
+        </button>` : ''}`;
+
+    document.getElementById('guideToPlannerBtn').onclick = () => {
+      closeModal('guideModal');
+      if (typeof onOpenPlanners === 'function') onOpenPlanners('goal');
+    };
+    document.getElementById('guideToResBtn').onclick = () => openResourceGuideModal();
+    document.getElementById('guideToggleAllBtn')?.addEventListener('click', () => { showAllGuide = !showAllGuide; draw(); });
+    body.querySelectorAll('[data-guide-go]').forEach(b => {
+      b.onclick = () => { closeModal('guideModal'); onGoFloor(b.dataset.guideGo); };
+    });
+  }
+
+  draw();
   openModal('guideModal');
 }
 
@@ -233,9 +246,11 @@ export function openFloorTutorial(floorId) {
   openModal('guideModal');
 }
 
-// ===== 슬림 2탭 플래너 (🌟 목표·버킷·여행 / 📚 학습 플래너) =====
+// ===== 슬림 2탭 플래너 (목록 기본 2개 노출 + 더 보기) =====
 export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   let tab = initialTab === 'study' ? 'study' : 'goal';
+  let showAllGoals = false;
+  let showAllStudies = false;
   const body = document.getElementById('editorBody');
 
   function draw() {
@@ -248,6 +263,8 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
 
     if (tab === 'goal') {
       const list = store.goalPlanners || [];
+      const visList = showAllGoals ? list : list.slice(0, 2);
+      const hideCnt = Math.max(0, list.length - visList.length);
       body.innerHTML = `${tabsHtml}
         <div class="card soft-green" style="margin:0;">
           <div class="card-title" style="margin-bottom:6px;">🌟 버킷리스트 · 여행 · 목표 단계별로 세우기</div>
@@ -273,7 +290,7 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
         </div>
 
         <div class="list">
-          ${list.length ? list.map(g => {
+          ${visList.length ? visList.map(g => {
             const done = (g.steps || []).filter(s => s.done).length;
             const total = (g.steps || []).length || 1;
             const pct = Math.round((done / total) * 100);
@@ -305,10 +322,16 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
                 </div>
               </div>`;
           }).join('') : `<div class="empty">위 추천 칩을 누르거나 나만의 목표·여행 계획을 적어 단계별로 챙겨 보세요.</div>`}
-        </div>`;
+        </div>
+        ${list.length > 2 ? `
+          <button class="expand-toggle-btn" id="toggleAllGoalsBtn" type="button">
+            ${showAllGoals ? '▲ 2개만 간단히 보기' : `▼ 나머지 목표 더 보기 (+${hideCnt}개)`}
+          </button>` : ''}`;
     } else {
       const owners = [{ id: 'self', name: '나 (공부·시험)' }, ...(store.config.children || []).map(c => ({ id: c.id, name: `아이 · ${c.name}` }))];
       const plans = store.studyPlans || [];
+      const visPlans = showAllStudies ? plans : plans.slice(0, 2);
+      const hideCnt = Math.max(0, plans.length - visPlans.length);
       body.innerHTML = `${tabsHtml}
         <div class="card soft-green" style="margin:0;">
           <div class="card-title" style="margin-bottom:6px;">📚 나 & 아이들 학습 플래너 한곳에서 추가</div>
@@ -327,7 +350,7 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
           </div>
         </div>
         <div class="list">
-          ${plans.length ? plans.map(p => {
+          ${visPlans.length ? visPlans.map(p => {
             const ownerName = owners.find(o => o.id === p.ownerId)?.name || '나';
             const dd = calcDDay(p.examDate);
             const pct = Math.round(((p.doneRounds || 0) / Math.max(1, p.targetRounds || 1)) * 100);
@@ -355,10 +378,16 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
                 </div>
               </div>`;
           }).join('') : `<div class="empty">위에서 나 또는 아이의 학습 과목을 추가해 보세요. (공부방·아이방과 실시간 연동돼요!)</div>`}
-        </div>`;
+        </div>
+        ${plans.length > 2 ? `
+          <button class="expand-toggle-btn" id="toggleAllStudiesBtn" type="button">
+            ${showAllStudies ? '▲ 2개만 간단히 보기' : `▼ 나머지 과목 더 보기 (+${hideCnt}개)`}
+          </button>` : ''}`;
     }
 
     body.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { tab = b.dataset.ptab; draw(); });
+    body.querySelector('#toggleAllGoalsBtn')?.addEventListener('click', () => { showAllGoals = !showAllGoals; draw(); });
+    body.querySelector('#toggleAllStudiesBtn')?.addEventListener('click', () => { showAllStudies = !showAllStudies; draw(); });
 
     body.querySelectorAll('[data-pick-gtpl]').forEach(b => b.onclick = () => {
       const [cat, title] = b.dataset.pickGtpl.split('||');
@@ -407,7 +436,7 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   openModal('editorModal');
 }
 
-// ===== 우편함: 중복 제거 통합 분석 + 최고 층 정확 집계 =====
+// ===== 우편함: 층별 맞춤 분석 기본 3개 노출 + 더 보기 =====
 export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
@@ -416,13 +445,15 @@ export function openReportModal(initialDays = 7, onRefresh) {
 
   let daysCount = initialDays;
   let sortMode = 'floor';
-  let expandAll = false;
-  let expandedFloors = new Set(['7F', '9F']);
+  let showAllFloorRows = false;
+  let expandAllDetails = false;
+  let expandedFloors = new Set();
 
   const body = document.getElementById('guideBody');
 
   function renderFloorExtraHtml(s) {
     const ex = s.extra || {};
+    const allExpCats = getAllExpenseCats();
     if (ex.kind === 'money' && ex.spendingProfile) {
       const sp = ex.spendingProfile;
       const topCats = ex.topCats || [];
@@ -439,9 +470,9 @@ export function openReportModal(initialDays = 7, onRefresh) {
               <span>😊 만족 ${sp.goodPct}%</span><span>✓ 필요 ${sp.needPct}%</span><span>😅 아쉬움 ${sp.mehPct}%</span>
             </div>` : ''}
           ${topCats.length ? topCats.map(([cid, amt]) => {
-            const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
+            const c = allExpCats.find(x => x.id === cid) || { icon: '💳', ko: cid };
             const pct = sp.totalSpend ? Math.round((amt / sp.totalSpend) * 100) : 0;
-            return `<div style="font-size:0.78rem;display:flex;justify-content:space-between;margin-top:2px;"><span>${c.icon} ${c.ko}</span><b>${amt.toLocaleString()}원 (${pct}%)</b></div>`;
+            return `<div style="font-size:0.78rem;display:flex;justify-content:space-between;margin-top:2px;"><span>${c.icon} ${esc(c.ko)}</span><b>${amt.toLocaleString()}원 (${pct}%)</b></div>`;
           }).join('') : ''}
         </div>`;
     }
@@ -487,6 +518,8 @@ export function openReportModal(initialDays = 7, onRefresh) {
     const sortedStats = sortMode === 'rank'
       ? [...rep.floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks))
       : rep.floorStats;
+    const visStats = showAllFloorRows ? sortedStats : sortedStats.slice(0, 3);
+    const hiddenFloorCnt = Math.max(0, sortedStats.length - visStats.length);
 
     document.getElementById('guideModalTitle').textContent = `💌 층층이의 ${daysCount === 7 ? '주간' : '월간'} 우편함`;
     body.innerHTML = `
@@ -533,15 +566,15 @@ export function openReportModal(initialDays = 7, onRefresh) {
           <div style="display:flex;gap:4px;flex-wrap:wrap;">
             <button class="chip ${sortMode === 'floor' ? 'active' : ''}" data-rep-sort="floor" type="button">층 순서</button>
             <button class="chip ${sortMode === 'rank' ? 'active' : ''}" data-rep-sort="rank" type="button">활동 순</button>
-            <button class="chip" id="repToggleAllBtn" type="button">${expandAll ? '모두 접기' : '모두 펼치기'}</button>
+            <button class="chip" id="repToggleAllBtn" type="button">${expandAllDetails ? '상세 접기' : '상세 펼치기'}</button>
           </div>
         </div>
         <div class="list">
-          ${sortedStats.map(s => {
+          ${visStats.map(s => {
             const f = FLOOR_MAP[s.fid] || FLOOR_MAP['1F'];
             const dNum = displayFloorNum(s.fid);
             const lbl = floorLabel(s.fid, 'ko', store.config.devotionOn);
-            const isOpen = expandAll || expandedFloors.has(s.fid);
+            const isOpen = expandAllDetails || expandedFloors.has(s.fid);
             return `
               <div class="rep-floor-row clickable" data-rep-toggle-floor="${s.fid}">
                 <div class="rep-floor-head">
@@ -566,6 +599,10 @@ export function openReportModal(initialDays = 7, onRefresh) {
               </div>`;
           }).join('')}
         </div>
+        ${sortedStats.length > 3 ? `
+          <button class="expand-toggle-btn" id="repToggleMoreFloorsBtn" type="button">
+            ${showAllFloorRows ? '▲ 3개 층만 간단히 보기' : `▼ 나머지 층 분석 더 보기 (+${hiddenFloorCnt}개)`}
+          </button>` : ''}
       </div>
 
       ${rep.warmLetter ? `
@@ -588,12 +625,13 @@ export function openReportModal(initialDays = 7, onRefresh) {
 
     body.querySelectorAll('[data-rep-days]').forEach(b => { b.onclick = () => { daysCount = Number(b.dataset.repDays); draw(); }; });
     body.querySelectorAll('[data-rep-sort]').forEach(b => { b.onclick = () => { sortMode = b.dataset.repSort; draw(); }; });
-    body.querySelector('#repToggleAllBtn')?.addEventListener('click', () => { expandAll = !expandAll; if (!expandAll) expandedFloors.clear(); draw(); });
+    body.querySelector('#repToggleMoreFloorsBtn')?.addEventListener('click', () => { showAllFloorRows = !showAllFloorRows; draw(); });
+    body.querySelector('#repToggleAllBtn')?.addEventListener('click', () => { expandAllDetails = !expandAllDetails; if (!expandAllDetails) expandedFloors.clear(); draw(); });
     body.querySelectorAll('[data-rep-toggle-floor]').forEach(el => {
       el.onclick = () => {
         const fid = el.dataset.repToggleFloor;
-        if (expandAll) {
-          expandAll = false;
+        if (expandAllDetails) {
+          expandAllDetails = false;
           expandedFloors = new Set(rep.floorStats.map(x => x.fid).filter(x => x !== fid));
         } else if (expandedFloors.has(fid)) expandedFloors.delete(fid);
         else expandedFloors.add(fid);
@@ -736,8 +774,11 @@ export function openOnboardingModal(onDone) {
   openModal('onboardingModal');
 }
 
+// ===== 설정 모달 (기본 층·선택 층 각각 기본 3개만 표시 + 더 보기) =====
 export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authControls = {}) {
   let tab = ctx.settingsTab || 'floors';
+  let showAllBase = false;
+  let showAllOpt = false;
   const body = document.getElementById('settingsBody');
 
   async function draw() {
@@ -766,8 +807,11 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
     if (tab === 'floors') {
       const baseFloors = FLOORS.filter(f => f.alwaysOn);
       const optFloors = FLOORS.filter(f => !f.alwaysOn);
+      const visBase = showAllBase ? baseFloors : baseFloors.slice(0, 3);
+      const visOpt = showAllOpt ? optFloors : optFloors.slice(0, 3);
       const kids = store.config.children?.length ? store.config.children : [{ id: 'k1', name: '첫째' }];
       const kidsCnt = kids.length;
+
       const rowHtml = (f) => {
         const on = isFloorEnabled(f.id);
         const floorTag = on ? displayFloorNum(f.id) : '꺼짐';
@@ -804,9 +848,19 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
       body.innerHTML = `${tabsHtml}
         <div class="row-sub">켜져 있는 방만 <b>1F부터 자동으로 층 번호</b>가 매겨져요.</div>
         <div class="settings-group-lbl">📌 기본 층 (항상 켜짐)</div>
-        <div class="list settings-floor-list">${baseFloors.map(rowHtml).join('')}</div>
+        <div class="list settings-floor-list">${visBase.map(rowHtml).join('')}</div>
+        ${baseFloors.length > 3 ? `
+          <button class="expand-toggle-btn" id="toggleBaseFloorsBtn" type="button">
+            ${showAllBase ? '▲ 3개만 보기' : `▼ 기본 층 더 보기 (+${baseFloors.length - 3}개)`}
+          </button>` : ''}
+
         <div class="settings-group-lbl">🧩 선택 층 (안 쓰는 방은 OFF로 숨기기)</div>
-        <div class="list settings-floor-list">${optFloors.map(rowHtml).join('')}</div>
+        <div class="list settings-floor-list">${visOpt.map(rowHtml).join('')}</div>
+        ${optFloors.length > 3 ? `
+          <button class="expand-toggle-btn" id="toggleOptFloorsBtn" type="button">
+            ${showAllOpt ? '▲ 3개만 보기' : `▼ 선택 층 더 보기 (+${optFloors.length - 3}개)`}
+          </button>` : ''}
+
         <button class="btn btn-soft" id="reopenObBtn" type="button">🏠 입주 안내 다시 보기</button>`;
     } else if (tab === 'view') {
       const fs = store.config.fontScale || 'md';
@@ -889,6 +943,9 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
           </div>
         </div>`;
     }
+
+    body.querySelector('#toggleBaseFloorsBtn')?.addEventListener('click', () => { showAllBase = !showAllBase; draw(); });
+    body.querySelector('#toggleOptFloorsBtn')?.addEventListener('click', () => { showAllOpt = !showAllOpt; draw(); });
 
     body.querySelector('#settingsLoginBtn')?.addEventListener('click', () => {
       if (authControls.onLogin) authControls.onLogin().then(() => draw());
@@ -1074,14 +1131,28 @@ export function openMailboxEditor(dateStr, onDone) {
 export function openMailboxList() {
   document.getElementById('editorModalTitle').textContent = '💌 마음 우체통 보관함';
   const list = store.mailbox || [];
-  document.getElementById('editorBody').innerHTML = list.length ? `
-    <div class="list">
-      ${list.slice(0, 30).map(m => {
-        const st = EMOTION_STAMPS.find(s => s.id === m.stampId) || EMOTION_STAMPS[0];
-        const blur = m.mode === 'release' ? 'blur-privacy' : '';
-        return `<div class="note-card"><div style="display:flex;justify-content:space-between;"><span class="pill">${st.icon} ${st.ko} · ${m.date}</span><span class="pill">${m.mode === 'release' ? '☁️ 흘려보냄' : '💌 보관'}</span></div><div class="${blur}" onclick="this.classList.toggle('revealed')">${esc(m.text || '(우표만 붙인 편지)')}</div></div>`;
-      }).join('')}
-    </div>` : `<div class="empty">아직 우체통에 넣은 편지가 없어요.</div>`;
+  let showAllMail = false;
+  const body = document.getElementById('editorBody');
+
+  function draw() {
+    const vis = showAllMail ? list.slice(0, 30) : list.slice(0, 3);
+    const hideCnt = Math.max(0, Math.min(list.length, 30) - vis.length);
+    body.innerHTML = list.length ? `
+      <div class="list">
+        ${vis.map(m => {
+          const st = EMOTION_STAMPS.find(s => s.id === m.stampId) || EMOTION_STAMPS[0];
+          const blur = m.mode === 'release' ? 'blur-privacy' : '';
+          return `<div class="note-card"><div style="display:flex;justify-content:space-between;"><span class="pill">${st.icon} ${st.ko} · ${m.date}</span><span class="pill">${m.mode === 'release' ? '☁️ 흘려보냄' : '💌 보관'}</span></div><div class="${blur}" onclick="this.classList.toggle('revealed')">${esc(m.text || '(우표만 붙인 편지)')}</div></div>`;
+        }).join('')}
+      </div>
+      ${list.length > 3 ? `
+        <button class="expand-toggle-btn" id="toggleAllMailBtn" type="button">
+          ${showAllMail ? '▲ 최근 3통만 보기' : `▼ 이전 편지 더 보기 (+${hideCnt}통)`}
+        </button>` : ''}` : `<div class="empty">아직 우체통에 넣은 편지가 없어요.</div>`;
+    body.querySelector('#toggleAllMailBtn')?.addEventListener('click', () => { showAllMail = !showAllMail; draw(); });
+  }
+
+  draw();
   openModal('editorModal');
 }
 
