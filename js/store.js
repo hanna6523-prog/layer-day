@@ -2,9 +2,10 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {
-  DECOR_ITEMS, DEFAULT_HOME_TIPS, DEFAULT_ROUTINES_BY_FLOOR, EMOTION_STAMPS, EXPENSE_CATS,
-  FLOOR_ORDER, KID_PILLARS, PET_TYPES, ROOF_ITEMS, buildPreset, getDisplayFloorNum,
-  getPlantStage, getRoomPrefix, isAlwaysOnFloor, itemObj, makeDefaultRoom, roofItemObj
+  DECOR_ITEMS, DEFAULT_HOME_TIPS, DEFAULT_ROUTINES_BY_FLOOR, EXPENSE_CATS,
+  FLOOR_ORDER, GOAL_BUCKET_TEMPLATES, KID_PILLARS, LIFE_PLANNER_TEMPLATES, PET_TYPES,
+  ROOF_ITEMS, buildPreset, getDisplayFloorNum, getPlantStage, getRoomPrefix, isAlwaysOnFloor,
+  itemObj, makeDefaultRoom, roofItemObj
 } from './config.js';
 
 const firebaseConfig = {
@@ -38,6 +39,15 @@ export const parseDateStr = (s) => { const [y, m, d] = s.split('-').map(Number);
 export const shiftDate = (s, delta) => { const d = parseDateStr(s); d.setDate(d.getDate() + delta); return getLocalDateStr(d); };
 export const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const genId = (p = 'id') => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+
+export function calcDDay(targetDateStr) {
+  if (!targetDateStr) return '';
+  const today = parseDateStr(getLocalDateStr());
+  const target = parseDateStr(targetDateStr);
+  const diff = Math.round((target - today) / 86400000);
+  if (diff === 0) return 'D-Day';
+  return diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`;
+}
 
 export function playDing() {
   if (!store.config.soundOn) return;
@@ -99,6 +109,9 @@ function hydrateStore(rawObj) {
     homeTips: Array.isArray(rawObj.homeTips) && rawObj.homeTips.length ? rawObj.homeTips : [...DEFAULT_HOME_TIPS],
     customQuotes: Array.isArray(rawObj.customQuotes) ? rawObj.customQuotes : [],
     customHobbies: Array.isArray(rawObj.customHobbies) ? rawObj.customHobbies : [],
+    studyPlans: Array.isArray(rawObj.studyPlans) ? rawObj.studyPlans : [],
+    lifePlanners: Array.isArray(rawObj.lifePlanners) ? rawObj.lifePlanners : [],
+    goalPlanners: Array.isArray(rawObj.goalPlanners) ? rawObj.goalPlanners : [],
     daysByMonth: rawObj.daysByMonth || {}, notesByMonth: rawObj.notesByMonth || {},
     books: rawObj.books || {}, mailbox: rawObj.mailbox || [],
     expensesByMonth: rawObj.expensesByMonth || {}, prayers: rawObj.prayers || []
@@ -173,6 +186,128 @@ export function getDayRec(dateStr) {
   r.thoughtAnswers = Array.isArray(r.thoughtAnswers) ? r.thoughtAnswers : [];
   r.digitalLog = r.digitalLog || { bedtimeOk: null, altDone: [] };
   return r;
+}
+
+// ===== 확장 플래너 CRUD (학습 · 인생 이벤트 · 목표/버킷리스트) =====
+export function addStudyPlan({ ownerId = 'self', subject, examDate = '', targetRounds = 1 }) {
+  const v = (subject || '').trim();
+  if (!v) return;
+  store.studyPlans.unshift({
+    id: genId('sp'), ownerId, subject: v, examDate,
+    targetRounds: Math.max(1, Number(targetRounds) || 1),
+    doneRounds: 0,
+    tasks: []
+  });
+  saveConfig({ immediate: true });
+}
+export function stepStudyRound(planId) {
+  const p = store.studyPlans.find(x => x.id === planId);
+  if (!p) return;
+  p.doneRounds = p.doneRounds >= p.targetRounds ? 0 : p.doneRounds + 1;
+  rewardHabitAction({ floorId: p.ownerId === 'self' ? '5F' : '9F', kind: `study_${planId}_${p.doneRounds}` });
+  saveConfig({ immediate: true });
+}
+export function addStudyTask(planId, text) {
+  const p = store.studyPlans.find(x => x.id === planId);
+  const v = (text || '').trim();
+  if (!p || !v) return;
+  p.tasks.push({ id: genId('st'), text: v, done: false });
+  saveConfig({ immediate: true });
+}
+export function toggleStudyTask(planId, taskId) {
+  const p = store.studyPlans.find(x => x.id === planId);
+  const t = p?.tasks?.find(x => x.id === taskId);
+  if (!t) return;
+  t.done = !t.done;
+  if (t.done) rewardHabitAction({ floorId: p.ownerId === 'self' ? '5F' : '9F', kind: `stask_${taskId}` });
+  saveConfig({ immediate: true });
+}
+export function deleteStudyTask(planId, taskId) {
+  const p = store.studyPlans.find(x => x.id === planId);
+  if (!p) return;
+  p.tasks = (p.tasks || []).filter(t => t.id !== taskId);
+  saveConfig({ immediate: true });
+}
+export function deleteStudyPlan(planId) {
+  store.studyPlans = store.studyPlans.filter(x => x.id !== planId);
+  saveConfig({ immediate: true });
+}
+
+export function createLifePlanner(templateId, customTitle = '', targetDate = '', budget = '') {
+  const tpl = LIFE_PLANNER_TEMPLATES[templateId] || LIFE_PLANNER_TEMPLATES.travel;
+  store.lifePlanners.unshift({
+    id: genId('lp'),
+    templateId: tpl.id,
+    title: (customTitle || tpl.ko).trim(),
+    targetDate,
+    budget: (budget || '').trim(),
+    steps: tpl.steps.map((txt, idx) => ({ id: genId(`ls_${idx}`), text: txt, done: false }))
+  });
+  saveConfig({ immediate: true });
+}
+export function toggleLifeStep(plannerId, stepId) {
+  const pl = store.lifePlanners.find(x => x.id === plannerId);
+  const st = pl?.steps?.find(x => x.id === stepId);
+  if (!st) return;
+  st.done = !st.done;
+  if (st.done) rewardHabitAction({ floorId: '4F', kind: `life_${stepId}` });
+  saveConfig({ immediate: true });
+}
+export function addLifeStep(plannerId, text) {
+  const pl = store.lifePlanners.find(x => x.id === plannerId);
+  const v = (text || '').trim();
+  if (!pl || !v) return;
+  pl.steps.push({ id: genId('ls'), text: v, done: false });
+  saveConfig({ immediate: true });
+}
+export function deleteLifeStep(plannerId, stepId) {
+  const pl = store.lifePlanners.find(x => x.id === plannerId);
+  if (!pl) return;
+  pl.steps = (pl.steps || []).filter(s => s.id !== stepId);
+  saveConfig({ immediate: true });
+}
+export function deleteLifePlanner(plannerId) {
+  store.lifePlanners = store.lifePlanners.filter(x => x.id !== plannerId);
+  saveConfig({ immediate: true });
+}
+
+export function addGoalPlanner({ title, cat = '버킷리스트', milestones = [] }) {
+  const v = (title || '').trim();
+  if (!v) return;
+  const tpl = GOAL_BUCKET_TEMPLATES.find(g => g.title === v);
+  const baseSteps = milestones.length ? milestones : (tpl?.milestones || ['첫 번째 작은 준비하기', '중간 점검하기', '나만의 방식으로 완성하기']);
+  store.goalPlanners.unshift({
+    id: genId('gp'),
+    cat,
+    title: v,
+    steps: baseSteps.map((t, i) => ({ id: genId(`gs_${i}`), text: t, done: false }))
+  });
+  saveConfig({ immediate: true });
+}
+export function addGoalStep(goalId, text) {
+  const g = store.goalPlanners.find(x => x.id === goalId);
+  const v = (text || '').trim();
+  if (!g || !v) return;
+  g.steps.push({ id: genId('gs'), text: v, done: false });
+  saveConfig({ immediate: true });
+}
+export function toggleGoalStep(goalId, stepId) {
+  const g = store.goalPlanners.find(x => x.id === goalId);
+  const s = g?.steps?.find(x => x.id === stepId);
+  if (!s) return;
+  s.done = !s.done;
+  if (s.done) rewardHabitAction({ floorId: '2F', kind: `goal_${stepId}` });
+  saveConfig({ immediate: true });
+}
+export function deleteGoalStep(goalId, stepId) {
+  const g = store.goalPlanners.find(x => x.id === goalId);
+  if (!g) return;
+  g.steps = (g.steps || []).filter(s => s.id !== stepId);
+  saveConfig({ immediate: true });
+}
+export function deleteGoalPlanner(goalId) {
+  store.goalPlanners = store.goalPlanners.filter(x => x.id !== goalId);
+  saveConfig({ immediate: true });
 }
 
 export function grantCoins(amount, dateStr = getLocalDateStr()) {
@@ -381,7 +516,8 @@ export async function resetAllData() {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
         schemaVersion: 10, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
         digitalRules: store.digitalRules, prayers: [], homeTips: store.homeTips,
-        customQuotes: [], customHobbies: [], mailbox: [], expensesByMonth: {}, decor: store.decor
+        customQuotes: [], customHobbies: [], studyPlans: [], lifePlanners: [], goalPlanners: [],
+        mailbox: [], expensesByMonth: {}, decor: store.decor
       })));
     } catch {}
   }
@@ -467,10 +603,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     if (ax.rest) restDays++;
     if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) litDays++;
 
-    if ((rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) {
-      ticketDays++;
-      floorActiveSets['1F'].add(ds);
-    }
+    if ((rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) { ticketDays++; floorActiveSets['1F'].add(ds); }
     const tds = rec.todos || [];
     todoTotal += tds.length;
     const tdDoneToday = tds.filter(x => x.done).length;
@@ -478,16 +611,11 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     if (tdDoneToday > 0) floorActiveSets['1F'].add(ds);
 
     if (rec.ownPace) { ownPaceDays++; floorActiveSets['2F'].add(ds); }
-    if ((rec.thoughtAnswers || []).length > 0) {
-      thoughtCnt += rec.thoughtAnswers.length;
-      floorActiveSets['2F'].add(ds);
-    }
+    if ((rec.thoughtAnswers || []).length > 0) { thoughtCnt += rec.thoughtAnswers.length; floorActiveSets['2F'].add(ds); }
 
     if ((rec.walkTier || 0) > 0) {
       walkDays++;
-      if (rec.walkTier === 1) walkT1++;
-      else if (rec.walkTier === 2) walkT2++;
-      else if (rec.walkTier === 3) manboDays++;
+      if (rec.walkTier === 1) walkT1++; else if (rec.walkTier === 2) walkT2++; else if (rec.walkTier === 3) manboDays++;
       floorActiveSets['3F'].add(ds);
     }
 
@@ -496,22 +624,11 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     if (rec.studyMood) studyMoods[rec.studyMood] = (studyMoods[rec.studyMood] || 0) + 1;
 
     const hDone = rec.hobbiesDone || [];
-    if (hDone.length > 0) {
-      floorActiveSets['8F'].add(ds);
-      hDone.forEach(h => { hobbyCounts[h] = (hobbyCounts[h] || 0) + 1; });
-    }
+    if (hDone.length > 0) { floorActiveSets['8F'].add(ds); hDone.forEach(h => { hobbyCounts[h] = (hobbyCounts[h] || 0) + 1; }); }
 
     let kidDayHit = false;
-    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => {
-      if (v) {
-        kidDayHit = true;
-        const p = k.split(':')[1];
-        if (kidTotals[p] !== undefined) kidTotals[p]++;
-      }
-    });
-    Object.values(rec.kidQuestions || {}).forEach(q => {
-      if ((q || '').trim()) { kidQCount++; kidDayHit = true; }
-    });
+    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => { if (v) { kidDayHit = true; const p = k.split(':')[1]; if (kidTotals[p] !== undefined) kidTotals[p]++; } });
+    Object.values(rec.kidQuestions || {}).forEach(q => { if ((q || '').trim()) { kidQCount++; kidDayHit = true; } });
     if (kidDayHit) floorActiveSets['9F'].add(ds);
 
     if (rec.digitalLog.bedtimeOk === 'O') { bedtimeOkDays++; floorActiveSets['B1'].add(ds); }
@@ -522,10 +639,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     Object.entries(rec.checks || {}).forEach(([rid, st]) => {
       if (st === 'O' || st === 'T') {
         const rt = store.routines.find(x => x.id === rid);
-        if (rt && floorActiveSets[rt.floorId]) {
-          floorActiveSets[rt.floorId].add(ds);
-          floorChecks[rt.floorId] += 1;
-        }
+        if (rt && floorActiveSets[rt.floorId]) { floorActiveSets[rt.floorId].add(ds); floorChecks[rt.floorId] += 1; }
       }
     });
   });
@@ -536,14 +650,11 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
 
   const totalSpend = exList.reduce((s, e) => s + (e.amount || 0), 0);
   const byCat = {};
-  let goodAmt = 0, needAmt = 0, mehAmt = 0;
-  let goodCnt = 0, needCnt = 0, mehCnt = 0;
+  let goodAmt = 0, needAmt = 0, mehAmt = 0, goodCnt = 0, needCnt = 0, mehCnt = 0;
   exList.forEach(e => {
     const a = e.amount || 0;
     byCat[e.catId] = (byCat[e.catId] || 0) + a;
-    if (e.mood === 'good') { goodAmt += a; goodCnt++; }
-    else if (e.mood === 'meh') { mehAmt += a; mehCnt++; }
-    else { needAmt += a; needCnt++; }
+    if (e.mood === 'good') { goodAmt += a; goodCnt++; } else if (e.mood === 'meh') { mehAmt += a; mehCnt++; } else { needAmt += a; needCnt++; }
   });
   const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const goodPct = totalSpend ? Math.round((goodAmt / totalSpend) * 100) : 0;
@@ -559,166 +670,122 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   let spendType = '🌱 소비 기록 시작형';
   let spendSummary = '아직 소비 데이터가 적어 흐름을 파악하는 단계예요.';
   const spendAdvice = [];
-
   if (!exList.length) {
-    spendAdvice.push('하루에 1건이라도 영수증 금액만 3초 기록해 보세요. 1주일만 쌓여도 나의 소비 패턴이 선명해집니다.');
+    spendAdvice.push('하루에 1건이라도 영수증 금액만 3초 기록해 보세요. 1주일만 쌓여도 소비 패턴이 선명해져요.');
   } else {
     if (mehPct >= 25 || (exList.length >= 3 && mehCnt / exList.length >= 0.3)) {
-      spendType = '⚡ 감정·충동 소비 주의형';
-      spendSummary = `전체 지출 중 '아쉬운 소비'가 ${mehAmt.toLocaleString()}원(${mehPct}%)을 차지해요.`;
-      spendAdvice.push('결제 전 “내일 아침에도 필요할까?” 10초 멈춤 규칙과 장바구니 24시간 보류를 써보세요.');
+      spendType = '⚡ 감정·충동 소비 주의형'; spendSummary = `아쉬운 소비가 ${mehAmt.toLocaleString()}원(${mehPct}%)을 차지해요.`;
+      spendAdvice.push('결제 전 10초 멈춤과 장바구니 24시간 보류를 써보세요.');
     } else if (foodCafePct >= 55) {
-      spendType = '☕ 식비·카페 집중형';
-      spendSummary = `식비와 카페·간식이 전체의 ${foodCafePct}%로 가장 큰 비중을 차지하고 있어요.`;
-      spendAdvice.push('다음 주에는 ‘주 2회 홈카페·냉장고 파먹기 날’을 정하면 만족도는 유지하면서 지출이 15~20% 줄어듭니다.');
+      spendType = '☕ 식비·카페 집중형'; spendSummary = `식비·카페가 전체의 ${foodCafePct}%를 차지해요.`;
+      spendAdvice.push('주 2회 홈카페·냉장고 파먹기 날을 정해 보세요.');
     } else if (goodPct >= 45 && mehPct <= 15) {
-      spendType = '✨ 가치·만족 추구형';
-      spendSummary = `만족 소비 비중이 ${goodPct}%로 높고 아쉬운 소비는 ${mehPct}%로 매우 잘 통제되고 있어요.`;
-      spendAdvice.push('지금의 균형이 아주 좋아요. 월말에 남는 여유액의 10%를 저축·비상금으로 자동 분리해 보세요.');
+      spendType = '✨ 가치·만족 추구형'; spendSummary = `만족 소비 비중이 ${goodPct}%로 높고 통제가 잘 되고 있어요.`;
+      spendAdvice.push('월말 여유액의 10%를 저축·비상금으로 분리해 보세요.');
     } else if (needPct >= 60 && mehPct <= 15) {
-      spendType = '🛡️ 안정·계획 실속형';
-      spendSummary = `필요 소비 중심(${needPct}%)으로 군더더기 없이 단단하게 지출을 관리하고 있어요.`;
-      spendAdvice.push('고정비·구독 항목 중 안 쓰는 1가지만 점검하면 여유 자금이 더 깔끔하게 쌓입니다.');
+      spendType = '🛡️ 안정·계획 실속형'; spendSummary = `필요 소비 중심(${needPct}%)으로 깔끔하게 관리되고 있어요.`;
+      spendAdvice.push('고정비·구독 중 안 쓰는 1가지만 점검해 보세요.');
     } else {
-      spendType = '⚖️ 균형 탐색형';
-      spendSummary = `만족(${goodPct}%)·필요(${needPct}%)·아쉬움(${mehPct}%)이 고르게 섞여 있어요.`;
-      spendAdvice.push(`가장 비중이 큰 '${topExpObj?.ko || '상위 분류'}'(${topCatPct}%)에만 주간 예산 상한선을 정해두면 관리가 쉬워집니다.`);
+      spendType = '⚖️ 균형 탐색형'; spendSummary = `만족(${goodPct}%)·필요(${needPct}%)·아쉬움(${mehPct}%)이 섞여 있어요.`;
+      spendAdvice.push(`'${topExpObj?.ko || '상위 분류'}'(${topCatPct}%) 주간 상한선을 정해 보세요.`);
     }
-    if (noSpendDays >= 2) {
-      spendAdvice.push(`최근 ${daysCount}일 중 무지출 날이 ${noSpendDays}일 있었어요! 다음 기간엔 주 2회 무지출 데이를 고정 루틴으로 이어가 보세요.`);
-    } else {
-      spendAdvice.push(`1회 평균 결제액은 ${avgPerTx.toLocaleString()}원이에요. 소액 결제(간식·배달)를 주 단위로 묶어 정산하면 새는 돈이 줄어듭니다.`);
-    }
+    spendAdvice.push(noSpendDays >= 2 ? `무지출 날이 ${noSpendDays}일 있었어요! 주 2회 무지출을 이어가 보세요.` : `1회 평균 ${avgPerTx.toLocaleString()}원이에요. 소액 결제를 주 단위로 묶어 보세요.`);
   }
 
-  const spendingProfile = {
-    type: spendType, summary: spendSummary, advice: spendAdvice,
-    totalSpend, txCount: exList.length, avgPerTx, noSpendDays,
-    goodAmt, needAmt, mehAmt, goodPct, needPct, mehPct,
-    topCatName: topExpObj?.ko || '', topCatPct, foodCafePct
-  };
-
+  const spendingProfile = { type: spendType, summary: spendSummary, advice: spendAdvice, totalSpend, txCount: exList.length, avgPerTx, noSpendDays, goodAmt, needAmt, mehAmt, goodPct, needPct, mehPct };
   const posStamps = allMail.filter(m => ['joy', 'calm', 'grateful'].includes(m.stampId)).length;
   const heavyStamps = allMail.length - posStamps;
-
-  const topHobbies = Object.entries(hobbyCounts).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const topHobbies = Object.entries(hobbyCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const kidStampSum = Object.values(kidTotals).reduce((a, b) => a + b, 0);
   const kidSorted = Object.entries(kidTotals).sort((a, b) => b[1] - a[1]);
   const topKidObj = kidSorted[0]?.[1] > 0 ? KID_PILLARS.find(p => p.id === kidSorted[0][0]) : null;
   const lowKidObj = KID_PILLARS.find(p => p.id === kidSorted[kidSorted.length - 1]?.[0]);
+
+  const selfStudies = (store.studyPlans || []).filter(p => p.ownerId === 'self');
+  const kidStudies = (store.studyPlans || []).filter(p => p.ownerId !== 'self');
 
   const enabled = FLOOR_ORDER.filter(isFloorEnabled);
   const floorStats = enabled.map(fid => {
     const activeDays = floorActiveSets[fid].size;
     const checks = floorChecks[fid] || 0;
     const rate = Math.round((activeDays / daysCount) * 100);
-    let detail = '', analysis = '', nextStep = '';
+    let detail = '', analysis = '', nextStep = '', extra = {};
 
     if (fid === '1F') {
       const todoPct = todoTotal ? Math.round((todoDone / todoTotal) * 100) : 0;
       detail = `하루 티켓 ${ticketDays}일 · 할 일 완료 ${todoDone}/${todoTotal}건${todoTotal ? ` (${todoPct}%)` : ''}`;
-      analysis = todoTotal
-        ? (todoPct >= 70 ? `적어둔 할 일의 ${todoPct}%를 끝내며 실행력이 높았어요.` : `할 일 완료율이 ${todoPct}%예요. 하루에 너무 많은 일(평균 ${(todoTotal / daysCount).toFixed(1)}개)을 잡았을 수 있어요.`)
-        : '할 일 목록보다 티켓 위주로 가볍게 하루를 열었어요.';
-      nextStep = todoPct < 60 && todoTotal
-        ? '내일은 할 일을 최대 3개 이하로 줄이고, 가장 짧은 10분짜리 일부터 체크해 보세요.'
-        : '아침에 하루 티켓 한 줄을 적고, 로비 고정 습관 3가지를 체크하는 리듬을 유지해 보세요.';
+      analysis = todoTotal ? (todoPct >= 70 ? `적어둔 할 일의 ${todoPct}%를 끝내며 실행력이 높았어요.` : `할 일 완료율이 ${todoPct}%예요. 하루 목표를 3개 이내로 줄이면 훨씬 가벼워져요.`) : '할 일보다 하루 티켓 위주로 가볍게 열었어요.';
+      nextStep = '아침에 하루 티켓 한 줄과 고정 습관 3가지만 체크해 보세요.';
+      extra = { kind: 'lobby', lifeCount: (store.lifePlanners || []).length };
     } else if (fid === '2F') {
-      detail = `편지 ${allMail.length}통 · 생각정리 ${thoughtCnt}건 · 독서기록 ${allNotes.length}건`;
-      analysis = allMail.length
-        ? (heavyStamps > posStamps ? `속상함·지침·답답함 우표(${heavyStamps}통)가 긍정 우표(${posStamps}통)보다 많았어요. 마음 에너지가 소진된 시기입니다.` : `기쁨·평온·감사 우표(${posStamps}통)가 중심을 잡아주며 정서적으로 안정적인 흐름이었어요.`)
-        : (thoughtCnt ? `나를 비추는 생각정리를 ${thoughtCnt}건 남기며 스스로를 돌아봤어요.` : '마음 기록이 아직 비어 있어요.');
-      nextStep = heavyStamps > posStamps
-        ? '다음 주엔 일정을 조금 덜어내고, 2층 생각거리의 [시간과 에너지] 질문으로 나를 지치게 한 원인을 짚어보세요.'
-        : '주 2~3회 [나를 비추는 생각 정리]에 한 줄만 남겨두면 한 달 뒤 나의 말과 생각 변화가 또렷해져요.';
+      detail = `편지 ${allMail.length}통 · 생각정리 ${thoughtCnt}건 · 독서기록 ${allNotes.length}건 · 목표 ${(store.goalPlanners || []).length}개`;
+      analysis = allMail.length ? (heavyStamps > posStamps ? `지침·속상함 우표(${heavyStamps}통)가 많았어요. 마음을 먼저 쉬게 해주세요.` : `기쁨·평온·감사 우표(${posStamps}통)가 중심을 잡아준 안정적인 흐름이었어요.`) : '마음 기록이 아직 비어 있어요.';
+      nextStep = '생각정리 질문 1개와 목표/버킷리스트 한 단계만 가볍게 체크해 보세요.';
+      extra = { kind: 'mind', posStamps, heavyStamps };
     } else if (fid === '3F') {
-      detail = `걷기 ${walkDays}일 (3천:${walkT1} · 6천:${walkT2} · 만보:${manboDays}) · 습관 ${checks}회`;
-      analysis = walkDays >= Math.ceil(daysCount * 0.5)
-        ? `기간의 절반 이상(${walkDays}일) 몸을 움직이며 건강한 기초 체력을 쌓고 있어요.`
-        : `움직임 기록이 ${walkDays}일로 다소 적어요. 큰 운동보다 생활 속 활동량이 필요한 구간입니다.`;
-      nextStep = walkDays < Math.ceil(daysCount * 0.4)
-        ? '운동 시간을 따로 내기보다 ‘아침 물 한 잔 + 계단 2~3층 오르기’ 2가지만 매일 불을 켜보세요.'
-        : (manboDays === 0 ? '꾸준히 잘 걷고 있어요! 다음 주엔 1~2일만 6천보 이상으로 한 단계 올려볼까요?' : '최고의 체력 리듬이에요! 스트레칭과 수분 섭취를 함께 챙겨 피로가 쌓이지 않게 관리해요.');
+      detail = `걷기 ${walkDays}일 · 건강 습관 체크 ${checks}회`;
+      analysis = walkDays >= Math.ceil(daysCount * 0.5) ? '기초 체력 리듬이 꾸준히 잘 잡히고 있어요.' : '생활 속 움직임이 조금 더 필요한 구간이에요.';
+      nextStep = '아침 물 한 잔 + 계단 2~3층 오르기부터 매일 불을 켜보세요.';
+      extra = { kind: 'health', walkT1, walkT2, manboDays };
     } else if (fid === '4F') {
-      detail = `청소·정리 체크 ${checks}회 · 모아둔 살림 팁 ${(store.homeTips || []).length}개`;
-      analysis = checks >= daysCount ? '매일 공간 정돈이 습관으로 자리 잡았어요.' : `정리 체크가 ${checks}회였어요. 몰아서 치우면 금방 지치기 쉽습니다.`;
-      nextStep = '‘자기 전 눈에 보이는 물건 3개 제자리 두기’처럼 1분 컷 습관 1개만 고정해 두면 집이 늘 쾌적해져요.';
+      detail = `정리 체크 ${checks}회 · 살림 팁 ${(store.homeTips || []).length}개`;
+      analysis = checks >= daysCount ? '공간 정돈이 자연스러운 습관으로 자리 잡았어요.' : '몰아서 치우기보다 매일 1분씩 정리하면 덜 지쳐요.';
+      nextStep = '자기 전 눈에 보이는 물건 3개 제자리 두기부터 고정해 보세요.';
     } else if (fid === '9F') {
-      detail = `4대 영역 도장 ${kidStampSum}회${topKidObj ? ` (최다: ${topKidObj.ko})` : ''} · 아이 질문 ${kidQCount}건`;
-      analysis = kidStampSum
-        ? `‘${topKidObj?.ko}’ 영역이 가장 풍성했고, 상대적으로 ‘${lowKidObj?.ko}’ 도장이 적었어요.`
-        : '아이방 도장 기록이 아직 없어요.';
-      nextStep = lowKidObj
-        ? `다음 주엔 ‘${lowKidObj.ko}(${lowKidObj.ex})’ 영역에 2번만 집중해서 균형을 맞춰보세요.`
-        : '자기 전 10분 눈 맞추고 오늘 제일 재밌었던 일을 물어보며 대화 도장을 찍어보세요.';
+      detail = `4대 영역 도장 ${kidStampSum}회 · 아이 학습플래너 ${kidStudies.length}개 · 질문 ${kidQCount}건`;
+      analysis = kidStampSum ? `‘${topKidObj?.ko}’ 영역이 가장 풍성했고 ‘${lowKidObj?.ko}’이 상대적으로 적었어요.` : '아이방 도장 기록이 아직 없어요.';
+      nextStep = lowKidObj ? `다음엔 ‘${lowKidObj.ko}(${lowKidObj.ex})’ 도장을 2번만 더 채워 균형을 맞춰보세요.` : '아이 학습 플래너 1칸과 10분 대화를 함께 챙겨보세요.';
+      extra = { kind: 'kids', kidTotals };
     } else if (fid === '7F') {
       const avg = Math.round(totalSpend / daysCount);
-      detail = exList.length
-        ? `${spendType} · 총 ${totalSpend.toLocaleString()}원 (일평균 ${avg.toLocaleString()}원)`
-        : `기록된 지출 없음 · 알뜰 습관 ${checks}회`;
+      detail = exList.length ? `총 ${totalSpend.toLocaleString()}원 (${exList.length}건 · 일평균 ${avg.toLocaleString()}원) · 무지출 ${noSpendDays}일` : `지출 기록 없음 · 알뜰 습관 ${checks}회`;
       analysis = spendSummary;
-      nextStep = spendAdvice[0] || '하루 1건만 3초 가계부에 기록해 나의 소비 성향을 파악해 보세요.';
+      nextStep = spendAdvice[0] || '하루 1건만 3초 가계부에 기록해 소비 패턴을 살펴보세요.';
+      extra = { kind: 'money', spendingProfile, topCats };
     } else if (fid === '5F') {
       const topMood = Object.entries(studyMoods).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
-      detail = `질문 품기 ${studyQDays}일 · 3줄 정리 ${recallDays}일 · 공부 습관 ${checks}회`;
-      analysis = studyQDays || recallDays
-        ? `질문(${studyQDays}일)과 인출 정리(${recallDays}일)를 병행하고 있어요.${topMood ? ` 주된 배움 기분은 '${topMood}'이었어요.` : ''}`
-        : '공부·생각 기록이 아직 적어요.';
-      nextStep = topMood === '답답'
-        ? '배움이 답답하게 느껴질 땐 분량을 절반으로 줄이고, 핵심 개념 1가지를 초등학생에게 설명하듯 3줄만 써보세요.'
-        : '검색 전 5분만 스스로 질문해 보고, 끝날 때 책 덮고 3줄 요약하는 루틴을 주 3회 이어가 보세요.';
+      detail = `학습 플래너 ${selfStudies.length}과목 · 질문 ${studyQDays}일 · 3줄 정리 ${recallDays}일`;
+      analysis = studyQDays || recallDays || selfStudies.length ? `과목 회독과 인출 학습을 병행하고 있어요.${topMood ? ` 주된 기분: ${topMood}` : ''}` : '공부·생각 기록이 아직 적어요.';
+      nextStep = '학습 플래너에서 오늘 분량 1개만 체크하고 책 덮고 3줄로 정리해 보세요.';
     } else if (fid === '8F') {
-      detail = topHobbies.length
-        ? `취미 활동 ${activeDays}일 · 최다: ${topHobbies.map(([h, c]) => `${h}(${c})`).join(', ')}`
-        : `취미 기록 ${activeDays}일 · 습관 ${checks}회`;
-      analysis = activeDays >= 2 ? '일상 속에서 나만의 즐거움을 잘 챙기고 있어요.' : '의무적인 일정 사이에 나를 즐겁게 하는 숨구멍이 부족했어요.';
-      nextStep = '주말이나 평일 저녁 딱 15분만, 결과물 부담 없이 좋아하는 취미 1가지를 일정표에 먼저 넣어두세요.';
+      detail = topHobbies.length ? `취미 활동 ${activeDays}일 · 즐긴 취미: ${topHobbies.map(([h, c]) => `${h}(${c})`).join(', ')}` : `취미 기록 ${activeDays}일 · 습관 ${checks}회`;
+      analysis = activeDays >= 2 ? '일상 속에 나만의 즐거움과 숨구멍을 잘 챙기고 있어요.' : '바쁜 일정 사이에 나를 위한 즐거운 취미 시간이 조금 부족했어요.';
+      nextStep = '이번 주에 카페 가서 책 읽기나 하고 싶은 거 하기 15분을 먼저 잡아보세요.';
     } else if (fid === 'B1') {
       const bedPct = Math.round((bedtimeOkDays / daysCount) * 100);
       detail = `폰 내려놓기 성공 ${bedtimeOkDays}일 (${bedPct}%) · 꿈 티켓 ${dreamDays}일`;
-      analysis = bedPct >= 60
-        ? `잠들기 전 디지털 디톡스 성공률(${bedPct}%)이 아주 좋아요. 수면의 질이 높아지는 패턴입니다.`
-        : `폰 내려놓기 성공률이 ${bedPct}%${bedtimeLateDays ? `(조금 늦음 ${bedtimeLateDays}일)` : ''}예요. 밤 시간 화면 노출이 피로로 이어질 수 있어요.`;
-      nextStep = altCnt < 2
-        ? '폰을 치운 뒤 손이 심심하지 않도록, 침대 옆에 종이책이나 따뜻한 차 같은 대체 행동 1가지를 미리 세팅해 두세요.'
-        : '대체 행동을 잘 활용하고 있어요! 잠들기 30분 전 충전기에 꽂아두는 기준을 주 5일 목표로 이어가 보세요.';
+      analysis = bedPct >= 60 ? '잠들기 전 디지털 디톡스 리듬이 아주 안정적이에요.' : `폰 내려놓기 성공률이 ${bedPct}%${bedtimeLateDays ? `(조금 늦음 ${bedtimeLateDays}일)` : ''}예요.`;
+      nextStep = altCnt < 2 ? '침대 옆에 종이책이나 따뜻한 차 같은 대체 행동을 미리 둬 보세요.' : '잠들기 30분 전 충전 습관을 이어가 보세요.';
     } else if (fid === 'RF') {
-      detail = `누적 물 주기 ${store.decor.rooftop?.water || 0}회 · 새 친구 ${store.decor.rooftop?.birdVisits || 0}회`;
-      analysis = '건강방 물방울과 생활방 씨앗이 모이는 휴식 정원이에요.';
-      nextStep = '모아둔 물방울과 씨앗을 주 1회 이상 써서 정원을 채우고 보너스 코인(+10✦)도 챙겨보세요.';
+      detail = `물 주기 ${store.decor.rooftop?.water || 0}회 · 새 친구 방문 ${store.decor.rooftop?.birdVisits || 0}회`;
+      analysis = '건강방 물방울과 생활방 씨앗이 모여 자라는 정원이에요.';
+      nextStep = '주 1회 이상 정원에 물과 모이를 주고 보너스 코인(+10✦)도 챙겨보세요.';
     }
-
-    return { fid, activeDays, checks, rate, detail, analysis, nextStep };
+    return { fid, activeDays, checks, rate, detail, analysis, nextStep, extra };
   });
 
   const ranked = [...floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks));
   const bestFloor = ranked[0]?.activeDays > 0 ? ranked[0].fid : '3F';
-  const focusCandidates = [...floorStats].filter(s => s.fid !== 'RF' && s.fid !== bestFloor)
-    .sort((a, b) => (a.activeDays - b.activeDays) || (a.checks - b.checks));
+  const focusCandidates = [...floorStats].filter(s => s.fid !== 'RF' && s.fid !== bestFloor).sort((a, b) => (a.activeDays - b.activeDays) || (a.checks - b.checks));
   const focusFloor = focusCandidates[0]?.fid || '3F';
 
-  // 진단을 본 뒤 마지막에 읽는 다정한 제안 3가지
-  const overallAdvice = [];
   const weakestAxis = [
-    { name: '몸(건강방)', d: bodyDays, tip: '아침 물 한 잔 + 계단 2~3층 오르기부터 매일 불을 켜보세요.' },
-    { name: '마음(마음방)', d: mindDays, tip: '2층 생각거리 질문 1개에 한 줄만 남기며 마음을 정돈해 보세요.' },
-    { name: '쉼(밤 쉼터)', d: restDays, tip: '잠들기 30분 전 충전기에 폰을 꽂아두는 루틴을 먼저 잡아보세요.' }
+    { name: '몸(건강방)', d: bodyDays, tip: '아침 물 한 잔 + 계단 2~3층 오르기부터 시작해 보세요.' },
+    { name: '마음(마음방)', d: mindDays, tip: '생각정리 1줄과 버킷리스트 한 단계를 적어보세요.' },
+    { name: '쉼(밤 쉼터)', d: restDays, tip: '잠들기 30분 전 충전기에 폰을 꽂아두세요.' }
   ].sort((a, b) => a.d - b.d)[0];
-  overallAdvice.push(`건강 3축 중 '${weakestAxis.name}'(${weakestAxis.d}일)이 가장 쉬고 있었어요. ${weakestAxis.tip}`);
-  if (isFloorEnabled('7F') && spendAdvice[0]) {
-    overallAdvice.push(`알뜰방(${spendType}): ${spendAdvice[0]}`);
-  }
-  const focusStat = floorStats.find(s => s.fid === focusFloor);
-  if (focusStat?.nextStep && focusFloor !== '7F') {
-    overallAdvice.push(`${displayFloorNum(focusFloor)} 한 걸음: ${focusStat.nextStep}`);
-  }
+
+  const overallAdvice = [
+    `건강 3축 중 '${weakestAxis.name}'(${weakestAxis.d}일)이 가장 쉬고 있었어요. ${weakestAxis.tip}`,
+    ...(isFloorEnabled('7F') && spendAdvice[0] ? [`알뜰방(${spendType}): ${spendAdvice[0]}`] : []),
+    `${displayFloorNum(focusFloor)} 한 걸음: ${floorStats.find(s => s.fid === focusFloor)?.nextStep || '하루 1가지만 체크해 보세요.'}`
+  ];
 
   const prevLitDays = countLit(prevDates);
-  const litDelta = litDays - prevLitDays;
   const warmLetters = allMail.filter(m => m.mode === 'keep');
 
   return {
-    daysCount, litDays, prevLitDays, litDelta, bodyDays, mindDays, restDays,
+    daysCount, litDays, prevLitDays, litDelta: litDays - prevLitDays, bodyDays, mindDays, restDays,
     bestFloor, focusFloor, floorStats, spendingProfile, overallAdvice,
     totalSpend, topCats, goodSpendPct, kidTotals, warmLetter: warmLetters[0] || null
   };
@@ -735,6 +802,7 @@ export function saveConfig({ immediate = false } = {}) {
         schemaVersion: 10, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
         digitalRules: store.digitalRules, prayers: store.prayers, homeTips: store.homeTips,
         customQuotes: store.customQuotes, customHobbies: store.customHobbies,
+        studyPlans: store.studyPlans, lifePlanners: store.lifePlanners, goalPlanners: store.goalPlanners,
         mailbox: store.mailbox, expensesByMonth: store.expensesByMonth, decor: store.decor
       })));
       onSyncBadge('synced', 'ok');
