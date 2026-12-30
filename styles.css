@@ -516,4 +516,58 @@ html[data-theme="light"] .bnav-ico img { mix-blend-mode: multiply; }
 .anim-glow img { animation: warmGlow 2.8s ease-in-out infinite; }
 .anim-sway img { animation: gentleSway 4.2s ease-in-out infinite; transform-origin: top center; }
 @media (min-width: 640px) { .modal-backdrop { align-items: center; } .elev-grid, .catalog-grid { grid-template-columns: repeat(3, 1fr); } .choice-grid-4 { grid-template-columns: repeat(4, 1fr); } }
-/* === END OF styles.css === */
+/* ===== v23: 로비 컴팩트화 · 큰 층층이 · 크고 진한 엘베 · 낮은 옥상 · 우편함 N 알림 ===== */
+.date-card { padding: 9px 12px !important; margin-bottom: 9px !important; }
+.cheung-float-row { gap: 8px !important; margin-bottom: 8px !important; }
+.cheung-floater { width: 116px !important; height: 116px !important; }
+.cheung-floater .mascot-fb { font-size: 3.4rem !important; }
+
+.tower-outer-frame { padding: 8px 8px 11px !important; }
+.tower-house-wrap { margin: 2px auto 8px !important; }
+.tower-roof-cap {
+  aspect-ratio: 21 / 6.6 !important;
+  min-height: 110px !important;
+  max-height: 158px !important;
+}
+.tower-roof-cap img { object-position: center 64% !important; }
+.tower-roof-cap-label {
+  font-size: 0.8rem !important;
+  padding: 4px 11px !important;
+  box-shadow: 0 2px 7px rgba(47, 41, 35, 0.2);
+}
+
+.elev-rail-btn.active-cab { width: 90px !important; height: 102px !important; }
+.elev-rail-btn.active-cab img {
+  opacity: 0.92 !important;
+  filter: drop-shadow(0 5px 11px rgba(47, 41, 35, 0.34)) !important;
+}
+.elev-cab-tag {
+  background: rgba(63, 90, 69, 0.92) !important;
+  font-size: 0.72rem !important;
+  padding: 2px 9px !important;
+}
+
+.nav-dot.mail {
+  top: 2px !important;
+  right: 7px !important;
+  width: 20px !important;
+  height: 20px !important;
+  background: #E35D6A !important;
+  color: #FFFFFF !important;
+  font-size: 0.66rem !important;
+  font-weight: 900 !important;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.bnav-btn.has-alert .bnav-ico img {
+  animation: mailWiggle 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(227, 93, 106, 0.55));
+}
+@keyframes mailWiggle {
+  0%, 70%, 100% { transform: rotate(0deg) scale(1); }
+  76% { transform: rotate(-10deg) scale(1.07); }
+  84% { transform: rotate(10deg) scale(1.07); }
+  92% { transform: rotate(-6deg) scale(1.03); }
+}
+/* === END OF styles.css v23 === */
