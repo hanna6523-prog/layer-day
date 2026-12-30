@@ -1,13 +1,13 @@
 import {
   ASSET_BASE, BEDTIME_STANDARDS, EMOTION_STAMPS, EXPENSE_CATS, EXPENSE_MOODS, FLOOR_MAP,
-  FLOOR_ORDER, HOBBY_LIST, HOME_TIP_CATS, KID_PILLARS, READING_GENRES, SELF_CHECK_5,
-  SLOW_THINKING_CHIPS, TICKET_SUGGESTIONS, WEATHERS, WISDOM_QUOTES, floorLabel,
-  itemObj, weatherObj
+  FLOOR_ORDER, HOBBY_LIST, HOME_TIP_CATS, KID_PILLARS, READING_GENRES, REFLECTION_CATS,
+  SELF_REFLECTION_PROMPTS, SLOW_THINKING_CHIPS, TICKET_SUGGESTIONS, WEATHERS, WISDOM_QUOTES,
+  floorLabel, itemObj, weatherObj
 } from './config.js';
 import { getCachedEvents, hasGcalToken } from './gcal.js';
 import {
-  countOpenedDays, ensureDefaultRoutines, esc, getDayRec, getHealthAxesStatus,
-  getLocalDateStr, getYM, isFloorEnabled, store
+  countOpenedDays, displayFloorNum, displayRoomCode, ensureDefaultRoutines, esc, getDayRec,
+  getHealthAxesStatus, getLocalDateStr, getYM, isFloorEnabled, store
 } from './store.js';
 import { renderDecorView } from './decor.js';
 
@@ -22,6 +22,7 @@ export function hasUnreadMail(today = getLocalDateStr()) {
 
 function cheungFloatHtml(ctx, floorId) {
   const f = FLOOR_MAP[floorId] || FLOOR_MAP['1F'];
+  const dNum = displayFloorNum(floorId);
   const tips = [
     f.mascotMsg || f.tipKo,
     `오늘 딱 한 가지: ${f.actKo}`,
@@ -37,7 +38,7 @@ function cheungFloatHtml(ctx, floorId) {
       </button>
       <div class="cheung-speech" data-mascot-tap="${floorId}">
         <div class="cheung-speech-head">
-          <span>✨ 층층이의 ${floorId} 안내 (${idx + 1}/3)</span>
+          <span>✨ 층층이의 ${dNum} 안내 (${idx + 1}/3)</span>
           <span>톡 눌러 다음 팁 →</span>
         </div>
         <div class="cheung-speech-txt">${esc(tips[idx])}</div>
@@ -74,11 +75,12 @@ function dateBarHtml(dateStr) {
 function floorHeroHtml(floorId) {
   const f = FLOOR_MAP[floorId];
   if (!f?.roomImg) return '';
+  const dNum = displayFloorNum(floorId);
   return `
     <div class="floor-hero-card">
       <img class="floor-hero-img" src="${ASSET_BASE}${f.roomImg}" alt="${esc(f.ko)}" onerror="this.parentElement.style.display='none';" />
       <div class="floor-hero-bar">
-        <span class="hero-title">${f.icon} ${floorId} ${esc(f.ko)}</span>
+        <span class="hero-title">${f.icon} ${dNum} ${esc(f.ko)}</span>
         <button class="btn btn-primary btn-sm" data-quick-decor="${floorId}" type="button">🛋️ 이 방 꾸미기</button>
       </div>
     </div>`;
@@ -97,7 +99,7 @@ function wisdomCardHtml(ctx, floorId) {
   return `
     <div class="wisdom-card">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:0.76rem;font-weight:800;color:var(--amber-text);margin-bottom:3px;">✨ 오늘의 한 줄</div>
+        <div style="font-size:0.8rem;font-weight:800;color:var(--amber-text);margin-bottom:3px;">✨ 오늘의 한 줄</div>
         <div class="wisdom-text">“${esc(q.ko)}”</div>
         <div class="wisdom-src">— ${esc(q.src)}</div>
       </div>
@@ -133,6 +135,7 @@ function routineRowsHtml(floorId, roomId, dateStr, title, hideAdd = false) {
     </section>`;
 }
 
+// ===== 인형의 집 단면 슬라이스 조립 로비 타워 (켜진 층만 자동 층수 매김!) =====
 function fullTowerHtml(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const enabled = FLOOR_ORDER.filter(id => id !== 'RF' && isFloorEnabled(id));
@@ -141,24 +144,30 @@ function fullTowerHtml(ctx, dateStr) {
 
   const isLit = (fid) => Object.entries(rec.checks).some(([rid, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === rid)?.floorId === fid)
     || (fid === '1F' && (Boolean(rec.wordOfDay) || Boolean(rec.oneThing)))
+    || (fid === '2F' && (rec.thoughtAnswers || []).length > 0)
     || (fid === '3F' && (rec.walkTier || 0) > 0)
     || (fid === 'B1' && rec.digitalLog.bedtimeOk === 'O');
 
   const rowsHtml = enabled.map(fid => {
     const f = FLOOR_MAP[fid];
+    const dNum = displayFloorNum(fid);
     const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
     const room = store.decor.rooms[fid] || { placed: [] };
-    const miniItems = (room.placed || []).filter(o => o.kind === 'item').slice(0, 3).map(o => itemObj(o.itemId)).filter(Boolean);
+    const miniItems = (room.placed || []).filter(o => o.kind === 'item').slice(0, 4).map(o => itemObj(o.itemId)).filter(Boolean);
     const lit = isLit(fid);
-    const bgStyle = f.roomImg
-      ? `background-image:url('${ASSET_BASE}${f.roomImg}'), url('${ASSET_BASE}room_bg_wide.png'), url('${ASSET_BASE}room_bg_luxury.png');`
-      : `background-image:url('${ASSET_BASE}room_bg_wide.png'), url('${ASSET_BASE}room_bg_luxury.png');`;
+
+    const sliceFile = fid === '1F' ? 'tower_slice_lobby.png'
+      : fid === 'B1' ? 'tower_slice_b1.png'
+      : 'tower_slice_floor.png';
+    const fbFile = fid === 'B1' ? 'room_b1_night.png' : 'room_bg_wide.png';
+    const bgStyle = `background-image:url('${ASSET_BASE}${sliceFile}'), url('${ASSET_BASE}${fbFile}'), url('${ASSET_BASE}room_bg_luxury.png');`;
+
     return `
       <div class="ft-row ${fid === 'B1' ? 'b1-row' : ''} ${lit ? 'lit' : ''} ${ctx.floor === fid ? 'active-row' : ''}" style="${bgStyle}" data-go-floor="${fid}">
         <span class="ft-pill">
           <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
           <span class="ft-emo" style="display:none;">${f.icon}</span>
-          <span>${fid} ${esc(lbl.name)}</span>
+          <span>${dNum} ${esc(lbl.name)}</span>
           <span class="mt-lit-dot ${lit ? 'lit' : ''}"></span>
         </span>
         <div class="ft-mini-props">
@@ -168,8 +177,10 @@ function fullTowerHtml(ctx, dateStr) {
       </div>`;
   }).join('');
 
-  const railBtns = enabled.map(fid => `
-    <button class="elev-rail-btn ${ctx.floor === fid ? 'active' : ''}" data-go-floor="${fid}" type="button">${fid}</button>`).join('');
+  const railBtns = enabled.map(fid => {
+    const dNum = displayFloorNum(fid);
+    return `<button class="elev-rail-btn ${ctx.floor === fid ? 'active' : ''}" data-go-floor="${fid}" type="button">${dNum}</button>`;
+  }).join('');
 
   const activeIdx = Math.max(0, enabled.indexOf(ctx.floor));
   const cabTopPct = enabled.length > 1 ? Math.round((activeIdx / (enabled.length - 1)) * 84) + 2 : 8;
@@ -187,8 +198,9 @@ function fullTowerHtml(ctx, dateStr) {
         </div>
 
         <div class="tower-roof-cap" data-go-floor="RF">
-          <img src="${ASSET_BASE}room_rf_rooftop.png" alt="옥상 정원" onerror="this.onerror=null;this.src='${ASSET_BASE}roof_bg.png';" />
-          <span class="tower-roof-cap-label">터치해서 옥상 정원 가기 →</span>
+          <img src="${ASSET_BASE}tower_slice_roof.png" alt="옥상 정원"
+               onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${ASSET_BASE}room_rf_rooftop.png';}else if(s===1){this.dataset.fb='2';this.src='${ASSET_BASE}roof_bg.png';}" />
+          <span class="tower-roof-cap-label">🌻 옥상 정원 가기 →</span>
         </div>
 
         <div class="full-tower-body">
@@ -200,7 +212,7 @@ function fullTowerHtml(ctx, dateStr) {
         </div>
 
         <div class="tower-off-hint">
-          <span>💡 안 쓰는 방은 설정에서 끄고 나만의 층으로 줄일 수 있어요.</span>
+          <span>💡 안 쓰는 방을 끄면 켜진 층만 1F부터 자동으로 깔끔하게 이어져요.</span>
           <button class="btn btn-soft btn-sm" data-open-settings-floors="1" type="button">층·방 관리</button>
         </div>
       </div>
@@ -219,6 +231,7 @@ function renderLobby(ctx, dateStr) {
   const gcalEvents = ctx.gcalEvents !== null ? ctx.gcalEvents : getCachedEvents(dateStr);
   const gcalConnected = store.config.gcalEnabled && hasGcalToken();
   const pinned = store.routines.filter(r => r.pinned && isFloorEnabled(r.floorId));
+  const lobbyRoutines = store.routines.filter(r => r.floorId === '1F');
   const wx = weatherObj(rec.weather);
   const mailUnread = hasUnreadMail(dateStr);
 
@@ -276,8 +289,8 @@ function renderLobby(ctx, dateStr) {
             <button class="box-btn ${claimed ? 'claimed' : (ready ? 'ready' : '')}" data-claim-box="${b.tier}" ${claimed || !b.ok ? 'disabled' : ''} type="button">
               ${ready ? `<span class="finger-cue box-finger-tag">👇 받기!</span>` : ''}
               ${giftImgHtml(claimed)}
-              <div style="font-size:0.84rem;font-weight:800;">${b.title}</div>
-              <div style="font-size:0.74rem;color:var(--text-muted);">${claimed ? '받음 ✓' : b.sub}</div>
+              <div style="font-size:0.86rem;font-weight:800;">${b.title}</div>
+              <div style="font-size:0.78rem;color:var(--text-muted);">${claimed ? '받음 ✓' : b.sub}</div>
             </button>`;
         }).join('')}
       </div>
@@ -336,14 +349,17 @@ function renderLobby(ctx, dateStr) {
             return `
               <div class="routine-row ${st ? 'status-' + st : ''}">
                 <button class="status-box" data-toggle-routine="${r.id}" type="button">${st === 'O' ? '✓' : st === 'T' ? '△' : ''}</button>
-                <div class="row-main"><div class="row-title">${esc(r.label)}</div><div class="row-sub">${r.floorId}</div></div>
+                <div class="row-main"><div class="row-title">${esc(r.label)}</div><div class="row-sub">${displayFloorNum(r.floorId)} ${esc(floorLabel(r.floorId, ctx.lang, store.config.devotionOn).name)}</div></div>
               </div>`;
           }).join('')}
         </div>
       </section>` : ''}
+
+    ${lobbyRoutines.length ? routineRowsHtml('1F', '', dateStr, '📋 로비 나의 습관') : ''}
   `;
 }
 
+// ===== 2F 마음방 (🩷 아이콘 + 나를 비추는 생각거리 16문항 + 우체통 + 책장) =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -351,6 +367,13 @@ function renderMindFloor(ctx, dateStr) {
   const books = Object.values(store.books || {});
   const notes = Object.values(store.notesByMonth[ym] || {}).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const recGenres = (store.config.readingGenres || []).map(id => READING_GENRES.find(g => g.id === id)).filter(Boolean);
+
+  const rCat = ctx.reflectCat || 'all';
+  const pool = rCat === 'all' ? SELF_REFLECTION_PROMPTS : SELF_REFLECTION_PROMPTS.filter(p => p.cat === rCat);
+  const daySeed = Number(dateStr.replace(/-/g, '')) || 0;
+  let curPrompt = pool.find(p => p.id === ctx.reflectId) || pool[daySeed % pool.length] || SELF_REFLECTION_PROMPTS[0];
+  ctx.reflectId = curPrompt.id;
+  const curCatMeta = REFLECTION_CATS.find(c => c.id === curPrompt.cat) || REFLECTION_CATS[1];
 
   return `
     ${dateBarHtml(dateStr)}
@@ -362,7 +385,7 @@ function renderMindFloor(ctx, dateStr) {
       <div class="mailbox-card">
         <img class="mailbox-img" src="${ASSET_BASE}${todayMail.length ? 'mailbox_open.png' : 'mailbox_closed.png'}" alt="마음 우체통" onerror="this.style.display='none';" />
         <div class="row-main">
-          <div class="card-title">💌 201호 마음 우체통</div>
+          <div class="card-title">💌 ${displayRoomCode('2F', '01')} 마음 우체통</div>
           <div class="row-sub" style="margin:3px 0 8px;">기쁜 일도 속상한 마음도 우표 하나 붙여 쏙 넣어두세요.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" data-open-mailbox="1" type="button">✉️ 편지 넣기</button>
@@ -375,14 +398,48 @@ function renderMindFloor(ctx, dateStr) {
 
     <section class="card">
       <div class="card-head">
-        <div class="card-title">🌿 잠깐! 내 마음 돌아보기</div>
-        <button class="btn btn-soft btn-sm" data-toggle-selfcheck="1" type="button">${ctx.showSelfCheck ? '접기' : '질문 보기'}</button>
+        <div class="card-title">🩷 나를 비추는 생각 정리</div>
+        <div style="display:flex;gap:5px;">
+          <button class="btn btn-soft btn-sm" data-reflect-next="1" type="button">🎲 다른 질문</button>
+          <button class="btn btn-soft btn-sm" data-reflect-list="1" type="button">${ctx.showReflectList ? '목록 접기' : '질문 16개 보기'}</button>
+        </div>
       </div>
+
+      <div class="chip-bar" style="margin-bottom:8px;">
+        ${REFLECTION_CATS.map(c => `<button class="chip ${rCat === c.id ? 'active' : ''}" data-reflect-cat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
+      </div>
+
+      <div class="reflect-box">
+        <span class="pill pill-rose">${esc(curCatMeta.ko)}</span>
+        <div class="reflect-q-txt">“${esc(curPrompt.q)}”</div>
+        <textarea class="input" id="reflectAnswerInput" placeholder="길게 쓰지 않아도 괜찮아요. 떠오르는 대로 한두 줄만 적어보세요."></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button class="btn btn-primary btn-sm" id="saveReflectBtn" type="button">🩷 오늘 생각 남기기</button>
+        </div>
+      </div>
+
+      ${ctx.showReflectList ? `
+        <div class="list" style="margin-bottom:10px;">
+          ${pool.map(p => `
+            <button class="reflect-pick-btn ${p.id === curPrompt.id ? 'active' : ''}" data-reflect-pick="${p.id}" type="button">• ${esc(p.q)}</button>`).join('')}
+        </div>` : ''}
+
+      ${(rec.thoughtAnswers || []).length ? `
+        <div class="list" style="margin-bottom:10px;">
+          ${rec.thoughtAnswers.map(th => `
+            <div class="note-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                <div class="row-sub" style="margin:0;font-weight:800;color:var(--rose-text);">Q. ${esc(th.q)}</div>
+                <button class="btn btn-soft btn-sm" data-del-thought="${th.id}" type="button">×</button>
+              </div>
+              <div style="font-size:0.92rem;white-space:pre-wrap;">${esc(th.a)}</div>
+            </div>`).join('')}
+        </div>` : ''}
+
       <div class="routine-row ${rec.ownPace ? 'status-O' : ''}">
         <button class="status-box" data-toggle-ownpace="1" type="button">${rec.ownPace ? '✓' : ''}</button>
         <div class="row-main"><div class="row-title">오늘 내 속도에 맞춰 하루를 보냈나요?</div></div>
       </div>
-      ${ctx.showSelfCheck ? `<div class="list" style="margin-top:8px;">${SELF_CHECK_5.ko.map(q => `<div class="pill" style="padding:7px 10px;border-radius:10px;">• ${esc(q)}</div>`).join('')}</div>` : ''}
     </section>
 
     ${routineRowsHtml('2F', '201', dateStr, '📝 마음 습관')}
@@ -390,7 +447,7 @@ function renderMindFloor(ctx, dateStr) {
     ${store.config.devotionOn ? `
       <section class="card soft-green">
         <div class="card-head">
-          <div class="card-title">🙏 203호 말씀 · 기도</div>
+          <div class="card-title">🙏 ${displayRoomCode('2F', '03')} 말씀 · 기도</div>
           <button class="btn btn-soft btn-sm" data-add-prayer="1" type="button">+ 기도 제목</button>
         </div>
         <div class="list">
@@ -405,7 +462,7 @@ function renderMindFloor(ctx, dateStr) {
 
     <section class="card">
       <div class="card-head">
-        <div class="card-title">📚 202호 내 책장 (${books.length})</div>
+        <div class="card-title">📚 ${displayRoomCode('2F', '02')} 내 책장 (${books.length})</div>
         <div style="display:flex;gap:6px;">
           <button class="btn btn-soft btn-sm" data-open-note-editor="1" type="button">+ 독서 3단 기록</button>
           <button class="btn btn-primary btn-sm" data-open-book-editor="1" type="button">+ 책 추가</button>
@@ -441,15 +498,15 @@ function renderHealthFloor(ctx, dateStr) {
     ${cheungFloatHtml(ctx, '3F')}
     ${floorHeroHtml('3F')}
     <section class="card">
-      <div class="card-head"><div class="card-title">🚶 301호 오늘 걷기 · 움직임</div><span class="pill pill-blue">체크 시 💧 물방울 +2!</span></div>
+      <div class="card-head"><div class="card-title">🚶 ${displayRoomCode('3F', '01')} 오늘 걷기 · 움직임</div><span class="pill pill-blue">체크 시 💧 물방울 +2!</span></div>
       <div class="choice-grid-3">
         ${[{ t: 1, l: '가볍게 3천보' }, { t: 2, l: '활기차게 6천보' }, { t: 3, l: '만보 달성!' }].map(w => `
           <button class="choice-card compact ${rec.walkTier === w.t ? 'selected' : ''}" data-set-walk="${w.t}" type="button"><b>${w.l}</b></button>`).join('')}
       </div>
     </section>
     ${routineRowsHtml('3F', '301', dateStr, '🏃 움직임 습관')}
-    ${routineRowsHtml('3F', '302', dateStr, '🥗 302호 먹고 마시기')}
-    ${routineRowsHtml('3F', '303', dateStr, '😴 303호 꿀잠 · 휴식')}
+    ${routineRowsHtml('3F', '302', dateStr, `🥗 ${displayRoomCode('3F', '02')} 먹고 마시기`)}
+    ${routineRowsHtml('3F', '303', dateStr, `😴 ${displayRoomCode('3F', '03')} 꿀잠 · 휴식`)}
   `;
 }
 
@@ -465,11 +522,11 @@ function renderHomeFloor(ctx, dateStr) {
     ${dateBarHtml(dateStr)}
     ${cheungFloatHtml(ctx, '4F')}
     ${floorHeroHtml('4F')}
-    ${routineRowsHtml('4F', '401', dateStr, '🧹 401호 매일 청소 · 정리 습관')}
+    ${routineRowsHtml('4F', '401', dateStr, `🧹 ${displayRoomCode('4F', '01')} 매일 청소 · 정리 습관`)}
 
     <section class="card">
       <div class="card-head">
-        <div class="card-title">💡 402호 청소 · 정리 · 인테리어 살림 팁</div>
+        <div class="card-title">💡 ${displayRoomCode('4F', '02')} 청소 · 정리 · 인테리어 살림 팁</div>
         <span class="pill">${(store.homeTips || []).length}개 모아둠</span>
       </div>
       <div class="chip-bar" style="margin-bottom:8px;">
@@ -539,7 +596,7 @@ function renderStudyFloor(ctx, dateStr) {
     ${cheungFloatHtml(ctx, '5F')}
     ${floorHeroHtml('5F')}
     <section class="card">
-      <div class="card-head"><div class="card-title">💡 501호 천천히 생각하기 · 3줄 정리</div></div>
+      <div class="card-head"><div class="card-title">💡 ${displayRoomCode('5F', '01')} 천천히 생각하기 · 3줄 정리</div></div>
       <div class="form-group" style="margin-bottom:8px;">
         <label>1. 바로 검색하지 않고 품어볼 질문 (예시 칩을 눌러 채워보세요)</label>
         <input class="input" id="studyQInput" value="${esc(rec.studyQuestion)}" placeholder="오늘 스스로 고민해 볼 질문 1개" />
@@ -555,21 +612,7 @@ function renderStudyFloor(ctx, dateStr) {
         ${['편안', '답답', '즐거움'].map(m => `<button class="chip ${rec.studyMood === m ? 'active' : ''}" data-study-mood="${m}" type="button">배움 기분: ${m}</button>`).join('')}
       </div>
     </section>
-    ${routineRowsHtml('5F', '', dateStr, '📖 502호 공부 · 자기계발 습관')}
-  `;
-}
-
-function renderWorkFloor(ctx, dateStr) {
-  const rec = getDayRec(dateStr);
-  return `
-    ${dateBarHtml(dateStr)}
-    ${cheungFloatHtml(ctx, '6F')}
-    ${floorHeroHtml('6F')}
-    <section class="card">
-      <div class="card-head"><div class="card-title">☀️ 601호 오늘 일터 제일 중요한 일 1가지</div></div>
-      <input class="input" id="workOneThing" value="${esc(rec.oneThing)}" placeholder="오늘 가장 먼저 끝낼 핵심 일 1가지" />
-    </section>
-    ${routineRowsHtml('6F', '', dateStr, '💼 일터 습관 체크')}
+    ${routineRowsHtml('5F', '', dateStr, `📖 ${displayRoomCode('5F', '02')} 공부 · 자기계발 습관`)}
   `;
 }
 
@@ -590,7 +633,7 @@ function renderMoneyFloor(ctx, dateStr) {
     ${floorHeroHtml('7F')}
     <section class="card">
       <div class="card-head">
-        <div class="card-title">🪐 701호 3초 가계부 적기</div>
+        <div class="card-title">🪐 ${displayRoomCode('7F', '01')} 3초 가계부 적기</div>
         <span class="pill pill-blue">이번 달 총 ${monthSum.toLocaleString()}원</span>
       </div>
       <div class="tag-pick" style="margin-bottom:8px;">
@@ -624,7 +667,7 @@ function renderMoneyFloor(ctx, dateStr) {
       ${topCats.length ? topCats.map(([cid, amt]) => {
         const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
         const pct = monthSum ? Math.round((amt / monthSum) * 100) : 0;
-        return `<div style="margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;"><span>${c.icon} ${c.ko}</span><span>${amt.toLocaleString()}원 (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div></div>`;
+        return `<div style="margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:0.86rem;font-weight:700;"><span>${c.icon} ${c.ko}</span><span>${amt.toLocaleString()}원 (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div></div>`;
       }).join('') : ''}
     </section>
     ${routineRowsHtml('7F', '', dateStr, '💰 알뜰 습관 체크')}
@@ -639,7 +682,7 @@ function renderHobbyFloor(ctx, dateStr) {
     ${cheungFloatHtml(ctx, '8F')}
     ${floorHeroHtml('8F')}
     <section class="card">
-      <div class="card-head"><div class="card-title">🎈 801호 오늘 즐긴 취미 톡 눌러 체크</div></div>
+      <div class="card-head"><div class="card-title">🎈 ${displayRoomCode('8F', '01')} 오늘 즐긴 취미 톡 눌러 체크</div></div>
       <div class="inline-add" style="margin-bottom:10px;">
         <input class="input" id="newHobbyInput" placeholder="빠진 취미 직접 추가 (예: 캘리그라피, 배드민턴)" />
         <button class="btn btn-primary btn-sm" id="addCustomHobbyBtn" type="button">+ 추가</button>
@@ -668,7 +711,7 @@ function renderNightFloor(ctx, dateStr) {
     <section class="card">
       <div class="card-head">
         <div class="card-title">🌙 B102호 자기 전 폰 내려놓기</div>
-        <select class="input" id="bedtimeStdSelect" style="width:auto;padding:6px 9px;font-size:0.8rem;">
+        <select class="input" id="bedtimeStdSelect" style="width:auto;padding:6px 9px;font-size:0.84rem;">
           ${BEDTIME_STANDARDS.map(s => `<option value="${s.id}" ${s.id === std.id ? 'selected' : ''}>${esc(s.ko)}</option>`).join('')}
         </select>
       </div>
@@ -699,10 +742,10 @@ export function renderMainView(ctx) {
   if (ctx.floor === '3F') return renderHealthFloor(ctx, ctx.date);
   if (ctx.floor === '4F') return renderHomeFloor(ctx, ctx.date);
   if (ctx.floor === '5F') return renderStudyFloor(ctx, ctx.date);
-  if (ctx.floor === '6F') return renderWorkFloor(ctx, ctx.date);
   if (ctx.floor === '7F') return renderMoneyFloor(ctx, ctx.date);
   if (ctx.floor === '8F') return renderHobbyFloor(ctx, ctx.date);
   if (ctx.floor === '9F') return renderKidsFloor(ctx, ctx.date);
   if (ctx.floor === 'B1') return renderNightFloor(ctx, ctx.date);
   return renderLobby(ctx, ctx.date);
 }
+// === END OF floors_core.js ===
