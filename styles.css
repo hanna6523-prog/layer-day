@@ -1493,5 +1493,160 @@ html[data-theme="dark"] .lobby-hub-card .gift-mini-btn {
 .lobby-hub-card .compact-row.status-T {
   background: var(--amber-soft) !important;
 }
-/* === END OF styles.css v29 === */
+/* ===== v30: 투명 유리 방 배경 카드 · 정돈된 호수 배지 · 학습 플래너 라벨 ===== */
+
+/* 1. 방 배경 일러스트 선명도 UP + 앞 상자 전체 반투명 유리 스타일 */
+.room-atmos-bg img {
+  opacity: 0.92 !important;
+  filter: saturate(1.06) brightness(1.03) !important;
+}
+.room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 249, 243, 0.04) 0%,
+    rgba(252, 249, 243, 0.14) 55%,
+    rgba(252, 249, 243, 0.34) 100%
+  ) !important;
+}
+html[data-theme="dark"] .room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 19, 16, 0.18) 0%,
+    rgba(22, 19, 16, 0.38) 55%,
+    rgba(22, 19, 16, 0.64) 100%
+  ) !important;
+}
+
+.room-atmos-content .room-floor-bar {
+  background: rgba(255, 253, 248, 0.44) !important;
+  backdrop-filter: blur(4px);
+  border: 1.5px solid rgba(255, 255, 255, 0.68) !important;
+}
+.room-atmos-content .cheung-speech {
+  background: rgba(255, 253, 248, 0.52) !important;
+  backdrop-filter: blur(4px);
+  border-color: rgba(255, 255, 255, 0.72) !important;
+}
+.room-atmos-content .wisdom-card {
+  background: rgba(255, 252, 245, 0.46) !important;
+  backdrop-filter: blur(4px);
+  border: 1.5px solid rgba(255, 255, 255, 0.66) !important;
+}
+.room-atmos-content > .card {
+  background: rgba(255, 253, 248, 0.42) !important;
+  backdrop-filter: blur(4px);
+  border: 1.5px solid rgba(255, 255, 255, 0.68) !important;
+  box-shadow: 0 4px 14px rgba(47, 41, 35, 0.08) !important;
+}
+
+/* 방 배경 앞 카드 내부 상자들도 모두 은은한 반투명으로 통일 */
+.room-atmos-content .compact-row:not(.status-O):not(.status-T),
+.room-atmos-content .gift-mini-btn:not(.claimed):not(.ready),
+.room-atmos-content .todo-row,
+.room-atmos-content .routine-row:not(.status-O):not(.status-T),
+.room-atmos-content .mailbox-card,
+.room-atmos-content .choice-card:not(.selected),
+.room-atmos-content .study-plan-card,
+.room-atmos-content .milestone-row,
+.room-atmos-content .empty,
+.room-atmos-content .tag-btn:not(.selected),
+.room-atmos-content .chip:not(.active),
+.room-atmos-content .input,
+.room-atmos-content .ticket-input,
+.room-atmos-content .expand-toggle-btn {
+  background: rgba(255, 253, 249, 0.48) !important;
+  border-color: rgba(138, 106, 62, 0.28) !important;
+}
+.room-atmos-content .gift-mini-btn.claimed,
+.room-atmos-content .compact-row.status-O,
+.room-atmos-content .routine-row.status-O {
+  background: rgba(232, 244, 234, 0.72) !important;
+}
+.room-atmos-content .gift-mini-btn.ready,
+.room-atmos-content .compact-row.status-T,
+.room-atmos-content .routine-row.status-T {
+  background: rgba(252, 242, 226, 0.78) !important;
+}
+html[data-theme="light"] .room-atmos-content .row-sub {
+  color: #463C32;
+}
+
+/* 다크모드 반투명 유리 */
+html[data-theme="dark"] .room-atmos-content .room-floor-bar,
+html[data-theme="dark"] .room-atmos-content .cheung-speech,
+html[data-theme="dark"] .room-atmos-content .wisdom-card,
+html[data-theme="dark"] .room-atmos-content > .card {
+  background: rgba(28, 24, 20, 0.50) !important;
+  border-color: rgba(255, 248, 235, 0.18) !important;
+}
+html[data-theme="dark"] .room-atmos-content .compact-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .gift-mini-btn:not(.claimed):not(.ready),
+html[data-theme="dark"] .room-atmos-content .todo-row,
+html[data-theme="dark"] .room-atmos-content .routine-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .mailbox-card,
+html[data-theme="dark"] .room-atmos-content .choice-card:not(.selected),
+html[data-theme="dark"] .room-atmos-content .study-plan-card,
+html[data-theme="dark"] .room-atmos-content .empty,
+html[data-theme="dark"] .room-atmos-content .tag-btn:not(.selected),
+html[data-theme="dark"] .room-atmos-content .chip:not(.active),
+html[data-theme="dark"] .room-atmos-content .input,
+html[data-theme="dark"] .room-atmos-content .ticket-input {
+  background: rgba(36, 31, 26, 0.54) !important;
+}
+
+/* 2. 정돈된 슬림 호수 배지 */
+.room-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(138, 106, 62, 0.14);
+  color: var(--wood-dark);
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* 3. 학습 플래너 라벨이 보이는 2줄 입력 폼 */
+.sp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.sp-form-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sp-mini-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(255, 253, 249, 0.54);
+  border: 1px solid rgba(138, 106, 62, 0.3);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+html[data-theme="dark"] .sp-mini-field {
+  background: rgba(36, 31, 26, 0.56);
+}
+.sp-mini-field input {
+  border: none !important;
+  background: transparent !important;
+  padding: 2px 2px !important;
+  font-size: 0.84rem !important;
+  font-weight: 800;
+  color: var(--text);
+  width: auto !important;
+}
+.sp-mini-field input[type="number"] {
+  width: 34px !important;
+  text-align: center;
+}
+/* === END OF styles.css v30 === */
 
