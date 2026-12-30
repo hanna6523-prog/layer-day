@@ -2117,5 +2117,96 @@ html[data-theme="light"] .room-atmos-content .status-box {
   opacity: 0.75;
   font-weight: 900;
 }
-/* === END OF styles.css v32 === */
+/* ===== v33: 전체 텍스트상자·습관줄 여백 축소 · 걷기 폰트 축소 · 설정 아이방 연하고 작게 ===== */
+
+/* 1. 모든 텍스트 입력 상자 & 카드 내부 여백 슬림화 */
+.input {
+  padding: 6px 9px !important;
+  font-size: 0.88rem !important;
+}
+textarea.input {
+  min-height: 54px !important;
+  padding: 7px 9px !important;
+  line-height: 1.4;
+}
+.card {
+  padding: 10px 11px !important;
+  margin-bottom: 10px !important;
+}
+.card-head {
+  margin-bottom: 7px !important;
+}
+.choice-card {
+  padding: 7px 9px !important;
+}
+.choice-card.compact {
+  padding: 6px 7px !important;
+}
+
+/* 2. 살림방·전 층 습관/할 일 상자 높이 슬림하게 축소 */
+.routine-row,
+.todo-row {
+  padding: 6px 9px !important;
+  min-height: 40px !important;
+  gap: 7px !important;
+}
+.routine-row .status-box,
+.todo-row .status-box {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 9px !important;
+  font-size: 0.92rem !important;
+}
+.routine-row .row-title,
+.todo-row .row-title {
+  font-size: 0.88rem !important;
+  line-height: 1.32;
+}
+.study-plan-card {
+  padding: 8px 9px !important;
+  gap: 5px !important;
+}
+
+/* 3. 건강방 오늘의 걷기(3천보·6천보·만보) 폰트 크기 축소 */
+.walk-choice-grid .choice-card b {
+  font-size: 0.82rem !important;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 4. 설정 > 아이방 인원 수 & 2F 말씀·기도 하위 상자: 작고 연하게 */
+.sub-setting-row {
+  padding: 5px 9px !important;
+  min-height: 34px !important;
+  margin-top: -2px !important;
+  background: rgba(244, 239, 230, 0.52) !important;
+  border: 1px dashed rgba(138, 106, 62, 0.28) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .sub-setting-row {
+  background: rgba(44, 38, 32, 0.42) !important;
+  border-color: rgba(255, 248, 235, 0.16) !important;
+}
+.sub-setting-row .row-title {
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: var(--text-muted) !important;
+}
+.sub-setting-row .btn-sm {
+  padding: 2px 7px !important;
+  font-size: 0.74rem !important;
+}
+.sub-setting-row .input {
+  padding: 4px 7px !important;
+  font-size: 0.78rem !important;
+  background: rgba(255, 253, 249, 0.65) !important;
+}
+
+/* 5. 마음방 통합 카드 내부 얇은 구분선 */
+.mind-sub-sec {
+  padding-top: 9px;
+  margin-top: 9px;
+  border-top: 1px solid rgba(182, 158, 124, 0.25);
+}
+/* === END OF styles.css v33 === */
 
