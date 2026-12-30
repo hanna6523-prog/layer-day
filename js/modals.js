@@ -5,9 +5,9 @@ import {
 } from './config.js';
 import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
 import {
-  addCustomQuote, addMailboxLetter, clearAllRoomsDecor, clearRoomDecor, deleteCustomQuote,
-  displayFloorNum, ensureDefaultRoutines, esc, genId, getLocalDateStr, getPeriodReport,
-  getUnlockStats, isFloorEnabled, persistLocal, resetAllData, saveBook, saveConfig, saveNote, store
+  addCustomQuote, addMailboxLetter, clearAllRoomsDecor, deleteCustomQuote, displayFloorNum,
+  ensureDefaultRoutines, esc, genId, getLocalDateStr, getPeriodReport, getUnlockStats,
+  isFloorEnabled, persistLocal, resetAllData, resetDayRecord, saveBook, saveConfig, saveNote, store
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -148,131 +148,195 @@ export function openFloorTutorial(floorId) {
   openModal('guideModal');
 }
 
-// ===== 우편함: 주간·월간 층별 분석 리포트 =====
-export function openReportModal(daysCount = 7, onRefresh, sortMode = 'floor') {
+// ===== 우편함: 소비 성향 진단 + 층별 상세 분석 & 앞으로의 구체적 방향 =====
+export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
   saveConfig();
   if (typeof onRefresh === 'function') onRefresh();
 
-  const rep = getPeriodReport(daysCount);
-  const best = FLOOR_MAP[rep.bestFloor] || FLOOR_MAP['3F'];
-  const bestNum = displayFloorNum(rep.bestFloor);
-  const focus = FLOOR_MAP[rep.focusFloor] || FLOOR_MAP['3F'];
-  const focusNum = displayFloorNum(rep.focusFloor);
+  let daysCount = initialDays;
+  let sortMode = 'floor';
+  let expandedFloors = new Set();
 
-  const litPct = Math.round((rep.litDays / daysCount) * 100);
-  const deltaBadge = rep.litDelta > 0
-    ? `<span class="pill pill-accent">▲ 직전 대비 +${rep.litDelta}일</span>`
-    : rep.litDelta < 0
-      ? `<span class="pill pill-rose">▼ 직전 대비 ${rep.litDelta}일</span>`
-      : `<span class="pill">직전 기간과 동일</span>`;
-
-  const weatherTxt = (n) => n >= Math.ceil(daysCount * 0.6) ? '☀️ 아주 맑음' : n >= Math.ceil(daysCount * 0.3) ? '⛅ 잘 가고 있어요' : '🌧️ 쉬어가는 중';
-  const sortedStats = sortMode === 'rank'
-    ? [...rep.floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks))
-    : rep.floorStats;
-
-  document.getElementById('guideModalTitle').textContent = `💌 층층이의 ${daysCount === 7 ? '주간' : '월간'} 분석 우편함`;
   const body = document.getElementById('guideBody');
-  body.innerHTML = `
-    <div class="seg">
-      <button class="seg-btn ${daysCount === 7 ? 'active' : ''}" data-rep-days="7" type="button">최근 7일 (주간)</button>
-      <button class="seg-btn ${daysCount === 30 ? 'active' : ''}" data-rep-days="30" type="button">최근 30일 (월간)</button>
-    </div>
 
-    <div style="display:flex;align-items:center;gap:12px;background:var(--amber-soft);padding:12px;border-radius:14px;">
-      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
-      <div style="font-size:0.9rem;flex:1;">
-        <div><b>최근 ${daysCount}일 중 ${rep.litDays}일 (${litPct}%)</b> 불이 켜졌어요!</div>
-        <div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;">
-          ${deltaBadge}
-          <span class="pill pill-amber">👑 ${bestNum} ${esc(best.ko)}</span>
-        </div>
-        <div class="row-sub" style="margin-top:5px;">🌱 다음엔 <b>${focusNum} ${esc(focus.ko)}</b>에 하루 1번만 가볍게 불을 켜볼까요?</div>
+  function draw() {
+    const rep = getPeriodReport(daysCount);
+    const best = FLOOR_MAP[rep.bestFloor] || FLOOR_MAP['3F'];
+    const bestNum = displayFloorNum(rep.bestFloor);
+    const sp = rep.spendingProfile;
+
+    const litPct = Math.round((rep.litDays / daysCount) * 100);
+    const deltaBadge = rep.litDelta > 0
+      ? `<span class="pill pill-accent">▲ 직전 대비 +${rep.litDelta}일</span>`
+      : rep.litDelta < 0
+        ? `<span class="pill pill-rose">▼ 직전 대비 ${rep.litDelta}일</span>`
+        : `<span class="pill">직전 기간과 동일</span>`;
+
+    const weatherTxt = (n) => n >= Math.ceil(daysCount * 0.6) ? '☀️ 아주 맑음' : n >= Math.ceil(daysCount * 0.3) ? '⛅ 잘 가고 있어요' : '🌧️ 쉬어가는 중';
+    const sortedStats = sortMode === 'rank'
+      ? [...rep.floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks))
+      : rep.floorStats;
+
+    document.getElementById('guideModalTitle').textContent = `💌 층층이의 ${daysCount === 7 ? '주간' : '월간'} 심층 우편함`;
+    body.innerHTML = `
+      <div class="seg">
+        <button class="seg-btn ${daysCount === 7 ? 'active' : ''}" data-rep-days="7" type="button">최근 7일 (주간)</button>
+        <button class="seg-btn ${daysCount === 30 ? 'active' : ''}" data-rep-days="30" type="button">최근 30일 (월간)</button>
       </div>
-    </div>
 
-    <div class="card" style="margin:0;">
-      <div class="card-title" style="margin-bottom:8px;">🌤️ 3대 건강 축 균형</div>
-      <div class="list" style="font-size:0.88rem;">
-        ${[
-          { label: '🏃 몸 · 건강', d: rep.bodyDays },
-          { label: '🩷 마음 · 독서', d: rep.mindDays },
-          { label: '🌙 밤 쉼터', d: rep.restDays }
-        ].map(ax => {
-          const pct = Math.round((ax.d / daysCount) * 100);
-          return `
-            <div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-                <span>${ax.label}</span>
-                <b>${ax.d}/${daysCount}일 (${pct}%) · ${weatherTxt(ax.d)}</b>
-              </div>
-              <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
-            </div>`;
-        }).join('')}
-      </div>
-    </div>
-
-    <div class="card" style="margin:0;">
-      <div class="card-head" style="margin-bottom:8px;">
-        <div class="card-title">📊 층별 상세 분석 (${sortedStats.length}개 층)</div>
-        <div style="display:flex;gap:4px;">
-          <button class="chip ${sortMode === 'floor' ? 'active' : ''}" data-rep-sort="floor" type="button">층 순서</button>
-          <button class="chip ${sortMode === 'rank' ? 'active' : ''}" data-rep-sort="rank" type="button">활동 많은 순</button>
+      <div style="display:flex;align-items:center;gap:12px;background:var(--amber-soft);padding:12px;border-radius:14px;">
+        <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
+        <div style="font-size:0.9rem;flex:1;">
+          <div><b>최근 ${daysCount}일 중 ${rep.litDays}일 (${litPct}%)</b> 불이 켜졌어요!</div>
+          <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
+            ${deltaBadge}
+            <span class="pill pill-amber">👑 ${bestNum} ${esc(best.ko)}</span>
+          </div>
         </div>
       </div>
-      <div class="list">
-        ${sortedStats.map(s => {
-          const f = FLOOR_MAP[s.fid] || FLOOR_MAP['1F'];
-          const dNum = displayFloorNum(s.fid);
-          const lbl = floorLabel(s.fid, 'ko', store.config.devotionOn);
-          return `
-            <div class="rep-floor-row">
-              <div class="rep-floor-head">
-                <div style="display:flex;align-items:center;gap:6px;font-weight:900;font-size:0.9rem;">
-                  ${badgeImgHtml(f, 26)}
-                  <span>${dNum} ${esc(lbl.name)}</span>
-                  ${s.fid === rep.bestFloor && s.activeDays > 0 ? '<span class="pill pill-amber">👑 최고</span>' : ''}
-                </div>
-                <span class="pill ${s.rate >= 50 ? 'pill-accent' : ''}">${s.activeDays}일 · ${s.rate}%</span>
-              </div>
-              <div class="bar-track"><div class="bar-fill" style="width:${s.rate}%;"></div></div>
-              <div class="rep-floor-detail">${esc(s.detail)}</div>
-            </div>`;
-        }).join('')}
-      </div>
-    </div>
 
-    ${isFloorEnabled('7F') && rep.topCats.length ? `
-      <div class="card" style="margin:0;">
-        <div class="card-title" style="margin-bottom:6px;">🪐 ${displayFloorNum('7F')} 알뜰방 지출 TOP 3</div>
-        <div class="row-sub" style="margin-bottom:6px;">총 지출 <b>${rep.totalSpend.toLocaleString()}원</b> · 만족/필요 소비 <b>${rep.goodSpendPct}%</b></div>
-        ${rep.topCats.map(([cid, amt]) => {
-          const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
-          const pct = rep.totalSpend ? Math.round((amt / rep.totalSpend) * 100) : 0;
-          return `<div style="margin-bottom:5px;"><div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:700;"><span>${c.icon} ${c.ko}</span><span>${amt.toLocaleString()}원 (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div></div>`;
-        }).join('')}
-      </div>` : ''}
-
-    ${isFloorEnabled('9F') ? `
-      <div class="card" style="margin:0;">
-        <div class="card-title" style="margin-bottom:6px;">🧒 ${displayFloorNum('9F')} 아이방 4대 영역 도장</div>
-        <div class="choice-grid-4">
-          ${KID_PILLARS.map(p => `<div class="pill ${p.cls}" style="justify-content:center;padding:6px;">${p.icon} ${p.ko} ${rep.kidTotals[p.id] || 0}회</div>`).join('')}
-        </div>
-      </div>` : ''}
-
-    ${rep.warmLetter ? `
+      <!-- 앞으로의 추천 방향 종합 -->
       <div class="card soft-green" style="margin:0;">
-        <div class="card-title" style="margin-bottom:4px;">💌 다시 꺼내보는 따뜻한 편지</div>
-        <div style="font-size:0.9rem;">${EMOTION_STAMPS.find(s => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
-      </div>` : ''}
-    <button class="btn btn-primary" id="closeRepBtn" type="button">확인했어요!</button>`;
+        <div class="card-title" style="margin-bottom:7px;">🧭 다음 ${daysCount === 7 ? '한 주' : '한 달'} 추천 방향</div>
+        <div class="list" style="gap:6px;">
+          ${rep.overallAdvice.map((tip, i) => `
+            <div style="font-size:0.86rem;line-height:1.48;background:var(--surface);padding:8px 10px;border-radius:10px;border:1px solid var(--leaf-border);">
+              <b>${i + 1}.</b> ${esc(tip)}
+            </div>`).join('')}
+        </div>
+      </div>
 
-  body.querySelectorAll('[data-rep-days]').forEach(b => { b.onclick = () => openReportModal(Number(b.dataset.repDays), onRefresh, sortMode); });
-  body.querySelectorAll('[data-rep-sort]').forEach(b => { b.onclick = () => openReportModal(daysCount, onRefresh, b.dataset.repSort); });
-  document.getElementById('closeRepBtn').onclick = () => closeModal('guideModal');
+      <!-- 3대 건강 축 -->
+      <div class="card" style="margin:0;">
+        <div class="card-title" style="margin-bottom:8px;">🌤️ 3대 건강 축 균형</div>
+        <div class="list" style="font-size:0.88rem;">
+          ${[
+            { label: '🏃 몸 · 건강', d: rep.bodyDays },
+            { label: '🩷 마음 · 독서', d: rep.mindDays },
+            { label: '🌙 밤 쉼터', d: rep.restDays }
+          ].map(ax => {
+            const pct = Math.round((ax.d / daysCount) * 100);
+            return `
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+                  <span>${ax.label}</span>
+                  <b>${ax.d}/${daysCount}일 (${pct}%) · ${weatherTxt(ax.d)}</b>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- 7F 알뜰방 소비 성향 심층 분석 -->
+      ${isFloorEnabled('7F') ? `
+        <div class="card" style="margin:0;">
+          <div class="card-head" style="margin-bottom:6px;">
+            <div class="card-title">🪐 ${displayFloorNum('7F')} 소비 성향 분석</div>
+            <span class="pill pill-blue">${esc(sp.type)}</span>
+          </div>
+          <div style="font-size:0.88rem;font-weight:700;margin-bottom:4px;">${esc(sp.summary)}</div>
+          <div class="row-sub">
+            총 <b>${sp.totalSpend.toLocaleString()}원</b> (${sp.txCount}건 · 1회 평균 ${sp.avgPerTx.toLocaleString()}원) · 무지출 <b>${sp.noSpendDays}일</b>
+          </div>
+
+          ${sp.totalSpend > 0 ? `
+            <div class="spend-split-bar" title="만족 / 필요 / 아쉬움 비율">
+              <div class="spend-seg-good" style="width:${sp.goodPct}%;"></div>
+              <div class="spend-seg-need" style="width:${sp.needPct}%;"></div>
+              <div class="spend-seg-meh" style="width:${sp.mehPct}%;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">
+              <span>😊 만족 ${sp.goodPct}%</span>
+              <span>✓ 필요 ${sp.needPct}%</span>
+              <span>😅 아쉬움 ${sp.mehPct}%</span>
+            </div>` : ''}
+
+          ${rep.topCats.length ? `
+            <div style="margin-bottom:8px;">
+              ${rep.topCats.map(([cid, amt]) => {
+                const c = EXPENSE_CATS.find(x => x.id === cid) || { icon: '💳', ko: cid };
+                const pct = sp.totalSpend ? Math.round((amt / sp.totalSpend) * 100) : 0;
+                return `<div style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;"><span>${c.icon} ${c.ko}</span><span>${amt.toLocaleString()}원 (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div></div>`;
+              }).join('')}
+            </div>` : ''}
+
+          <div class="list" style="gap:5px;">
+            ${sp.advice.map(a => `<div class="rep-advice-line" style="font-size:0.83rem;">💡 ${esc(a)}</div>`).join('')}
+          </div>
+        </div>` : ''}
+
+      <!-- 층별 심층 분석 (각 층 눌러 상세 진단 & 향후 방향 펼치기) -->
+      <div class="card" style="margin:0;">
+        <div class="card-head" style="margin-bottom:6px;">
+          <div class="card-title">📊 층별 상세 분석 (톡 눌러 펼치기)</div>
+          <div style="display:flex;gap:4px;">
+            <button class="chip ${sortMode === 'floor' ? 'active' : ''}" data-rep-sort="floor" type="button">층 순서</button>
+            <button class="chip ${sortMode === 'rank' ? 'active' : ''}" data-rep-sort="rank" type="button">활동 순</button>
+          </div>
+        </div>
+        <div class="list">
+          ${sortedStats.map(s => {
+            const f = FLOOR_MAP[s.fid] || FLOOR_MAP['1F'];
+            const dNum = displayFloorNum(s.fid);
+            const lbl = floorLabel(s.fid, 'ko', store.config.devotionOn);
+            const isOpen = expandedFloors.has(s.fid);
+            return `
+              <div class="rep-floor-row clickable" data-rep-toggle-floor="${s.fid}">
+                <div class="rep-floor-head">
+                  <div style="display:flex;align-items:center;gap:6px;font-weight:900;font-size:0.9rem;">
+                    ${badgeImgHtml(f, 26)}
+                    <span>${dNum} ${esc(lbl.name)}</span>
+                    ${s.fid === rep.bestFloor && s.activeDays > 0 ? '<span class="pill pill-amber">👑 최고</span>' : ''}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <span class="pill ${s.rate >= 50 ? 'pill-accent' : ''}">${s.activeDays}일 · ${s.rate}%</span>
+                    <span style="font-size:0.78rem;color:var(--text-muted);">${isOpen ? '▲' : '▼'}</span>
+                  </div>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${s.rate}%;"></div></div>
+                <div class="rep-floor-detail">${esc(s.detail)}</div>
+                ${isOpen ? `
+                  <div class="rep-deep-box">
+                    <div><b>🔍 심층 진단:</b> ${esc(s.analysis)}</div>
+                    <div class="rep-advice-line">🧭 향후 방향: ${esc(s.nextStep)}</div>
+                  </div>` : ''}
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      ${isFloorEnabled('9F') ? `
+        <div class="card" style="margin:0;">
+          <div class="card-title" style="margin-bottom:6px;">🧒 ${displayFloorNum('9F')} 아이방 4대 영역 도장</div>
+          <div class="choice-grid-4">
+            ${KID_PILLARS.map(p => `<div class="pill ${p.cls}" style="justify-content:center;padding:6px;">${p.icon} ${p.ko} ${rep.kidTotals[p.id] || 0}회</div>`).join('')}
+          </div>
+        </div>` : ''}
+
+      ${rep.warmLetter ? `
+        <div class="card soft-green" style="margin:0;">
+          <div class="card-title" style="margin-bottom:4px;">💌 다시 꺼내보는 따뜻한 편지</div>
+          <div style="font-size:0.9rem;">${EMOTION_STAMPS.find(s => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
+        </div>` : ''}
+      <button class="btn btn-primary" id="closeRepBtn" type="button">확인했어요!</button>`;
+
+    body.querySelectorAll('[data-rep-days]').forEach(b => { b.onclick = () => { daysCount = Number(b.dataset.repDays); draw(); }; });
+    body.querySelectorAll('[data-rep-sort]').forEach(b => { b.onclick = () => { sortMode = b.dataset.repSort; draw(); }; });
+    body.querySelectorAll('[data-rep-toggle-floor]').forEach(el => {
+      el.onclick = () => {
+        const fid = el.dataset.repToggleFloor;
+        if (expandedFloors.has(fid)) expandedFloors.delete(fid);
+        else expandedFloors.add(fid);
+        draw();
+      };
+    });
+    document.getElementById('closeRepBtn').onclick = () => closeModal('guideModal');
+  }
+
+  draw();
   openModal('guideModal');
 }
 
@@ -500,17 +564,16 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
             </div>
           </div>` : ''}`;
     } else {
-      const curTarget = ctx.view === 'decor' ? ctx.decorFloor : ctx.floor;
       body.innerHTML = `${tabsHtml}
         <button class="btn btn-primary" id="exportJsonBtn" type="button">📥 데이터 백업 파일 저장 (JSON)</button>
         <label class="btn btn-soft" style="cursor:pointer;">📤 백업 파일 불러오기<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>
         <div class="card" style="margin:0;border-color:var(--danger-border);background:var(--danger-soft);">
           <div class="card-title" style="color:var(--danger);margin-bottom:6px;">🔄 초기화</div>
-          <div class="row-sub" style="margin-bottom:8px;">방 꾸미기만 비우면 보유 아이템과 기록은 그대로 남아요. 앱 전체 초기화만 모든 기록을 지웁니다.</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-soft btn-sm" id="resetCurRoomBtn" type="button">🧹 현재 방(${displayFloorNum(curTarget)}) 비우기</button>
-            <button class="btn btn-soft btn-sm" id="resetAllRoomsBtn" type="button">🏠 모든 방 꾸미기 비우기</button>
-            <button class="btn btn-danger btn-sm" id="resetAllBtn" type="button">⚠️ 앱 전체 초기화</button>
+          <div class="row-sub" style="margin-bottom:10px;">원하는 범위만 골라 깔끔하게 초기화할 수 있어요.</div>
+          <div class="list">
+            <button class="btn btn-soft" id="resetDayBtn" type="button">📅 ${esc(ctx.date)} 하루 기록만 초기화</button>
+            <button class="btn btn-soft" id="resetAllRoomsBtn" type="button">🏠 전체 방 꾸미기 초기화 (보유 아이템 유지)</button>
+            <button class="btn btn-danger" id="resetAllBtn" type="button">⚠️ 앱 전체 초기화 (모든 기록 삭제)</button>
           </div>
         </div>`;
     }
@@ -586,15 +649,14 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
       };
       reader.readAsText(file);
     });
-    body.querySelector('#resetCurRoomBtn')?.addEventListener('click', () => {
-      const targetFid = ctx.view === 'decor' ? ctx.decorFloor : ctx.floor;
-      if (confirm(`${displayFloorNum(targetFid)} 공간에 놓인 아이템을 모두 비울까요?`)) {
-        clearRoomDecor(targetFid); ctx.selectedObjId = ''; toast(`${displayFloorNum(targetFid)} 방을 비웠어요!`); closeModal('settingsModal'); onRerender();
-      }
+    body.querySelector('#resetDayBtn')?.addEventListener('click', async () => {
+      if (!confirm(`${ctx.date} 하루의 기록(습관 체크·할 일·티켓·지출·편지)만 초기화할까요?\n다른 날짜 기록과 방 꾸미기는 유지됩니다.`)) return;
+      await resetDayRecord(ctx.date);
+      closeModal('settingsModal'); toast(`${ctx.date} 하루 기록을 초기화했어요!`); onRerender();
     });
     body.querySelector('#resetAllRoomsBtn')?.addEventListener('click', () => {
       if (confirm('모든 층(옥상 포함)에 배치된 꾸미기 아이템을 전부 치울까요?\n(보유한 아이템과 습관 기록은 그대로 유지돼요)')) {
-        clearAllRoomsDecor(); ctx.selectedObjId = ''; toast('모든 방을 깨끗하게 비웠어요!'); closeModal('settingsModal'); onRerender();
+        clearAllRoomsDecor(); ctx.selectedObjId = ''; toast('전체 방 꾸미기를 깨끗하게 비웠어요!'); closeModal('settingsModal'); onRerender();
       }
     });
     body.querySelector('#resetAllBtn')?.addEventListener('click', async () => {
@@ -691,7 +753,7 @@ export function openRoutineEditor({ floorId, roomId, routineId }, onDone) {
   const ex = ROUTINE_EXAMPLES[roomId] || ROUTINE_EXAMPLES[floorId + '01'] || [];
   const body = document.getElementById('editorBody');
   body.innerHTML = `
-    <div class="form-group"><label>습관 이름</label><input class="input" id="rtLabelIn" value="${esc(existing?.label || '')}" placeholder="예: 매일 10분 정리하기" /></div>
+    <div class="form-group"><label>습관 이름</label><input class="input" id="rtLabelIn" value="${esc(existing?.label || '')}" placeholder="예: 엘리베이터 대신 2~3층 계단 이용하기" /></div>
     ${ex.length ? `<div class="form-group"><label>예시에서 바로 담기</label><div class="tag-pick">${ex.map(e => `<button class="tag-btn" data-rt-ex="${esc(e)}" type="button">${esc(e)}</button>`).join('')}</div></div>` : ''}
     <div style="display:flex;gap:6px;">
       <button class="btn btn-primary" id="rtSaveBtn" style="flex:1;" type="button">저장</button>
