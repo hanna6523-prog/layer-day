@@ -3,9 +3,9 @@ import { getAuth, GoogleAuthProvider, onAuthStateChanged } from 'https://www.gst
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {
   DECOR_ITEMS, DEFAULT_HOME_TIPS, DEFAULT_ROUTINES_BY_FLOOR, EXPENSE_CATS,
-  FLOOR_ORDER, GOAL_BUCKET_TEMPLATES, KID_PILLARS, PET_TYPES, ROOF_ITEMS,
+  FLOOR_ORDER, GOAL_BUCKET_TEMPLATES, KID_PILLARS, PET_TYPES, ROOF_PLANTS,
   buildPreset, getDisplayFloorNum, getPlantStage, getRoomPrefix, isAlwaysOnFloor,
-  itemObj, makeDefaultRoom, roofItemObj
+  itemObj, makeDefaultRoofPlots, makeDefaultRoom, roofPlantObj
 } from './config.js';
 
 const firebaseConfig = {
@@ -70,8 +70,7 @@ function normalizePlacedList(list, stripLegacy) {
 
 export function createEmptyStore() {
   return {
-    schemaVersion: 10, updatedAt: 0, ...buildPreset(),
-    customExpenseCats: [],
+    schemaVersion: 11, updatedAt: 0, ...buildPreset(),
     daysByMonth: {}, notesByMonth: {}, books: {}, mailbox: [], expensesByMonth: {}
   };
 }
@@ -111,6 +110,11 @@ function hydrateStore(rawObj) {
       }))
   ];
 
+  const rawRoof = rawObj.decor?.rooftop || {};
+  const plots = Array.isArray(rawRoof.plots) && rawRoof.plots.length === 5
+    ? rawRoof.plots
+    : makeDefaultRoofPlots();
+
   const merged = {
     ...base, ...rawObj,
     config: { ...base.config, ...(rawObj.config || {}), enabledFloors, migratedEmptyV9: true },
@@ -118,9 +122,15 @@ function hydrateStore(rawObj) {
     decor: {
       ...base.decor, ...(rawObj.decor || {}),
       unlockedItems: Array.from(new Set([...base.decor.unlockedItems, ...(rawObj.decor?.unlockedItems || [])])),
-      unlockedRoof: Array.from(new Set([...base.decor.unlockedRoof, ...(rawObj.decor?.unlockedRoof || [])])),
+      unlockedRoof: [],
       unlockedPets: Array.from(new Set([...base.decor.unlockedPets, ...(rawObj.decor?.unlockedPets || [])])),
-      rooftop: { water: rawObj.decor?.rooftop?.water ?? 2, birdVisits: rawObj.decor?.rooftop?.birdVisits ?? 1 },
+      rooftop: {
+        water: rawRoof.water ?? 2,
+        birdVisits: rawRoof.birdVisits ?? 1,
+        plots,
+        sunTick: rawRoof.sunTick || 0,
+        harvested: rawRoof.harvested || 0
+      },
       rooms: rawRooms,
       claimedBoxes: rawObj.decor?.claimedBoxes || {},
       bonusClaims: rawObj.decor?.bonusClaims || {},
@@ -129,7 +139,13 @@ function hydrateStore(rawObj) {
     homeTips: Array.isArray(rawObj.homeTips) && rawObj.homeTips.length ? rawObj.homeTips : [...DEFAULT_HOME_TIPS],
     customQuotes: Array.isArray(rawObj.customQuotes) ? rawObj.customQuotes : [],
     customHobbies: Array.isArray(rawObj.customHobbies) ? rawObj.customHobbies : [],
+    hobbyFromStudy: Array.isArray(rawObj.hobbyFromStudy) ? rawObj.hobbyFromStudy : [],
     customExpenseCats: Array.isArray(rawObj.customExpenseCats) ? rawObj.customExpenseCats : [],
+    studyCompass: {
+      activeField: rawObj.studyCompass?.activeField || 'human',
+      focusTopic: rawObj.studyCompass?.focusTopic || '',
+      curiosities: Array.isArray(rawObj.studyCompass?.curiosities) ? rawObj.studyCompass.curiosities : []
+    },
     studyPlans: Array.isArray(rawObj.studyPlans) ? rawObj.studyPlans : [],
     goalPlanners: migratedGoals,
     lifePlanners: [],
@@ -180,7 +196,6 @@ export const displayRoomCode = (id, suffix = '01') => {
   return `${p}${suffix}호`;
 };
 
-// 기본 + 사용자 추가 가계부 분류 통합
 export function getAllExpenseCats() {
   return [...(store.customExpenseCats || []), ...EXPENSE_CATS];
 }
@@ -213,19 +228,160 @@ export function getDayRec(dateStr) {
   if (!store.daysByMonth[ym]) store.daysByMonth[ym] = {};
   if (!store.daysByMonth[ym][dateStr]) {
     store.daysByMonth[ym][dateStr] = {
-      wordOfDay: '', oneThing: '', studyQuestion: '', recallNote: '', studyMood: '', dreamTicket: '',
-      weather: 'sun', restDay: false, walkTier: 0, ownPace: false,
-      checks: {}, kidPillars: {}, kidQuestions: {}, hobbiesDone: [], todos: [],
+      wordOfDay: '', oneThing: '', gratitude: '',
+      studyQuestion: '', recallNote: '', studyVocab: '', studyMood: '',
+      dreamTicket: '', weather: 'sun', restDay: false, walkTier: 0, ownPace: false,
+      microWorkouts: [], meals: [], mealTags: [],
+      choresDone: [], declutterZones: [], declutterLog: '',
+      checks: {}, kidPillars: {}, kidQuestions: {}, kidStudyLog: {},
+      hobbiesDone: [], hobbyLog: { drink: '', memo: '' }, todos: [],
       thoughtAnswers: [],
       digitalLog: { bedtimeOk: null, altDone: [] }
     };
   }
   const r = store.daysByMonth[ym][dateStr];
+  r.gratitude = r.gratitude || '';
+  r.studyVocab = r.studyVocab || '';
   r.checks = r.checks || {}; r.kidPillars = r.kidPillars || {}; r.kidQuestions = r.kidQuestions || {};
-  r.hobbiesDone = r.hobbiesDone || []; r.todos = r.todos || [];
+  r.kidStudyLog = r.kidStudyLog || {};
+  r.microWorkouts = Array.isArray(r.microWorkouts) ? r.microWorkouts : [];
+  r.meals = Array.isArray(r.meals) ? r.meals : [];
+  r.mealTags = Array.isArray(r.mealTags) ? r.mealTags : [];
+  r.choresDone = Array.isArray(r.choresDone) ? r.choresDone : [];
+  r.declutterZones = Array.isArray(r.declutterZones) ? r.declutterZones : [];
+  r.declutterLog = r.declutterLog || '';
+  r.hobbiesDone = r.hobbiesDone || [];
+  r.hobbyLog = r.hobbyLog || { drink: '', memo: '' };
+  r.todos = r.todos || [];
   r.thoughtAnswers = Array.isArray(r.thoughtAnswers) ? r.thoughtAnswers : [];
   r.digitalLog = r.digitalLog || { bedtimeOk: null, altDone: [] };
   return r;
+}
+
+// ===== 3F 식단 자동 분석 (먹은 음식 텍스트 + 태그 기반) =====
+export function analyzeDailyMeals(meals = [], mealTags = []) {
+  const txt = (meals || []).map(m => m.text || '').join(' ').toLowerCase();
+  const tags = new Set(mealTags || []);
+  const has = (kwList) => kwList.some(k => txt.includes(k));
+
+  const veg = tags.has('veg') || has(['샐러드', '채소', '야채', '나물', '양배추', '당근', '사과', '과일', '브로콜리', '토마토', '오이', '김치', '쌈', '버섯', '시금치', '주스', 'cca']);
+  const protein = tags.has('protein') || has(['달걀', '계란', '두부', '닭', '고기', '돼지', '소고기', '생선', '고등어', '참치', '콩', '요거트', '우유', '치즈', '보쌈', '불고기', '샤브', '오리', '새우']);
+  const grain = tags.has('grain') || has(['현미', '잡곡', '귀리', '오트밀', '밥', '고구마', '감자', '통밀', '누룽지']);
+  const water = tags.has('water') || has(['물', '차', '허브', '캐모마일', '페퍼민트', '보리차', '작두콩', '녹차', '디카페인']);
+  const heavy = tags.has('carb') || tags.has('sweet') || has(['라면', '빵', '케이크', '과자', '치킨', '피자', '떡볶이', '아이스크림', '콜라', '탕후루', '마라', '튀김', '도넛', '국수', '파스타']);
+
+  const filled = [veg, protein, grain, water].filter(Boolean).length;
+  const totalCount = (meals || []).length + tags.size;
+  if (!totalCount) {
+    return { empty: true, score: 0, veg, protein, grain, water, heavy, msg: '오늘 먹은 음식이나 태그를 톡 남기면 식단 균형을 바로 분석해 드려요.' };
+  }
+
+  let score = Math.min(100, filled * 24 + (heavy ? -10 : 6));
+  if (score < 20) score = 20;
+
+  let msg = '';
+  if (veg && protein && !heavy) {
+    msg = '채소와 단백질이 아주 균형 있게 챙겨졌어요! 따뜻한 물이나 차로 수분도 이어가 보세요.';
+  } else if (heavy && !veg) {
+    msg = '밀가루·단 음식이 조금 있었어요. 다음 끼니엔 채소 반찬이나 따뜻한 차 한 잔으로 속을 가볍게 달래보세요.';
+  } else if (!protein) {
+    msg = '단백질이 살짝 아쉬워요. 삶은 달걀·두부·요거트 중 하나만 곁들이면 훨씬 든든해요.';
+  } else if (!veg) {
+    msg = '초록 채소나 과일이 조금 비어 있어요. 샐러드나 과일 한 조각을 곁들여 보세요.';
+  } else if (!water) {
+    msg = '식사 구성이 좋아요! 오후엔 미지근한 물이나 허브차 한 잔으로 수분을 채워주세요.';
+  } else {
+    msg = '골고루 잘 드시고 계세요! 천천히 꼭꼭 씹어 먹는 리듬을 이어가 보세요.';
+  }
+  return { empty: false, score, veg, protein, grain, water, heavy, msg };
+}
+
+// ===== 5F 독학 나침반 CRUD + 8F 취미방 연결 =====
+export function setStudyCompassField(fieldId) {
+  store.studyCompass.activeField = fieldId;
+  saveConfig();
+}
+export function setStudyFocusTopic(topic) {
+  store.studyCompass.focusTopic = (topic || '').trim();
+  saveConfig();
+}
+export function addStudyCuriosity(text, fieldId) {
+  const v = (text || '').trim();
+  if (!v) return;
+  store.studyCompass.curiosities.unshift({
+    id: genId('cur'), text: v, field: fieldId || store.studyCompass.activeField || 'human', date: getLocalDateStr()
+  });
+  if (store.studyCompass.curiosities.length > 40) store.studyCompass.curiosities = store.studyCompass.curiosities.slice(0, 40);
+  rewardHabitAction({ floorId: '5F', kind: 'curiosity' });
+  saveConfig({ immediate: true });
+}
+export function deleteStudyCuriosity(id) {
+  store.studyCompass.curiosities = (store.studyCompass.curiosities || []).filter(c => c.id !== id);
+  saveConfig({ immediate: true });
+}
+export function sendStudyToHobby(name) {
+  const v = (name || '').trim();
+  if (!v) return false;
+  if (!store.customHobbies.includes(v)) store.customHobbies.unshift(v);
+  if (!store.hobbyFromStudy.includes(v)) store.hobbyFromStudy.unshift(v);
+  saveConfig({ immediate: true });
+  return true;
+}
+
+// ===== 옥상 정원 5칸 화분 심기 / 자동 성장 / 수확 =====
+export function plantRoofPlot(slotIdx, plantId) {
+  const rf = store.decor.rooftop;
+  if (!Array.isArray(rf.plots) || rf.plots.length !== 5) rf.plots = makeDefaultRoofPlots();
+  if (slotIdx < 0 || slotIdx > 4) return null;
+  const pl = roofPlantObj(plantId);
+  rf.plots[slotIdx] = { plantId: pl.id, growth: 0 };
+  playDing();
+  saveConfig({ immediate: true });
+  return pl;
+}
+
+export function harvestRoofPlot(slotIdx) {
+  const rf = store.decor.rooftop;
+  const slot = rf?.plots?.[slotIdx];
+  if (!slot || slot.growth < 3) return null;
+  const pl = roofPlantObj(slot.plantId);
+  const got = grantCoins(pl.harvestCoins || 20);
+  rf.harvested = (rf.harvested || 0) + 1;
+  rf.plots[slotIdx] = { plantId: pl.id, growth: 1 };
+  playDing();
+  saveConfig({ immediate: true });
+  onToast(`${pl.icon} ${pl.ko} 수확 완료! (+${got}✦) 새 싹이 다시 돋아나요!`);
+  return { plant: pl, coins: got };
+}
+
+export function clearRoofPlot(slotIdx) {
+  const rf = store.decor.rooftop;
+  if (!Array.isArray(rf.plots)) return;
+  rf.plots[slotIdx] = null;
+  saveConfig({ immediate: true });
+}
+
+function autoTickRoofGrowth() {
+  const rf = store.decor.rooftop;
+  if (!Array.isArray(rf?.plots)) return;
+  rf.sunTick = (rf.sunTick || 0) + 1;
+  if (rf.sunTick % 2 !== 0) return;
+  const growable = rf.plots.filter(p => p && p.growth < 3);
+  if (growable.length) {
+    const target = growable[Math.floor(Math.random() * growable.length)];
+    target.growth = Math.min(3, (target.growth || 0) + 1);
+  }
+}
+
+// ===== 감사 1줄 저장 + 감사 루틴 자동 완료 =====
+export function saveGratitudeLine(dateStr, text) {
+  const rec = getDayRec(dateStr);
+  const v = (text || '').trim();
+  rec.gratitude = v;
+  const grRt = store.routines.find(r => r.floorId === '2F' && (r.label || '').includes('감사'));
+  if (grRt && v) rec.checks[grRt.id] = 'O';
+  if (v) rewardHabitAction({ floorId: '2F', kind: 'gratitude', dateStr });
+  saveDay(dateStr);
 }
 
 // ===== 학습 플래너 CRUD =====
@@ -235,8 +391,7 @@ export function addStudyPlan({ ownerId = 'self', subject, examDate = '', targetR
   store.studyPlans.unshift({
     id: genId('sp'), ownerId, subject: v, examDate,
     targetRounds: Math.max(1, Number(targetRounds) || 1),
-    doneRounds: 0,
-    tasks: []
+    doneRounds: 0, tasks: []
   });
   saveConfig({ immediate: true });
 }
@@ -325,11 +480,16 @@ export function grantCoins(amount, dateStr = getLocalDateStr()) {
 export function getHealthAxesStatus(dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
-  const body = (rec.walkTier || 0) > 0 || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '3F');
+  const body = (rec.walkTier || 0) > 0
+    || (rec.microWorkouts || []).length > 0
+    || (rec.meals || []).length > 0
+    || (rec.mealTags || []).length > 0
+    || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '3F');
   const hasNote = Object.values(store.notesByMonth[ym] || {}).some(n => n.date === dateStr);
   const hasMail = (store.mailbox || []).some(m => m.date === dateStr);
   const hasThought = (rec.thoughtAnswers || []).length > 0;
-  const mind = hasNote || hasMail || hasThought || rec.ownPace || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '2F');
+  const mind = hasNote || hasMail || hasThought || Boolean((rec.gratitude || '').trim()) || rec.ownPace
+    || Object.entries(rec.checks).some(([id, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === id)?.floorId === '2F');
   const rest = rec.restDay || rec.digitalLog.bedtimeOk === 'O' || (rec.digitalLog.altDone || []).length > 0 || Boolean((rec.dreamTicket || '').trim());
   return { body, mind, rest, count: [body, mind, rest].filter(Boolean).length };
 }
@@ -350,7 +510,7 @@ export function getUnlockStats() {
   const litSet = new Set();
   Object.values(store.daysByMonth || {}).forEach(m => {
     Object.entries(m || {}).forEach(([ds, r]) => {
-      if ((r.wordOfDay || '').trim() || (r.oneThing || '').trim() || r.restDay || (r.walkTier || 0) > 0 || (r.thoughtAnswers || []).length > 0 || Object.values(r.checks || {}).some(Boolean)) litSet.add(ds);
+      if ((r.wordOfDay || '').trim() || (r.gratitude || '').trim() || r.restDay || (r.walkTier || 0) > 0 || (r.microWorkouts || []).length > 0 || (r.thoughtAnswers || []).length > 0 || Object.values(r.checks || {}).some(Boolean)) litSet.add(ds);
     });
   });
   (store.mailbox || []).forEach(m => { if (m?.date) litSet.add(m.date); });
@@ -372,7 +532,6 @@ export function hasAffordableShopItem() {
   const stats = getUnlockStats();
   const coins = d.coins || 0;
   return DECOR_ITEMS.some(it => !d.unlockedItems.includes(it.id) && getUnlockStatus(it, stats).unlocked && coins >= it.price)
-    || ROOF_ITEMS.some(it => !d.unlockedRoof.includes(it.id) && getUnlockStatus(it, stats).unlocked && coins >= it.price)
     || PET_TYPES.some(p => !d.unlockedPets.includes(p.id) && getUnlockStatus(p, stats).unlocked && coins >= p.price);
 }
 
@@ -382,6 +541,7 @@ export function rewardHabitAction({ floorId, kind, dateStr = getLocalDateStr() }
   if (d.bonusClaims[key]) return;
   d.bonusClaims[key] = true;
   d.counts[floorId] = (d.counts[floorId] || 0) + 1;
+  autoTickRoofGrowth();
 
   let msg = '';
   if (floorId === '3F') { d.waterDrops = (d.waterDrops || 0) + 2; const c = grantCoins(10, dateStr); msg = `💧 +2 · ✦ +${c}`; }
@@ -422,8 +582,13 @@ export function waterPlant(floorId) {
   d.waterDrops -= 1;
   if (floorId === 'RF') {
     d.rooftop.water = (d.rooftop.water || 0) + 1;
+    if (!Array.isArray(d.rooftop.plots)) d.rooftop.plots = makeDefaultRoofPlots();
+    let grew = 0;
+    d.rooftop.plots.forEach(p => {
+      if (p && p.growth < 3) { p.growth += 1; grew++; }
+    });
     playDing(); saveConfig({ immediate: true });
-    onToast(`🌻 옥상 정원에 물을 줬어요! (누적 ${d.rooftop.water}회)`);
+    onToast(grew ? `💧 옥상 화분 ${grew}칸이 쑥쑥 자랐어요!` : `🌻 옥상 정원에 물을 줬어요! (누적 ${d.rooftop.water}회)`);
     return d.rooftop.water;
   }
   if (!d.plants[floorId]) d.plants[floorId] = { type: 'monstera', water: 0 };
@@ -454,12 +619,6 @@ export function buyDecorItem(kind, id) {
     if (!getUnlockStatus(it, stats).unlocked) return { ok: false, reason: 'locked', req: it.unlock.label };
     if (d.coins < it.price) return { ok: false, reason: 'coins' };
     d.coins -= it.price; d.unlockedItems.push(id);
-  } else if (kind === 'roof') {
-    const it = roofItemObj(id);
-    if (!it || d.unlockedRoof.includes(id)) return { ok: false, reason: 'owned' };
-    if (!getUnlockStatus(it, stats).unlocked) return { ok: false, reason: 'locked', req: it.unlock.label };
-    if (d.coins < it.price) return { ok: false, reason: 'coins' };
-    d.coins -= it.price; d.unlockedRoof.push(id);
   } else if (kind === 'pet') {
     const p = PET_TYPES.find(x => x.id === id);
     if (!p || d.unlockedPets.includes(id)) return { ok: false, reason: 'owned' };
@@ -476,7 +635,7 @@ export function toggleHomeTipFav(id) { const t = store.homeTips.find(x => x.id =
 export function deleteHomeTip(id) { store.homeTips = store.homeTips.filter(x => x.id !== id); saveConfig({ immediate: true }); }
 export function addCustomQuote(text, src) { if (!text.trim()) return; store.customQuotes.unshift({ id: genId('cq'), ko: text.trim(), src: (src || '나의 문장').trim() }); saveConfig({ immediate: true }); }
 export function deleteCustomQuote(id) { store.customQuotes = store.customQuotes.filter(x => x.id !== id); saveConfig({ immediate: true }); }
-export function addCustomHobby(name) { const v = (name || '').trim(); if (!v) return; if (!store.customHobbies.includes(v)) store.customHobbies.push(v); saveConfig({ immediate: true }); }
+export function addCustomHobby(name) { const v = (name || '').trim(); if (!v) return; if (!store.customHobbies.includes(v)) store.customHobbies.unshift(v); saveConfig({ immediate: true }); }
 
 export function clearRoomDecor(floorId) { if (store.decor.rooms[floorId]) store.decor.rooms[floorId].placed = []; saveConfig({ immediate: true }); }
 export function clearAllRoomsDecor() {
@@ -489,9 +648,7 @@ export function clearAllRoomsDecor() {
 export async function resetDayRecord(dateStr) {
   const ym = getYM(dateStr);
   if (store.daysByMonth[ym]) delete store.daysByMonth[ym][dateStr];
-  if (store.expensesByMonth[ym]) {
-    store.expensesByMonth[ym] = store.expensesByMonth[ym].filter(e => e.date !== dateStr);
-  }
+  if (store.expensesByMonth[ym]) store.expensesByMonth[ym] = store.expensesByMonth[ym].filter(e => e.date !== dateStr);
   store.mailbox = (store.mailbox || []).filter(m => m.date !== dateStr);
   if (store.notesByMonth[ym]) {
     Object.keys(store.notesByMonth[ym]).forEach(nid => {
@@ -518,10 +675,10 @@ export async function resetAllData() {
   if (currentUser) {
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
-        schemaVersion: 10, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        schemaVersion: 11, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
         digitalRules: store.digitalRules, prayers: [], homeTips: store.homeTips,
-        customQuotes: [], customHobbies: [], customExpenseCats: [],
-        studyPlans: [], lifePlanners: [], goalPlanners: [],
+        customQuotes: [], customHobbies: [], hobbyFromStudy: [], customExpenseCats: [],
+        studyCompass: store.studyCompass, studyPlans: [], lifePlanners: [], goalPlanners: [],
         mailbox: [], expensesByMonth: {}, decor: store.decor
       })));
     } catch {}
@@ -554,7 +711,7 @@ export function deleteExpense(date, exId) {
 export function countOpenedDays(ym) {
   const map = store.daysByMonth[ym] || {}; const notes = store.notesByMonth[ym] || {}; const set = new Set();
   Object.entries(map).forEach(([ds, r]) => {
-    if ((r.wordOfDay || '').trim() || (r.oneThing || '').trim() || r.restDay || (r.walkTier || 0) > 0 || (r.thoughtAnswers || []).length > 0 || Object.values(r.checks || {}).some(Boolean)) set.add(ds);
+    if ((r.wordOfDay || '').trim() || (r.gratitude || '').trim() || r.restDay || (r.walkTier || 0) > 0 || (r.microWorkouts || []).length > 0 || (r.choresDone || []).length > 0 || (r.thoughtAnswers || []).length > 0 || Object.values(r.checks || {}).some(Boolean)) set.add(ds);
   });
   Object.values(notes).forEach(n => { if (n?.date?.startsWith(ym)) set.add(n.date); });
   (store.mailbox || []).forEach(m => { if (m?.date?.startsWith(ym)) set.add(m.date); });
@@ -583,14 +740,15 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     dList.forEach(ds => {
       const r = getDayRec(ds);
       const ax = getHealthAxesStatus(ds);
-      if (ax.count > 0 || (r.wordOfDay || '').trim() || (r.oneThing || '').trim() || nDays.has(ds) || mDays.has(ds)) cnt++;
+      if (ax.count > 0 || (r.wordOfDay || '').trim() || (r.choresDone || []).length > 0 || nDays.has(ds) || mDays.has(ds)) cnt++;
     });
     return cnt;
   };
 
   let litDays = 0, bodyDays = 0, mindDays = 0, restDays = 0, restDayCnt = 0;
-  let ticketDays = 0, todoDone = 0, todoTotal = 0;
-  let walkDays = 0, walkT1 = 0, walkT2 = 0, manboDays = 0, ownPaceDays = 0, thoughtCnt = 0;
+  let ticketDays = 0, todoDone = 0, todoTotal = 0, gratitudeDays = 0;
+  let walkDays = 0, microDays = 0, walkT1 = 0, walkT2 = 0, manboDays = 0, ownPaceDays = 0, thoughtCnt = 0;
+  let choreCnt = 0, declutterCnt = 0;
   let studyQDays = 0, recallDays = 0, bedtimeOkDays = 0, bedtimeLateDays = 0, dreamDays = 0, altCnt = 0;
   let kidQCount = 0;
   const studyMoods = {};
@@ -607,7 +765,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     if (ax.body) bodyDays++;
     if (ax.mind) mindDays++;
     if (ax.rest) restDays++;
-    if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) litDays++;
+    if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.choresDone || []).length > 0) litDays++;
 
     if ((rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) { ticketDays++; floorActiveSets['1F'].add(ds); }
     const tds = rec.todos || [];
@@ -616,6 +774,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     todoDone += tdDoneToday;
     if (tdDoneToday > 0) floorActiveSets['1F'].add(ds);
 
+    if ((rec.gratitude || '').trim()) { gratitudeDays++; floorActiveSets['2F'].add(ds); }
     if (rec.ownPace) { ownPaceDays++; floorActiveSets['2F'].add(ds); }
     if ((rec.thoughtAnswers || []).length > 0) { thoughtCnt += rec.thoughtAnswers.length; floorActiveSets['2F'].add(ds); }
 
@@ -624,9 +783,15 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
       if (rec.walkTier === 1) walkT1++; else if (rec.walkTier === 2) walkT2++; else if (rec.walkTier === 3) manboDays++;
       floorActiveSets['3F'].add(ds);
     }
+    if ((rec.microWorkouts || []).length > 0) { microDays++; floorActiveSets['3F'].add(ds); }
+    if ((rec.meals || []).length > 0 || (rec.mealTags || []).length > 0) floorActiveSets['3F'].add(ds);
+
+    if ((rec.choresDone || []).length > 0) { choreCnt += rec.choresDone.length; floorActiveSets['4F'].add(ds); }
+    if ((rec.declutterZones || []).length > 0 || (rec.declutterLog || '').trim()) { declutterCnt++; floorActiveSets['4F'].add(ds); }
 
     if ((rec.studyQuestion || '').trim()) { studyQDays++; floorActiveSets['5F'].add(ds); }
     if ((rec.recallNote || '').trim()) { recallDays++; floorActiveSets['5F'].add(ds); }
+    if ((rec.studyVocab || '').trim()) floorActiveSets['5F'].add(ds);
     if (rec.studyMood) studyMoods[rec.studyMood] = (studyMoods[rec.studyMood] || 0) + 1;
 
     const hDone = rec.hobbiesDone || [];
@@ -678,7 +843,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   let spendSummary = '아직 소비 데이터가 적어 흐름을 파악하는 단계예요.';
   const spendAdvice = [];
   if (!exList.length) {
-    spendAdvice.push('하루에 1건이라도 영수증 금액만 3초 기록해 보세요. 1주일만 쌓여도 소비 패턴이 선명해져요.');
+    spendAdvice.push('하루에 1건이라도 영수증 금액만 3초 기록해 보세요.');
   } else {
     if (mehPct >= 25 || (exList.length >= 3 && mehCnt / exList.length >= 0.3)) {
       spendType = '⚡ 감정·충동 소비 주의형'; spendSummary = `아쉬운 소비가 ${mehAmt.toLocaleString()}원(${mehPct}%)을 차지해요.`;
@@ -696,7 +861,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
       spendType = '⚖️ 균형 탐색형'; spendSummary = `만족(${goodPct}%)·필요(${needPct}%)·아쉬움(${mehPct}%)이 섞여 있어요.`;
       spendAdvice.push(`'${topExpObj?.ko || '상위 분류'}'(${topCatPct}%) 주간 상한선을 정해 보세요.`);
     }
-    spendAdvice.push(noSpendDays >= 2 ? `무지출 날이 ${noSpendDays}일 있었어요! 주 2회 무지출을 이어가 보세요.` : `1회 평균 ${avgPerTx.toLocaleString()}원이에요. 소액 결제를 주 단위로 묶어 보세요.`);
+    spendAdvice.push(noSpendDays >= 2 ? `무지출 날이 ${noSpendDays}일 있었어요!` : `1회 평균 ${avgPerTx.toLocaleString()}원이에요.`);
   }
 
   const spendingProfile = { type: spendType, summary: spendSummary, advice: spendAdvice, totalSpend, txCount: exList.length, avgPerTx, noSpendDays, goodAmt, needAmt, mehAmt, goodPct, needPct, mehPct };
@@ -721,52 +886,53 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     if (fid === '1F') {
       const todoPct = todoTotal ? Math.round((todoDone / todoTotal) * 100) : 0;
       detail = `하루 티켓 ${ticketDays}일 · 할 일 완료 ${todoDone}/${todoTotal}건${todoTotal ? ` (${todoPct}%)` : ''}`;
-      analysis = todoTotal ? (todoPct >= 70 ? `적어둔 할 일의 ${todoPct}%를 끝내며 실행력이 높았어요.` : `할 일 완료율이 ${todoPct}%예요. 하루 목표를 3개 이내로 줄이면 훨씬 가벼워져요.`) : '할 일보다 하루 티켓 위주로 가볍게 열었어요.';
+      analysis = todoTotal ? (todoPct >= 70 ? `적어둔 할 일의 ${todoPct}%를 끝내며 실행력이 높았어요.` : `할 일 완료율이 ${todoPct}%예요. 하루 목표를 3개 이내로 줄여보세요.`) : '하루 티켓 위주로 가볍게 열었어요.';
       nextStep = '아침에 하루 티켓 한 줄과 고정 습관 3가지만 체크해 보세요.';
       extra = { kind: 'lobby', goalCount: (store.goalPlanners || []).length };
     } else if (fid === '2F') {
-      detail = `편지 ${allMail.length}통 · 생각정리 ${thoughtCnt}건 · 독서기록 ${allNotes.length}건 · 목표 ${(store.goalPlanners || []).length}개`;
-      analysis = allMail.length ? (heavyStamps > posStamps ? `지침·속상함 우표(${heavyStamps}통)가 많았어요. 마음을 먼저 쉬게 해주세요.` : `기쁨·평온·감사 우표(${posStamps}통)가 중심을 잡아준 안정적인 흐름이었어요.`) : '마음 기록이 아직 비어 있어요.';
-      nextStep = '생각정리 질문 1개와 목표/버킷리스트 한 단계만 가볍게 체크해 보세요.';
+      detail = `감사 ${gratitudeDays}일 · 편지 ${allMail.length}통 · 일상 질문 ${thoughtCnt}건 · 독서 ${allNotes.length}건`;
+      analysis = allMail.length ? (heavyStamps > posStamps ? `지침·속상함 우표(${heavyStamps}통)가 많았어요. 마음을 먼저 쉬게 해주세요.` : `기쁨·평온·감사 우표(${posStamps}통)가 중심을 잡아줬어요.`) : '감사 한 줄이나 가벼운 일상 질문으로 마음을 열어보세요.';
+      nextStep = '로비에서 오늘 감사한 일 1줄만 남겨도 마음이 한결 부드러워져요.';
       extra = { kind: 'mind', posStamps, heavyStamps };
     } else if (fid === '3F') {
-      detail = `걷기 ${walkDays}일 · 건강 습관 체크 ${checks}회`;
-      analysis = walkDays >= Math.ceil(daysCount * 0.5) ? '기초 체력 리듬이 꾸준히 잘 잡히고 있어요.' : '생활 속 움직임이 조금 더 필요한 구간이에요.';
-      nextStep = '아침 물 한 잔 + 계단 2~3층 오르기부터 매일 불을 켜보세요.';
+      detail = `걷기 ${walkDays}일 · 틈새 운동 ${microDays}일 · 건강 습관 ${checks}회`;
+      analysis = (walkDays + microDays) >= Math.ceil(daysCount * 0.5) ? '생활 속 움직임 리듬이 꾸준히 잘 잡히고 있어요.' : '1분 틈새 운동으로 몸을 가볍게 깨워보세요.';
+      nextStep = '양치하며 까치발 20회나 계단 2층 오르기부터 체크해 보세요.';
       extra = { kind: 'health', walkT1, walkT2, manboDays };
     } else if (fid === '4F') {
-      detail = `정리 체크 ${checks}회 · 살림 팁 ${(store.homeTips || []).length}개`;
-      analysis = checks >= daysCount ? '공간 정돈이 자연스러운 습관으로 자리 잡았어요.' : '몰아서 치우기보다 매일 1분씩 정리하면 덜 지쳐요.';
-      nextStep = '자기 전 눈에 보이는 물건 3개 제자리 두기부터 고정해 보세요.';
+      detail = `일반 가사 ${choreCnt}회 · 구역 정리·비우기 ${declutterCnt}일`;
+      analysis = (choreCnt + checks) >= daysCount ? '집안일과 정리 정돈이 차곡차곡 쌓이고 있어요.' : '하루에 딱 한 구역, 10분만 정리해도 집이 훨씬 가벼워져요.';
+      nextStep = '오늘은 주방 서랍이나 옷장 중 한 칸만 열어 비워보세요.';
     } else if (fid === '9F') {
-      detail = `4대 영역 도장 ${kidStampSum}회 · 아이 학습플래너 ${kidStudies.length}개 · 질문 ${kidQCount}건`;
-      analysis = kidStampSum ? `‘${topKidObj?.ko}’ 영역이 가장 풍성했고 ‘${lowKidObj?.ko}’이 상대적으로 적었어요.` : '아이방 도장 기록이 아직 없어요.';
-      nextStep = lowKidObj ? `다음엔 ‘${lowKidObj.ko}(${lowKidObj.ex})’ 도장을 2번만 더 채워 균형을 맞춰보세요.` : '아이 학습 플래너 1칸과 10분 대화를 함께 챙겨보세요.';
+      detail = `4대 도장 ${kidStampSum}회 · 하브루타 질문 ${kidQCount}건 · 학습플래너 ${kidStudies.length}개`;
+      analysis = kidStampSum ? `‘${topKidObj?.ko}’ 영역이 풍성했고 ‘${lowKidObj?.ko}’이 상대적으로 적었어요.` : '아이와 책 한 권 읽고 짧은 질문을 나눠보세요.';
+      nextStep = lowKidObj ? `다음엔 ‘${lowKidObj.ko}(${lowKidObj.ex})’ 도장을 채워 균형을 맞춰보세요.` : '아이가 오늘 읽은 이야기를 선생님처럼 설명하게 해보세요.';
       extra = { kind: 'kids', kidTotals };
     } else if (fid === '7F') {
       const avg = Math.round(totalSpend / daysCount);
       detail = exList.length ? `총 ${totalSpend.toLocaleString()}원 (${exList.length}건 · 일평균 ${avg.toLocaleString()}원) · 무지출 ${noSpendDays}일` : `지출 기록 없음 · 알뜰 습관 ${checks}회`;
       analysis = spendSummary;
-      nextStep = spendAdvice[0] || '하루 1건만 3초 가계부에 기록해 소비 패턴을 살펴보세요.';
+      nextStep = spendAdvice[0] || '하루 1건만 3초 가계부에 기록해 보세요.';
       extra = { kind: 'money', spendingProfile, topCats };
     } else if (fid === '5F') {
       const topMood = Object.entries(studyMoods).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
-      detail = `학습 플래너 ${selfStudies.length}과목 · 질문 ${studyQDays}일 · 3줄 정리 ${recallDays}일`;
-      analysis = studyQDays || recallDays || selfStudies.length ? `과목 회독과 인출 학습을 병행하고 있어요.${topMood ? ` 주된 기분: ${topMood}` : ''}` : '공부·생각 기록이 아직 적어요.';
-      nextStep = '학습 플래너에서 오늘 분량 1개만 체크하고 책 덮고 3줄로 정리해 보세요.';
+      detail = `생각 품기 ${studyQDays}일 · 백지 3줄 ${recallDays}일 · 궁금증 ${(store.studyCompass?.curiosities || []).length}개`;
+      analysis = studyQDays || recallDays ? `스스로 묻고 인출하는 진짜 공부가 쌓이고 있어요.${topMood ? ` 주된 기분: ${topMood}` : ''}` : '독학 나침반에서 호기심 가는 주제를 하나 골라보세요.';
+      nextStep = '재밌어진 주제는 [🎈 취미로 보내기]를 눌러 취미방과 이어보세요.';
     } else if (fid === '8F') {
       detail = topHobbies.length ? `취미 활동 ${activeDays}일 · 즐긴 취미: ${topHobbies.map(([h, c]) => `${h}(${c})`).join(', ')}` : `취미 기록 ${activeDays}일 · 습관 ${checks}회`;
-      analysis = activeDays >= 2 ? '일상 속에 나만의 즐거움과 숨구멍을 잘 챙기고 있어요.' : '바쁜 일정 사이에 나를 위한 즐거운 취미 시간이 조금 부족했어요.';
-      nextStep = '이번 주에 카페 가서 책 읽기나 하고 싶은 거 하기 15분을 먼저 잡아보세요.';
+      analysis = activeDays >= 2 ? '일상 속에 나만의 취미 카페 시간을 잘 챙기고 있어요.' : '바쁜 일상 사이 나를 위한 즐거운 15분을 먼저 잡아보세요.';
+      nextStep = '취미 카페 룰렛을 돌려 오늘의 가벼운 취미 한 잔을 즐겨보세요.';
     } else if (fid === 'B1') {
       const bedPct = Math.round((bedtimeOkDays / daysCount) * 100);
       detail = `폰 내려놓기 ${bedtimeOkDays}일 (${bedPct}%) · 꿈 티켓 ${dreamDays}일${restDayCnt ? ` · 쉬어가기 ${restDayCnt}일` : ''}`;
       analysis = bedPct >= 60 || restDayCnt > 0 ? '잠들기 전 쉼과 휴식 리듬을 잘 챙기고 있어요.' : `폰 내려놓기 성공률이 ${bedPct}%${bedtimeLateDays ? `(조금 늦음 ${bedtimeLateDays}일)` : ''}예요.`;
-      nextStep = altCnt < 2 ? '침대 옆에 종이책이나 따뜻한 차 같은 대체 행동을 미리 둬 보세요.' : '잠들기 30분 전 충전 습관을 이어가 보세요.';
+      nextStep = altCnt < 2 ? '침대 옆에 종이책이나 따뜻한 차를 미리 둬 보세요.' : '잠들기 30분 전 충전 습관을 이어가 보세요.';
     } else if (fid === 'RF') {
-      detail = `물 주기 ${store.decor.rooftop?.water || 0}회 · 새 친구 방문 ${store.decor.rooftop?.birdVisits || 0}회`;
-      analysis = '건강방 물방울과 생활방 씨앗이 모여 자라는 정원이에요.';
-      nextStep = '주 1회 이상 정원에 물과 모이를 주고 보너스 코인(+10✦)도 챙겨보세요.';
+      const planted = (store.decor.rooftop?.plots || []).filter(Boolean).length;
+      detail = `심은 화분 ${planted}/5칸 · 물 주기 ${store.decor.rooftop?.water || 0}회 · 새 방문 ${store.decor.rooftop?.birdVisits || 0}회`;
+      analysis = '건강방 물방울과 생활 습관이 모여 꽃과 채소가 자라는 살아있는 정원이에요.';
+      nextStep = '다 자란 꽃·채소를 수확(+20✦)하고 새 모이도 챙겨주세요.';
     }
     return { fid, activeDays, checks, rate, detail, analysis, nextStep, extra };
   });
@@ -777,8 +943,8 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const focusFloor = focusCandidates[0]?.fid || '3F';
 
   const weakestAxis = [
-    { name: '몸(건강방)', d: bodyDays, tip: '아침 물 한 잔 + 계단 2~3층 오르기부터 시작해 보세요.' },
-    { name: '마음(마음방)', d: mindDays, tip: '생각정리 1줄과 버킷리스트 한 단계를 적어보세요.' },
+    { name: '몸(건강방)', d: bodyDays, tip: '1분 틈새 운동과 균형 잡힌 한 끼부터 챙겨보세요.' },
+    { name: '마음(마음방)', d: mindDays, tip: '오늘 감사한 일 1줄만 가볍게 남겨보세요.' },
     { name: '쉼(밤 쉼터)', d: restDays, tip: '잠들기 30분 전 충전기에 폰을 꽂아두세요.' }
   ].sort((a, b) => a.d - b.d)[0];
 
@@ -806,10 +972,12 @@ export function saveConfig({ immediate = false } = {}) {
   cfgTimer = setTimeout(async () => {
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
-        schemaVersion: 10, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        schemaVersion: 11, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
         digitalRules: store.digitalRules, prayers: store.prayers, homeTips: store.homeTips,
         customQuotes: store.customQuotes, customHobbies: store.customHobbies,
+        hobbyFromStudy: store.hobbyFromStudy || [],
         customExpenseCats: store.customExpenseCats || [],
+        studyCompass: store.studyCompass,
         studyPlans: store.studyPlans, lifePlanners: [], goalPlanners: store.goalPlanners,
         mailbox: store.mailbox, expensesByMonth: store.expensesByMonth, decor: store.decor
       })));
