@@ -67,8 +67,8 @@ export function renderElevatorModal(ctx, onGoFloor) {
   const body = document.getElementById('elevatorBody');
   const enabled = FLOOR_ORDER.filter(isFloorEnabled);
   body.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;background:var(--surface-soft);padding:10px;border-radius:14px;">
-      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
+    <div style="display:flex;align-items:center;gap:10px;background:var(--surface-soft);padding:8px 10px;border-radius:13px;">
+      <img class="mascot-pop" style="width:72px;height:72px;" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
       <div class="row-sub">가고 싶은 층을 누르면 엘리베이터로 바로 이동해요!</div>
     </div>
     <div class="elev-grid">
@@ -78,8 +78,8 @@ export function renderElevatorModal(ctx, onGoFloor) {
         const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
         return `
           <button class="elev-btn ${ctx.floor === id ? 'active' : ''}" data-elev-go="${id}" type="button">
-            <div style="display:flex;align-items:center;gap:7px;font-weight:900;">
-              ${badgeImgHtml(f, 36)}
+            <div style="display:flex;align-items:center;gap:6px;font-weight:900;font-size:0.9rem;">
+              ${badgeImgHtml(f, 28)}
               <span>${dNum} ${esc(lbl.name)}</span>
             </div>
             <div class="row-sub">${esc(lbl.desc)}</div>
@@ -148,7 +148,6 @@ export function openFloorTutorial(floorId) {
   openModal('guideModal');
 }
 
-// ===== 우편함: 진단 먼저 보기 → 아래쪽에 [다음 한 걸음 / 이렇게 시작해 봐요] 배치 =====
 export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
@@ -197,7 +196,6 @@ export function openReportModal(initialDays = 7, onRefresh) {
         </div>
       </div>
 
-      <!-- 1. 3대 건강 축 진단 -->
       <div class="card" style="margin:0;">
         <div class="card-title" style="margin-bottom:8px;">🌤️ 3대 건강 축 균형</div>
         <div class="list" style="font-size:0.88rem;">
@@ -219,7 +217,6 @@ export function openReportModal(initialDays = 7, onRefresh) {
         </div>
       </div>
 
-      <!-- 2. 7F 알뜰방 소비 성향 진단 -->
       ${isFloorEnabled('7F') ? `
         <div class="card" style="margin:0;">
           <div class="card-head" style="margin-bottom:6px;">
@@ -257,7 +254,6 @@ export function openReportModal(initialDays = 7, onRefresh) {
           </div>
         </div>` : ''}
 
-      <!-- 3. 층별 상세 분석 -->
       <div class="card" style="margin:0;">
         <div class="card-head" style="margin-bottom:6px;">
           <div class="card-title">📊 층별 상세 분석 (톡 눌러 펼치기)</div>
@@ -311,7 +307,6 @@ export function openReportModal(initialDays = 7, onRefresh) {
           <div style="font-size:0.9rem;">${EMOTION_STAMPS.find(s => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
         </div>` : ''}
 
-      <!-- 4. 진단을 본 뒤 마지막에 읽는 따뜻한 실천 제안 -->
       <div class="card soft-green" style="margin:0;">
         <div class="card-title" style="margin-bottom:7px;">🌱 다음 ${daysCount === 7 ? '한 주' : '한 달'}, 이렇게 시작해 봐요</div>
         <div class="list" style="gap:6px;">
@@ -570,9 +565,12 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
         <label class="btn btn-soft" style="cursor:pointer;">📤 백업 파일 불러오기<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>
         <div class="card" style="margin:0;border-color:var(--danger-border);background:var(--danger-soft);">
           <div class="card-title" style="color:var(--danger);margin-bottom:6px;">🔄 초기화</div>
-          <div class="row-sub" style="margin-bottom:10px;">원하는 범위만 골라 깔끔하게 초기화할 수 있어요.</div>
+          <div class="row-sub" style="margin-bottom:10px;">날짜를 골라 그날 기록만 지우거나, 방 꾸미기·앱 전체를 초기화할 수 있어요.</div>
           <div class="list">
-            <button class="btn btn-soft" id="resetDayBtn" type="button">📅 ${esc(ctx.date)} 하루 기록만 초기화</button>
+            <div class="reset-day-row">
+              <input class="input" id="resetTargetDate" type="date" value="${esc(ctx.date)}" />
+              <button class="btn btn-soft" id="resetDayBtn" type="button">📅 지정 날짜 초기화</button>
+            </div>
             <button class="btn btn-soft" id="resetAllRoomsBtn" type="button">🏠 전체 방 꾸미기 초기화 (보유 아이템 유지)</button>
             <button class="btn btn-danger" id="resetAllBtn" type="button">⚠️ 앱 전체 초기화 (모든 기록 삭제)</button>
           </div>
@@ -651,9 +649,11 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
       reader.readAsText(file);
     });
     body.querySelector('#resetDayBtn')?.addEventListener('click', async () => {
-      if (!confirm(`${ctx.date} 하루의 기록(습관 체크·할 일·티켓·지출·편지)만 초기화할까요?\n다른 날짜 기록과 방 꾸미기는 유지됩니다.`)) return;
-      await resetDayRecord(ctx.date);
-      closeModal('settingsModal'); toast(`${ctx.date} 하루 기록을 초기화했어요!`); onRerender();
+      const targetDate = body.querySelector('#resetTargetDate')?.value || ctx.date;
+      if (!targetDate) { toast('초기화할 날짜를 선택해 주세요.'); return; }
+      if (!confirm(`${targetDate} 하루의 기록(습관 체크·할 일·티켓·지출·편지)만 초기화할까요?\n다른 날짜 기록과 방 꾸미기는 유지됩니다.`)) return;
+      await resetDayRecord(targetDate);
+      closeModal('settingsModal'); toast(`${targetDate} 기록을 초기화했어요!`); onRerender();
     });
     body.querySelector('#resetAllRoomsBtn')?.addEventListener('click', () => {
       if (confirm('모든 층(옥상 포함)에 배치된 꾸미기 아이템을 전부 치울까요?\n(보유한 아이템과 습관 기록은 그대로 유지돼요)')) {
