@@ -20,9 +20,9 @@ const MASCOTS_4 = [
 
 const LOBBY_GUIDES = [
   { file: 'mascot_cheung_wink.png', msg: '어서 와! 집 층을 누르면 바로 이동하고, 오른쪽 + 버튼으로 방을 꾸밀 수 있어.' },
-  { file: 'mascot_cheung_cheer.png', msg: '오늘의 하루 티켓을 적거나 습관을 체크하면 반짝이는 선물 상자를 열 수 있어!' },
-  { file: 'mascot_cheung_elev.png', msg: '오른쪽 황동 엘리베이터 버튼이나 아래 [층 이동]을 누르면 원하는 층으로 슝~ 이동해!' },
-  { file: 'mascot_cheung_letter.png', msg: '안 쓰는 방은 [층·방 관리]에서 끌 수 있고, 주말엔 [우편함]에 나의 한 주 소식이 도착해!' }
+  { file: 'mascot_cheung_cheer.png', msg: '오늘의 하루 티켓을 적거나 고정 습관을 체크하면 반짝이는 선물 상자를 열 수 있어!' },
+  { file: 'mascot_cheung_elev.png', msg: '오른쪽 황동 엘리베이터나 아래 [층 이동]을 누르면 원하는 층으로 슝~ 이동해!' },
+  { file: 'mascot_cheung_letter.png', msg: '안 쓰는 방은 [층·방 관리]에서 끌 수 있고, [우편함]에서 소비 성향과 층별 분석을 볼 수 있어!' }
 ];
 
 const DECOR_GUIDES = [
@@ -179,7 +179,7 @@ function fullTowerHtml(ctx, dateStr) {
   const rfCount = (store.decor.rooms?.RF?.placed || []).length;
 
   const isLit = (fid) => Object.entries(rec.checks).some(([rid, v]) => (v === 'O' || v === 'T') && store.routines.find(r => r.id === rid)?.floorId === fid)
-    || (fid === '1F' && (Boolean(rec.wordOfDay) || Boolean(rec.oneThing)))
+    || (fid === '1F' && (Boolean(rec.wordOfDay) || (rec.todos || []).some(t => t.done)))
     || (fid === '2F' && (rec.thoughtAnswers || []).length > 0)
     || (fid === '3F' && (rec.walkTier || 0) > 0)
     || (fid === 'B1' && rec.digitalLog.bedtimeOk === 'O');
@@ -213,13 +213,18 @@ function fullTowerHtml(ctx, dateStr) {
       </div>`;
   }).join('');
 
+  // 현재 층은 가려지지 않는 반투명 유리 엘리베이터 그림 + 아래 작은 층수 태그로 표시
   const railBtns = enabled.map(fid => {
     const dNum = displayFloorNum(fid);
-    return `<button class="elev-rail-btn ${ctx.floor === fid ? 'active' : ''}" data-go-floor="${fid}" type="button">${dNum}</button>`;
+    if (ctx.floor === fid) {
+      return `
+        <button class="elev-rail-btn active-cab" data-go-floor="${fid}" type="button" title="현재 층 ${dNum}">
+          <img src="${ASSET_BASE}elevator_cab.png" alt="${dNum}" onerror="this.style.display='none';" />
+          <span class="elev-cab-tag">${dNum}</span>
+        </button>`;
+    }
+    return `<button class="elev-rail-btn" data-go-floor="${fid}" type="button">${dNum}</button>`;
   }).join('');
-
-  const activeIdx = Math.max(0, enabled.indexOf(ctx.floor));
-  const cabTopPct = enabled.length > 1 ? Math.round((activeIdx / (enabled.length - 1)) * 84) + 2 : 8;
 
   return `
     <section class="card tower-card">
@@ -230,7 +235,6 @@ function fullTowerHtml(ctx, dateStr) {
             <span style="display:none;">🌻</span>
             <span>RF 옥상 정원 · 소품 ${rfCount} · 새 ${rf.birdVisits || 0}</span>
           </button>
-          <button class="tower-guide-btn" data-open-guide="1" type="button">🗺️ 층별 안내도</button>
         </div>
 
         <div class="tower-house-wrap">
@@ -242,10 +246,7 @@ function fullTowerHtml(ctx, dateStr) {
 
           <div class="full-tower-body">
             <div class="full-tower-floors">${rowsHtml}</div>
-            <div class="ft-shaft">
-              <div class="mt-cab-float" style="top:${cabTopPct}%;"><img src="${ASSET_BASE}elevator_cab.png" alt="" onerror="this.style.display='none';" /></div>
-              ${railBtns}
-            </div>
+            <div class="ft-shaft">${railBtns}</div>
           </div>
         </div>
 
@@ -269,12 +270,11 @@ function renderLobby(ctx, dateStr) {
   const gcalEvents = ctx.gcalEvents !== null ? ctx.gcalEvents : getCachedEvents(dateStr);
   const gcalConnected = store.config.gcalEnabled && hasGcalToken();
   const pinned = store.routines.filter(r => r.pinned && isFloorEnabled(r.floorId));
-  const lobbyRoutines = store.routines.filter(r => r.floorId === '1F');
   const wx = weatherObj(rec.weather);
   const mailUnread = hasUnreadMail(dateStr);
 
   const boxes = [
-    { tier: 1, title: '출발 상자', sub: '티켓 또는 1축', ok: Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.oneThing || '').trim()) || axes.count >= 1 },
+    { tier: 1, title: '출발 상자', sub: '티켓 또는 1축', ok: Boolean((rec.wordOfDay || '').trim()) || axes.count >= 1 },
     { tier: 2, title: '균형 상자', sub: '건강 2축 완료', ok: axes.count >= 2 },
     { tier: 3, title: '반짝 상자', sub: '건강 3축 모두', ok: axes.count >= 3 }
   ];
@@ -308,9 +308,6 @@ function renderLobby(ctx, dateStr) {
       </div>
       <div class="chip-bar" style="margin-top:8px;">
         ${TICKET_SUGGESTIONS.ko.map(w => `<button class="chip" data-pick-ticket="${esc(w)}" type="button">${esc(w)}</button>`).join('')}
-      </div>
-      <div class="inline-add" style="margin-top:8px;">
-        <input class="input" id="oneThingInput" value="${esc(rec.oneThing)}" placeholder="🎯 오늘 꼭 끝낼 단 한 가지" />
       </div>
     </section>
 
@@ -378,22 +375,23 @@ function renderLobby(ctx, dateStr) {
       </div>
     </section>
 
-    ${pinned.length ? `
-      <section class="card">
-        <div class="card-head"><div class="card-title">★ 자주 하는 고정 습관</div></div>
-        <div class="list">
-          ${pinned.map(r => {
-            const st = rec.checks[r.id] || '';
-            return `
-              <div class="routine-row ${st ? 'status-' + st : ''}">
-                <button class="status-box" data-toggle-routine="${r.id}" type="button">${st === 'O' ? '✓' : st === 'T' ? '△' : ''}</button>
-                <div class="row-main"><div class="row-title">${esc(r.label)}</div><div class="row-sub">${displayFloorNum(r.floorId)} ${esc(floorLabel(r.floorId, ctx.lang, store.config.devotionOn).name)}</div></div>
-              </div>`;
-          }).join('')}
-        </div>
-      </section>` : ''}
-
-    ${lobbyRoutines.length ? routineRowsHtml('1F', '', dateStr, '📋 로비 나의 습관') : ''}
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">★ 자주 하는 고정 습관</div>
+        <span class="row-sub" style="margin:0;">각 방에서 ☆을 누르면 여기에 모여요</span>
+      </div>
+      <div class="list">
+        ${pinned.length ? pinned.map(r => {
+          const st = rec.checks[r.id] || '';
+          return `
+            <div class="routine-row ${st ? 'status-' + st : ''}">
+              <button class="status-box" data-toggle-routine="${r.id}" type="button">${st === 'O' ? '✓' : st === 'T' ? '△' : ''}</button>
+              <div class="row-main"><div class="row-title">${esc(r.label)}</div><div class="row-sub">${displayFloorNum(r.floorId)} ${esc(floorLabel(r.floorId, ctx.lang, store.config.devotionOn).name)}</div></div>
+              <button class="btn btn-soft btn-sm" data-pin-routine="${r.id}" type="button" title="고정 해제">★</button>
+            </div>`;
+        }).join('') : `<div class="empty">각 층 습관 옆의 ☆ 버튼을 누르면 매일 로비에서 바로 체크할 수 있어요.</div>`}
+      </div>
+    </section>
   `;
 }
 
