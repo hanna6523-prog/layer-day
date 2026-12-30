@@ -12,8 +12,6 @@ export function setLangPref(code) {
   return v;
 }
 
-// 10개 층 최종 배열 (위→아래: RF → 취미 → 공부·배움 → 알뜰 → 아이 → 살림 → 건강 → 마음 → 로비 → B1)
-// 기존 데이터 보존을 위해 내부 ID는 유지하고, 화면 층수만 켜진 층에 맞춰 자동 번호 매김!
 export const FLOOR_ORDER = ['RF', '8F', '5F', '7F', '9F', '4F', '3F', '2F', '1F', 'B1'];
 const STACK_BOTTOM_TO_TOP = ['1F', '2F', '3F', '4F', '9F', '7F', '5F', '8F'];
 
@@ -38,17 +36,16 @@ export const FLOORS = [
   { id: 'RF', icon: '🌻', badge: 'badge_sunflower.png', roomImg: 'room_rf_rooftop.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '모은 물방울로 정원에 물을 주고, 씨앗으로 새 친구를 불러봐! 아래 아이템함에서 정원 아이템도 자유롭게 놓을 수 있어.', accent: '#6B8E4E', alwaysOn: true, ko: '옥상 정원', en: 'Rooftop Garden', descKo: '꽃·나무·채소 가꾸기 & 새 친구', descEn: 'Plants, veggies & birds', tipKo: '건강방 물방울로 꽃을 키우고, 씨앗으로 새 친구를 불러보세요!', actKo: '물 주기 또는 새 모이 주기', rewKo: '정원 성장 & 새 방문 (+10✦)' },
   { id: '8F', icon: '🎈', badge: 'badge_balloon.png', roomImg: 'room_8f_hobby.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '잘하려고 애쓰지 말고 온전히 즐거운 취미 15분을 선물해 줘! 빠진 취미는 직접 추가할 수 있어.', accent: '#B86E79', alwaysOn: false, ko: '취미방', en: 'Hobby Room', descKo: '좋아하는 놀이·운동·음악·만들기', descEn: 'Fun hobbies', tipKo: '잘하려고 애쓰지 않고 온전히 즐거운 15분을 나에게 선물해요.', actKo: '좋아하는 취미 1개 즐기기', rewKo: '✦ 코인 + 🌱 씨앗' },
   { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', roomImg: 'room_5f_study.png', altRoomImg: 'room_6f_work.png', mascot: 'mascot_cheung_elev.png', mascotMsg: '바로 검색하기 전에 잠깐 멈춰 질문 하나만 품어보자! 책 덮고 3줄 적으면 진짜 내 지식이 돼.', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '공부·자격증·천천히 생각하기', descEn: 'Study & self-growth', tipKo: '바로 찾아보기 전에 질문을 품고, 책을 덮고 3줄만 써 보세요.', actKo: '질문 1개 고르거나 공부 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '분류를 누르고 금액만 3초 톡! 기록해 두면 이번 달 어디에 많이 썼는지 한눈에 그려줄게.', accent: '#5A7696', alwaysOn: false, ko: '알뜰방', en: 'Budget Room', descKo: '3초 가계부 & 한 달 소비 흐름', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 어디에 썼는지 그려줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '분류를 누르고 금액만 3초 톡! 기록해 두면 우편함에서 소비 성향과 앞으로의 방향까지 분석해 줄게.', accent: '#5A7696', alwaysOn: false, ko: '알뜰방', en: 'Budget Room', descKo: '3초 가계부 & 소비 성향 분석', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 소비 흐름과 성향을 분석해줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
   { id: '9F', icon: '🧒', badge: 'floor_icon_kids.png', roomImg: 'room_9f_kids.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '아이와 눈 맞추고 나눈 짧은 대화가 제일 큰 보물이야! 오늘 챙긴 영역을 톡 눌러 도장을 찍어줘.', accent: '#C97B63', alwaysOn: false, ko: '아이방', en: 'Kids Room', descKo: '건강 · 공부 · 예체능 · 함께 대화', descEn: 'Health, study, art, care', tipKo: '아이마다 방이 생겨요. 건강·공부·예체능·대화를 고르게 챙겨요.', actKo: '눈 맞추고 10분 이야기하기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '딱 10분만 정리하고 나만의 청소·가구 배치 팁을 모아둬 봐! 체크할 때마다 🌱 씨앗을 줘.', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '청소 · 정리 · 가구 배치 · 살림 팁', descEn: 'Cleaning & home tips', tipKo: '매일 10분만 정리하고, 나만의 청소·가구 배치 팁을 모아두세요.', actKo: '10분 정리 또는 살림 팁 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '3F', icon: '🐻', badge: 'badge_bear.png', roomImg: 'room_3f_health.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '물 한 잔이나 가벼운 걷기만 체크해도 💧 물방울을 2개나 줘! 모은 물방울로 화분과 옥상을 키워봐.', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기 · 물과 밥 · 푹 쉬기', descEn: 'Walk, food & rest', tipKo: '몸이 가벼워야 하루가 편안해요. 물 한 잔이나 가벼운 걷기부터!', actKo: '물 한 잔 또는 걷기 체크', rewKo: '💧 물방울 + ✦ 코인' },
+  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '자기 전 물건 3개만 제자리에 두고, 나만의 청소·가구 배치 팁을 모아둬 봐! 체크할 때마다 🌱 씨앗을 줘.', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '청소 · 정리 · 가구 배치 · 살림 팁', descEn: 'Cleaning & home tips', tipKo: '매일 작게 정리하고, 나만의 청소·가구 배치 팁을 모아두세요.', actKo: '물건 3개 제자리 두기 또는 팁 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '3F', icon: '🐻', badge: 'badge_bear.png', roomImg: 'room_3f_health.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '아침 물 한 잔이나 계단 2~3층 오르기만 체크해도 💧 물방울을 2개나 줘! 모은 물방울로 화분과 옥상을 키워봐.', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기 · 계단 · 물과 밥 · 휴식', descEn: 'Walk, food & rest', tipKo: '몸이 가벼워야 하루가 편안해요. 아침 물 한 잔과 계단 오르기부터!', actKo: '물 한 잔 또는 계단·걷기 체크', rewKo: '💧 물방울 + ✦ 코인' },
   { id: '2F', icon: '🩷', badge: 'nav_mind.png', roomImg: 'room_2f_mind.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '기쁜 일도 속상한 마음도 우체통에 쏙 넣고, 오늘의 생각거리 1가지만 천천히 돌아봐!', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '마음 우체통 · 생각 정리 · 책장', descEn: 'Mailbox, reflection & books', tipKo: '마음 우체통에 감정을 비우고, 나를 비추는 생각거리로 하루를 정돈해요.', actKo: '편지 넣기 또는 생각거리 1줄 적기', rewKo: '✦ 코인 + 💧 물방울' },
-  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '어서 와! 집 층을 누르면 바로 이동하고, 오른쪽 + 버튼으로 방을 꾸밀 수 있어. 오늘 중요한 일 1가지도 여기서 챙겨!', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 일정 · 중요한 일 · 선물 상자', descEn: 'Home, calendar & gifts', tipKo: '우리 집 전체를 한눈에 보고, 오늘 일정과 제일 중요한 일 1가지를 챙겨요.', actKo: '하루 티켓 적고 상자 열기', rewKo: '🎁 꾸미기 아이템 선물 상자' },
+  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '어서 와! 집 층을 누르면 바로 이동하고, 오른쪽 + 버튼으로 방을 꾸밀 수 있어.', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 일정 · 할 일 · 선물 상자', descEn: 'Home, calendar & gifts', tipKo: '우리 집 전체를 한눈에 보고, 오늘 일정과 고정 습관을 가볍게 챙겨요.', actKo: '하루 티켓 적고 상자 열기', rewKo: '🎁 꾸미기 아이템 선물 상자' },
   { id: 'B1', icon: '🌙', badge: 'wx_night.png', roomImg: 'room_b1_night.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '오늘 하루도 참 애썼어. 따뜻한 한 줄 읽고 폰을 내려놓아 푹 쉬어가자!', accent: '#4F5D73', alwaysOn: true, ko: '밤 쉼터', en: 'Night Rest', descKo: '잠자기 전 쉼 · 폰 내려놓기 · 오늘의 한 줄', descEn: 'Bedtime & daily quote', tipKo: '조용한 밤, 좋은 글 한 줄 읽고 폰을 내려놓아 푹 쉬세요.', actKo: '정해둔 대로 폰 내려놓기', rewKo: '✦ 코인 + 💧 물방울' }
 ];
 export const FLOOR_MAP = Object.fromEntries(FLOORS.map(f => [f.id, f]));
 
-// ===== 2F 마음방: 나를 비추는 생각거리 16문항 =====
 export const REFLECTION_CATS = [
   { id: 'all', ko: '전체' },
   { id: 'words', ko: '💬 말과 표정' },
@@ -125,7 +122,7 @@ export const READING_GENRES = [
 export function computePersonality(cfg) {
   const fs = cfg.enabledFloors || [];
   if (fs.includes('9F')) return { code: '포근 가족형', desc: '집의 온기와 가족의 하루를 다정하게 가꾸는 타입' };
-  if (fs.includes('5F')) return { code: '차분한 몰입형', desc: '생각을 깊게 품고 중요한 한 가지를 끝내는 타입' };
+  if (fs.includes('5F')) return { code: '차분한 몰입형', desc: '생각을 깊게 품고 차근차근 배워가는 타입' };
   if (fs.includes('8F')) return { code: '햇살 취미형', desc: '좋아하는 것 속에서 나만의 속도를 지키는 타입' };
   return { code: '건강한 균형형', desc: '몸·마음·쉼의 리듬을 차곡차곡 쌓는 타입' };
 }
@@ -223,12 +220,13 @@ export const WISDOM_QUOTES = {
 
 export const SELF_CHECK_5 = {
   ko: ['지금 내 마음과 몸이 너무 급하지는 않나요?', '오늘 내가 지키고 싶은 단 한 가지는 무엇인가요?', '오늘 나에게 건네고 싶은 다정한 한마디는?', '잠깐 숨을 고르고 물 한 잔 마실까요?'],
-  en: ['Am I rushing too much right now?', 'What is my One Thing today?', 'One kind word for myself today?', 'Ready for a slow breath and water?']
+  en: ['Am I rushing too much right now?', 'What is my focus today?', 'One kind word for myself today?', 'Ready for a slow breath and water?']
 };
 
+// 하루 티켓 추천 예시 3종
 export const TICKET_SUGGESTIONS = {
-  ko: ['내 속도대로 가는', '건강 챙기는', '하나만 끝내는', '천천히 생각하는', '푹 쉬는', '웃음 많은'],
-  en: ['my own pace', 'healthy', 'one domino', 'deep thinking', 'soft rest']
+  ko: ['내 속도대로 가는', '몸과 마음을 챙기는', '여유 있게 쉬어가는'],
+  en: ['my own pace', 'healthy & calm', 'soft rest']
 };
 
 export const WEATHERS = [
@@ -370,19 +368,20 @@ export const PET_TYPES = [
   { id: 'fishbowl', file: 'pet_fish.png', price: 20, unlock: { type: 'water', need: 5, label: '물 주기 5회' }, icon: '🐠', ko: '미니 어항', msg: '물결처럼 천천히 머물러도 괜찮아.', baseW: 14 }
 ];
 
+// 누구나 실천할 수 있는 구체적 기본 습관 3가지가 로비 고정(★)으로 자동 연결됨
 export const DEFAULT_ROUTINES_BY_FLOOR = {
   '2F': [
-    { roomId: '201', label: '오늘 감사한 일 1줄 남기기', pinned: true },
-    { roomId: '202', label: '책 15분 읽기 & 마음에 남은 1문장', pinned: true }
+    { roomId: '201', label: '오늘 감사한 일 1줄 남기기', pinned: false },
+    { roomId: '202', label: '책 15분 읽기 & 마음에 남은 1문장', pinned: false }
   ],
-  '2F_devotion': [{ roomId: '203', label: '오늘의 말씀 묵상 · 짧은 기도', pinned: true }],
+  '2F_devotion': [{ roomId: '203', label: '오늘의 말씀 묵상 · 짧은 기도', pinned: false }],
   '3F': [
-    { roomId: '301', label: '가벼운 걷기 · 스트레칭 15분', pinned: true },
-    { roomId: '302', label: '아침 물 한 잔 · 영양제 챙기기', pinned: false },
-    { roomId: '303', label: '제시간에 눕기 · 눈 5분 휴식', pinned: false }
+    { roomId: '301', label: '엘리베이터 대신 2~3층 계단 이용하기', pinned: true },
+    { roomId: '302', label: '아침 기상 직후 미지근한 물 한 잔 마시기', pinned: true },
+    { roomId: '303', label: '잠들기 전 5분 눈 감고 목·어깨 풀기', pinned: false }
   ],
   '4F': [
-    { roomId: '401', label: '매일 10분 구역 정리 · 제자리 두기', pinned: false },
+    { roomId: '401', label: '자기 전 눈에 보이는 물건 3개 제자리 두기', pinned: true },
     { roomId: '401', label: '아침 창문 열어 10분 환기하기', pinned: false },
     { roomId: '401', label: '밤에 싱크대 비우고 물기 닦기', pinned: false }
   ],
@@ -407,10 +406,10 @@ export const ROUTINE_EXAMPLES = {
   '201': ['오늘 감사한 일 1줄', '마음 우체통에 편지 넣기', '5분 조용히 숨 고르기'],
   '202': ['독서 15분', '기억할 문장 1줄 적기', '책 덮고 3줄 요약'],
   '203': ['오늘 말씀 1구절 필사', '감사 기도 1분', '기도 제목 돌아보기'],
-  '301': ['걷기 6,000보', '스트레칭 10분', '계단 오르기'],
-  '302': ['아침 따뜻한 물 한 잔', '채소·과일 챙기기', '유산균·비타민', '디카페인 차 마시기'],
-  '303': ['제시간에 잠들기', '오후 카페인 줄이기', '눈 휴식 10분'],
-  '401': ['매일 10분 정리', '싱크대 비우기', '바닥 청소기·물걸레', '안 쓰는 물건 1개 비우기', '세탁기·분리수거', '침구 정돈·환기'],
+  '301': ['엘리베이터 대신 2~3층 계단 이용하기', '식사 후 10분 산책하기', '스트레칭 10분'],
+  '302': ['아침 기상 직후 미지근한 물 한 잔 마시기', '채소·과일 한 접시 챙기기', '유산균·비타민', '오후 카페인 대신 허브차'],
+  '303': ['잠들기 전 5분 목·어깨 풀기', '제시간에 눕기', '눈 휴식 10분'],
+  '401': ['자기 전 눈에 보이는 물건 3개 제자리 두기', '아침 창문 10분 환기', '밤에 싱크대 물기 닦기', '안 쓰는 물건 1개 비우기', '세탁·분리수거'],
   '501': ['검색 전 5분 생각하기', '질문 1개 스스로 품기', '외국어 단어·듣기 15분'],
   '502': ['책 덮고 3줄 정리', '목차 훑고 구조 잡기', '자격증·강의 30분'],
   '701': ['오늘 소비 기록', '무지출 데이', '고정비·구독 점검'],
