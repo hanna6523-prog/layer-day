@@ -1,7 +1,7 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  ASSET_BASE, FLOOR_MAP, SELF_REFLECTION_PROMPTS, WEATHERS, detectLang, floorLabel,
-  setLangPref
+  ASSET_BASE, FLOOR_MAP, HOBBY_LIST, MICRO_WORKOUTS, SELF_REFLECTION_PROMPTS,
+  STUDY_TOPIC_IDEAS, WEATHERS, detectLang, floorLabel, setLangPref
 } from './config.js';
 import { bindDecorDrag, handleDecorAction, hydratePlantSprites } from './decor.js';
 import { hasUnreadMail, renderMainView } from './floors_core.js';
@@ -10,18 +10,20 @@ import {
   syncTodoToGcal, updateSyncedTodoStatus
 } from './gcal.js';
 import {
-  closeModal, openBookEditor, openFloorTutorial, openGiftModal, openGuideModal,
-  openMailboxEditor, openMailboxList, openNoteEditor, openOnboardingModal, openPlannerHubModal,
-  openQuoteEditor, openReportModal, openResourceGuideModal, openRoutineEditor,
-  openSettingsModal, renderElevatorModal
+  closeModal, openBookEditor, openFloorTutorial, openGiftModal, openGratitudeEditor,
+  openGuideModal, openHomeTipsModal, openMailboxEditor, openMailboxList, openNoteEditor,
+  openOnboardingModal, openPlannerHubModal, openQuoteEditor, openReportModal,
+  openResourceGuideModal, openRoutineEditor, openSettingsModal, renderElevatorModal
 } from './modals.js';
 import {
-  addCustomExpenseCat, addCustomHobby, addExpense, addGoalPlanner, addHomeTip, addStudyPlan,
-  addStudyTask, auth, bindStoreCallbacks, deleteCustomExpenseCat, deleteExpense, deleteHomeTip,
-  deleteNote, deleteStudyPlan, deleteStudyTask, displayFloorNum, genId, getDayRec,
-  getLocalDateStr, hasAffordableShopItem, hasClaimableBox, initAuthListener, isFloorEnabled,
-  playDing, provider, rewardHabitAction, saveBook, saveConfig, saveDay, shiftDate,
-  stepStudyRound, store, toggleGoalStep, toggleHomeTipFav, toggleStudyTask
+  addCustomExpenseCat, addCustomHobby, addExpense, addGoalPlanner, addStudyCuriosity,
+  addStudyPlan, addStudyTask, auth, bindStoreCallbacks, countOpenedDays,
+  deleteCustomExpenseCat, deleteExpense, deleteNote, deleteStudyCuriosity, deleteStudyPlan,
+  deleteStudyTask, displayFloorNum, genId, getDayRec, getLocalDateStr, getYM,
+  hasAffordableShopItem, hasClaimableBox, initAuthListener, isFloorEnabled, playDing,
+  provider, rewardHabitAction, saveBook, saveConfig, saveDay, saveGratitudeLine,
+  sendStudyToHobby, setStudyCompassField, setStudyFocusTopic, shiftDate, stepStudyRound,
+  store, toggleGoalStep, toggleStudyTask
 } from './store.js';
 
 function loadMascotPos() {
@@ -37,11 +39,13 @@ function loadMascotPos() {
 
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
-  decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false, selectedObjId: '',
-  expandedLists: {}, openTipCats: {},
+  decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false,
+  selectedObjId: '', selectedRoofSlot: null,
+  expandedLists: {}, openZoneGuides: {},
   showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
   lobbyHubOpen: false, showTodoTime: false,
+  pickedMicro: null, mealRecId: '', choreCat: 'floor', rolledHobby: '',
   syncText: '이 기기에 저장', syncCls: '',
   mascotTipIdx: 0, mascotOpen: false, mascotPos: loadMascotPos(),
   quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
@@ -76,6 +80,7 @@ function goLobbyInstant() {
   ctx.view = 'floor';
   ctx.floor = '1F';
   ctx.selectedObjId = '';
+  ctx.selectedRoofSlot = null;
   ctx.mascotTipIdx = 0;
   ctx.mascotOpen = false;
   render();
@@ -104,6 +109,12 @@ function updateHeaderAndNav() {
       <span class="u-seg"><img src="${ASSET_BASE}icon_water.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;font-style:normal;">💧</em>${d.waterDrops || 0}</span>
       <span class="u-dot">·</span>
       <span class="u-seg">🌱${d.seeds || 0}</span>`;
+  }
+
+  const litMini = document.getElementById('headerLitMini');
+  if (litMini) {
+    const opened = countOpenedDays(getYM(ctx.date));
+    litMini.textContent = `🪟 이번 달 ${opened}일 불 켜짐`;
   }
 
   const themeBtn = document.getElementById('themeToggleBtn');
@@ -196,7 +207,7 @@ function goFloor(rawTarget) {
   ov.classList.add('open'); ov.classList.remove('open-doors');
   playDing();
   setTimeout(() => {
-    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = '';
+    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = ''; ctx.selectedRoofSlot = null;
     ctx.mascotTipIdx = 0; ctx.mascotOpen = false; ctx.hobbyExpanded = false;
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -205,7 +216,6 @@ function goFloor(rawTarget) {
   }, 220);
 }
 
-// 플로팅 층층이 자유 드래그 + 톡 눌러 안내 펼치기/접기
 function bindMascotDrag(main) {
   const widget = main.querySelector('#cheungFloatWidget');
   const btn = main.querySelector('#cheungDragBtn');
@@ -271,12 +281,74 @@ function render() {
 function bindMainInputs(main) {
   main.querySelector('#datePickerInput')?.addEventListener('change', (e) => { ctx.date = e.target.value || getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); });
   main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); render(); });
-  main.querySelector('#oneThingInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
+
+  const submitGratitude = () => {
+    const val = main.querySelector('#gratitudeInput')?.value.trim() || '';
+    saveGratitudeLine(ctx.date, val);
+    if (val) toast('오늘 감사한 일 1줄을 남겼어요! 💛');
+    render();
+  };
+  main.querySelector('#saveGratitudeBtn')?.addEventListener('click', submitGratitude);
+  main.querySelector('#gratitudeInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitGratitude(); });
+
+  const submitMeal = () => {
+    const inp = main.querySelector('#newMealInput');
+    const txt = inp?.value.trim(); if (!txt) return;
+    getDayRec(ctx.date).meals.unshift({ id: genId('mlm'), text: txt });
+    saveDay(ctx.date);
+    rewardHabitAction({ floorId: '3F', kind: 'meal', dateStr: ctx.date });
+    render();
+  };
+  main.querySelector('#addMealBtn')?.addEventListener('click', submitMeal);
+  main.querySelector('#newMealInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitMeal(); });
+
+  main.querySelector('#declutterLogInput')?.addEventListener('change', (e) => {
+    const v = e.target.value.trim();
+    getDayRec(ctx.date).declutterLog = v;
+    saveDay(ctx.date);
+    if (v) rewardHabitAction({ floorId: '4F', kind: 'declutter_log', dateStr: ctx.date });
+    updateHeaderAndNav();
+  });
+
+  main.querySelector('#studyFocusInput')?.addEventListener('change', (e) => {
+    setStudyFocusTopic(e.target.value);
+    render();
+  });
+  const submitCuriosity = () => {
+    const txt = main.querySelector('#newCuriosityInput')?.value.trim(); if (!txt) return;
+    addStudyCuriosity(txt, store.studyCompass?.activeField);
+    toast('궁금증 보관함에 담았어요! 💡');
+    render();
+  };
+  main.querySelector('#addCuriosityBtn')?.addEventListener('click', submitCuriosity);
+  main.querySelector('#newCuriosityInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitCuriosity(); });
+
   main.querySelector('#studyQInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).studyQuestion = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
   main.querySelector('#recallNoteInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).recallNote = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: '5F', kind: 'recall', dateStr: ctx.date }); updateHeaderAndNav(); });
+  main.querySelector('#studyVocabInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).studyVocab = e.target.value; saveDay(ctx.date); if (e.target.value.trim()) rewardHabitAction({ floorId: '5F', kind: 'vocab', dateStr: ctx.date }); updateHeaderAndNav(); });
+
+  main.querySelector('#hobbyMemoInput')?.addEventListener('change', (e) => {
+    const rec = getDayRec(ctx.date);
+    rec.hobbyLog = { ...(rec.hobbyLog || {}), memo: e.target.value };
+    saveDay(ctx.date); updateHeaderAndNav();
+  });
+
   main.querySelector('#dreamTicketInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).dreamTicket = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: 'B1', kind: 'dream', dateStr: ctx.date }); updateHeaderAndNav(); });
   main.querySelector('#bedtimeStdSelect')?.addEventListener('change', (e) => { store.config.bedtimeStandard = e.target.value; saveConfig(); render(); });
-  main.querySelectorAll('[data-kid-q]').forEach(inp => inp.addEventListener('change', () => { getDayRec(ctx.date).kidQuestions[inp.dataset.kidQ] = inp.value; saveDay(ctx.date); updateHeaderAndNav(); }));
+
+  main.querySelectorAll('[data-kid-q]').forEach(inp => inp.addEventListener('change', () => {
+    getDayRec(ctx.date).kidQuestions[inp.dataset.kidQ] = inp.value; saveDay(ctx.date); updateHeaderAndNav();
+  }));
+  main.querySelectorAll('[data-kid-log]').forEach(inp => inp.addEventListener('change', () => {
+    const [kidId, field] = inp.dataset.kidLog.split(':');
+    const rec = getDayRec(ctx.date);
+    if (!rec.kidStudyLog[kidId]) rec.kidStudyLog[kidId] = { book: '', taught: false, praise: '' };
+    rec.kidStudyLog[kidId][field] = inp.value;
+    saveDay(ctx.date);
+    if (field === 'book' && inp.value.trim()) rewardHabitAction({ floorId: '9F', kind: `kbook_${kidId}`, dateStr: ctx.date });
+    updateHeaderAndNav();
+  }));
+
   main.querySelectorAll('[data-plant-type]').forEach(sel => sel.addEventListener('change', () => {
     const fid = sel.dataset.plantType;
     if (!store.decor.plants[fid]) store.decor.plants[fid] = { type: sel.value, water: 0 };
@@ -288,6 +360,7 @@ function bindMainInputs(main) {
   main.querySelectorAll('[data-room-mood]').forEach(sel => sel.addEventListener('change', () => {
     store.decor.rooms[sel.dataset.roomMood].mood = sel.value; saveConfig({ immediate: true }); render();
   }));
+
   const submitTodo = () => {
     const txt = main.querySelector('#newTodoText')?.value.trim(); if (!txt) return;
     const time = main.querySelector('#newTodoTime')?.value || '';
@@ -297,6 +370,7 @@ function bindMainInputs(main) {
   };
   main.querySelector('#addTodoBtn')?.addEventListener('click', submitTodo);
   main.querySelector('#newTodoText')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitTodo(); });
+
   main.querySelector('#saveReflectBtn')?.addEventListener('click', () => {
     const inp = main.querySelector('#reflectAnswerInput');
     const ans = inp?.value.trim();
@@ -307,6 +381,7 @@ function bindMainInputs(main) {
     rewardHabitAction({ floorId: '2F', kind: 'thought', dateStr: ctx.date });
     render();
   });
+
   main.querySelector('#addExpCatBtn')?.addEventListener('click', () => {
     const name = main.querySelector('#newExpCatInput')?.value.trim();
     if (!name) { toast('추가할 분류 이름을 입력해 주세요.'); return; }
@@ -322,18 +397,13 @@ function bindMainInputs(main) {
     addExpense({ date: ctx.date, catId: ctx.expCat, amount: amt, memo: main.querySelector('#expMemoInput').value, mood: ctx.expMood });
     render();
   });
-  main.querySelector('#addHomeTipBtn')?.addEventListener('click', () => {
-    const txt = main.querySelector('#newTipText').value.trim(); if (!txt) return;
-    const cat = main.querySelector('#newTipCat').value;
-    addHomeTip(cat, txt);
-    ctx.openTipCats[cat] = true;
-    rewardHabitAction({ floorId: '4F', kind: 'hometip', dateStr: ctx.date });
-    render();
-  });
-  main.querySelector('#addCustomHobbyBtn')?.addEventListener('click', () => {
-    const v = main.querySelector('#newHobbyInput').value.trim(); if (!v) return;
+
+  const submitHobby = () => {
+    const v = main.querySelector('#newHobbyInput')?.value.trim(); if (!v) return;
     addCustomHobby(v); toast(`'${v}' 취미를 추가했어요!`); render();
-  });
+  };
+  main.querySelector('#addCustomHobbyBtn')?.addEventListener('click', submitHobby);
+  main.querySelector('#newHobbyInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitHobby(); });
 }
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
@@ -351,10 +421,105 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     return;
   }
 
-  const t = e.target.closest('[data-close-mascot],[data-mascot-next],[data-toggle-list],[data-toggle-tip-acc],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-open-gratitude],[data-open-home-tips],[data-pick-micro],[data-toggle-micro],[data-pick-meal-rec],[data-toggle-meal-tag],[data-del-meal],[data-chore-cat],[data-toggle-chore],[data-toggle-declutter-zone],[data-toggle-zone-guide],[data-pick-study-idea],[data-study-field],[data-study-to-hobby],[data-del-curiosity],[data-roll-hobby],[data-hobby-drink],[data-pick-kid-q],[data-toggle-kid-teach],[data-close-mascot],[data-mascot-next],[data-toggle-list],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+
+  if (t.dataset.openGratitude) { openGratitudeEditor(ctx.date, render, toast); return; }
+  if (t.dataset.openHomeTips) { openHomeTipsModal(render, toast); return; }
+
+  if (t.dataset.pickMicro) {
+    ctx.pickedMicro = MICRO_WORKOUTS[Math.floor(Math.random() * MICRO_WORKOUTS.length)];
+    render(); return;
+  }
+  if (t.dataset.toggleMicro) {
+    const id = t.dataset.toggleMicro;
+    const on = rec.microWorkouts.includes(id);
+    rec.microWorkouts = on ? rec.microWorkouts.filter(x => x !== id) : [...rec.microWorkouts, id];
+    saveDay(ctx.date);
+    if (!on) rewardHabitAction({ floorId: '3F', kind: `micro_${id}`, dateStr: ctx.date });
+    render(); return;
+  }
+  if (t.dataset.pickMealRec) {
+    const id = t.dataset.pickMealRec;
+    ctx.mealRecId = ctx.mealRecId === id ? '' : id;
+    render(); return;
+  }
+  if (t.dataset.toggleMealTag) {
+    const id = t.dataset.toggleMealTag;
+    const on = rec.mealTags.includes(id);
+    rec.mealTags = on ? rec.mealTags.filter(x => x !== id) : [...rec.mealTags, id];
+    saveDay(ctx.date);
+    if (!on) rewardHabitAction({ floorId: '3F', kind: 'meal_tag', dateStr: ctx.date });
+    render(); return;
+  }
+  if (t.dataset.delMeal) {
+    rec.meals = rec.meals.filter(m => m.id !== t.dataset.delMeal);
+    saveDay(ctx.date); render(); return;
+  }
+
+  if (t.dataset.choreCat) { ctx.choreCat = t.dataset.choreCat; render(); return; }
+  if (t.dataset.toggleChore) {
+    const item = t.dataset.toggleChore;
+    const on = rec.choresDone.includes(item);
+    rec.choresDone = on ? rec.choresDone.filter(x => x !== item) : [...rec.choresDone, item];
+    saveDay(ctx.date);
+    if (!on) rewardHabitAction({ floorId: '4F', kind: `chore_${item}`, dateStr: ctx.date });
+    render(); return;
+  }
+  if (t.dataset.toggleDeclutterZone) {
+    const zid = t.dataset.toggleDeclutterZone;
+    const on = rec.declutterZones.includes(zid);
+    rec.declutterZones = on ? rec.declutterZones.filter(x => x !== zid) : [...rec.declutterZones, zid];
+    saveDay(ctx.date);
+    if (!on) rewardHabitAction({ floorId: '4F', kind: `declutter_${zid}`, dateStr: ctx.date });
+    render(); return;
+  }
+  if (t.dataset.toggleZoneGuide) {
+    const zid = t.dataset.toggleZoneGuide;
+    ctx.openZoneGuides[zid] = !ctx.openZoneGuides[zid];
+    render(); return;
+  }
+
+  if (t.dataset.pickStudyIdea) {
+    const idea = STUDY_TOPIC_IDEAS[Math.floor(Math.random() * STUDY_TOPIC_IDEAS.length)];
+    setStudyFocusTopic(idea);
+    toast('✨ 오늘의 독학 주제를 뽑았어요!');
+    render(); return;
+  }
+  if (t.dataset.studyField) { setStudyCompassField(t.dataset.studyField); render(); return; }
+  if (t.dataset.studyToHobby) {
+    const name = t.dataset.studyToHobby;
+    if (sendStudyToHobby(name)) toast(`'${name}'을(를) 취미방에 담았어요! 🎈`);
+    render(); return;
+  }
+  if (t.dataset.delCuriosity) { deleteStudyCuriosity(t.dataset.delCuriosity); render(); return; }
+
+  if (t.dataset.rollHobby) {
+    const pool = Array.from(new Set([...(store.customHobbies || []), ...(store.config.hobbies || []), ...HOBBY_LIST]));
+    ctx.rolledHobby = pool[Math.floor(Math.random() * pool.length)] || '카페 가서 책 읽기';
+    render(); return;
+  }
+  if (t.dataset.hobbyDrink) {
+    const dr = t.dataset.hobbyDrink;
+    rec.hobbyLog = { ...(rec.hobbyLog || {}), drink: rec.hobbyLog?.drink === dr ? '' : dr };
+    saveDay(ctx.date); render(); return;
+  }
+
+  if (t.dataset.pickKidQ) {
+    const [kidId, q] = t.dataset.pickKidQ.split('||');
+    rec.kidQuestions[kidId] = q;
+    saveDay(ctx.date); render(); return;
+  }
+  if (t.dataset.toggleKidTeach) {
+    const kidId = t.dataset.toggleKidTeach;
+    if (!rec.kidStudyLog[kidId]) rec.kidStudyLog[kidId] = { book: '', taught: false, praise: '' };
+    rec.kidStudyLog[kidId].taught = !rec.kidStudyLog[kidId].taught;
+    saveDay(ctx.date);
+    if (rec.kidStudyLog[kidId].taught) rewardHabitAction({ floorId: '9F', kind: `kteach_${kidId}`, dateStr: ctx.date });
+    render(); return;
+  }
 
   if (t.dataset.closeMascot) { ctx.mascotOpen = false; render(); return; }
   if (t.dataset.mascotNext) { ctx.mascotTipIdx = (ctx.mascotTipIdx || 0) + 1; render(); return; }
@@ -362,11 +527,6 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.toggleList) {
     const k = t.dataset.toggleList;
     ctx.expandedLists[k] = !ctx.expandedLists[k];
-    render(); return;
-  }
-  if (t.dataset.toggleTipAcc) {
-    const id = t.dataset.toggleTipAcc;
-    ctx.openTipCats[id] = !ctx.openTipCats[id];
     render(); return;
   }
 
@@ -423,7 +583,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.quickDecor) {
     e.stopPropagation();
     if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
-    ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor;
+    ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor === 'RF' ? '2F' : t.dataset.quickDecor;
     ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false;
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -500,8 +660,6 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.cycleBook) { const b = store.books[t.dataset.cycleBook]; if (b) { b.status = b.status === 'done' ? 'reading' : 'done'; saveBook(b); render(); } return; }
   if (t.dataset.delNote) { const [nid, ds] = t.dataset.delNote.split(':'); await deleteNote(nid, ds); render(); return; }
   if (t.dataset.setWalk) { const w = Number(t.dataset.setWalk); rec.walkTier = rec.walkTier === w ? 0 : w; saveDay(ctx.date); if (rec.walkTier > 0) rewardHabitAction({ floorId: '3F', kind: 'walk', dateStr: ctx.date }); render(); return; }
-  if (t.dataset.favTip) { toggleHomeTipFav(t.dataset.favTip); render(); return; }
-  if (t.dataset.delTip) { deleteHomeTip(t.dataset.delTip); render(); return; }
   if (t.dataset.toggleKidPillar) { const k = t.dataset.toggleKidPillar; rec.kidPillars[k] = !rec.kidPillars[k]; saveDay(ctx.date); if (rec.kidPillars[k]) rewardHabitAction({ floorId: '9F', kind: `kp_${k}`, dateStr: ctx.date }); render(); return; }
   if (t.dataset.pickSlowq) { rec.studyQuestion = t.dataset.pickSlowq; saveDay(ctx.date); render(); return; }
   if (t.dataset.studyMood) { rec.studyMood = t.dataset.studyMood; saveDay(ctx.date); render(); return; }
@@ -531,7 +689,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('clic
   else if (k === 'decor') {
     if (ctx.view === 'floor') {
       ctx.prevFloor = ctx.floor;
-      ctx.decorFloor = isFloorEnabled(ctx.floor) ? ctx.floor : '2F';
+      ctx.decorFloor = (ctx.floor !== 'RF' && isFloorEnabled(ctx.floor)) ? ctx.floor : '2F';
     }
     ctx.view = 'decor'; ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false;
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
