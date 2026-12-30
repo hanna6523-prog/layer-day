@@ -1,6 +1,6 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  ASSET_BASE, FLOOR_MAP, SELF_REFLECTION_PROMPTS, detectLang, floorLabel,
+  ASSET_BASE, FLOOR_MAP, SELF_REFLECTION_PROMPTS, WEATHERS, detectLang, floorLabel,
   setLangPref
 } from './config.js';
 import { bindDecorDrag, handleDecorAction, hydratePlantSprites } from './decor.js';
@@ -59,7 +59,10 @@ function goLobbyInstant() {
 
 function updateHeaderAndNav() {
   const mood = store.config.houseMood || 'french_wood';
-  const font = store.config.fontFamily || 'dodum';
+  let font = store.config.fontFamily || 'dodum';
+  if (font === 'gaegu') { font = 'poor'; store.config.fontFamily = font; }
+  else if (font === 'default') { font = 'sunflower'; store.config.fontFamily = font; }
+
   document.documentElement.setAttribute('data-mood', mood);
   document.documentElement.setAttribute('data-font', font);
   try {
@@ -238,13 +241,22 @@ function bindMainInputs(main) {
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+
+  if (t.dataset.cycleWeather) {
+    const idx = WEATHERS.findIndex(w => w.id === rec.weather);
+    const next = WEATHERS[(idx + 1) % WEATHERS.length];
+    rec.weather = next.id;
+    saveDay(ctx.date);
+    toast(`오늘 날씨: ${next.icon} ${next.ko}`);
+    render(); return;
+  }
+
   if (t.dataset.openPlannerHub) { openPlannerHubModal(t.dataset.openPlannerHub, render, toast); return; }
 
-  // 인라인 학습 플래너 (5F & 9F 아이별 방)
   if (t.dataset.addStudyPlan) {
     const ownerId = t.dataset.addStudyPlan;
     const sub = document.querySelector(`[data-sp-sub="${ownerId}"]`)?.value.trim();
@@ -266,7 +278,6 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.toggleStudyTask) { const [pid, tid] = t.dataset.toggleStudyTask.split(':'); toggleStudyTask(pid, tid); render(); return; }
   if (t.dataset.delStudyTask) { const [pid, tid] = t.dataset.delStudyTask.split(':'); deleteStudyTask(pid, tid); render(); return; }
 
-  // 인라인 목표/버킷리스트 (2F 마음방)
   if (t.dataset.quickAddGoal) { addGoalPlanner({ title: t.dataset.quickAddGoal }); toast('목표 플래너를 시작했어요!'); render(); return; }
   if (t.dataset.toggleGoalStep) { const [gid, sid] = t.dataset.toggleGoalStep.split(':'); toggleGoalStep(gid, sid); render(); return; }
 
