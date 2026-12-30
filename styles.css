@@ -509,4 +509,73 @@ html[data-theme="light"][data-mood="night_cottage"] {
 html[data-theme="light"][data-mood="night_cottage"] .tower-outer-frame {
   background: linear-gradient(180deg, #E8E4DC 0%, #DCD6CA 100%);
 }
+/* ===== v20: 로비 여백 · 층 높이 확대 · 옥상 상단 노출 · 안내도 강조 · 4종 테마 ===== */
+html { overflow-x: clip; overflow-y: visible; }
+body { overflow-x: clip; overflow-y: visible; padding-bottom: 165px; }
+.iso-stage { max-height: 290px; }
+.cheung-floater { width: 72px; height: 72px; }
+
+.tower-outer-frame {
+  padding: 12px 10px 14px;
+  background: linear-gradient(180deg, #F6F1E5 0%, #EFE6D5 100%);
+}
+.tower-house-wrap {
+  width: 90%;
+  max-width: 450px;
+  margin: 6px auto 8px;
+  filter: drop-shadow(0 8px 18px rgba(62, 45, 28, 0.14));
+}
+
+.tower-roof-cap {
+  aspect-ratio: 21 / 8;
+  height: auto !important;
+  min-height: 128px;
+}
+.tower-roof-cap img {
+  object-fit: cover !important;
+  object-position: center top !important;
+}
+
+.full-tower-body { grid-template-columns: 1fr 52px; }
+.ft-row {
+  min-height: 118px !important;
+  background-size: cover !important;
+  background-position: center 70% !important;
+}
+.ft-mini-props { height: 76px; }
+
+.tower-guide-btn {
+  background: linear-gradient(135deg, var(--primary-btn), #2B4230) !important;
+  color: #FFFDF7 !important;
+  border: 2px solid #DFC28C !important;
+  padding: 7px 14px !important;
+  font-size: 0.88rem !important;
+  font-weight: 900 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 3px 10px rgba(47, 71, 53, 0.28);
+}
+
+html[data-theme="light"][data-mood="modern_white"] {
+  --bg: #F9F9F7; --surface: #FFFFFF; --surface-soft: #F1F1EC;
+  --border: #DFDFD8; --wood-dark: #7B746B; --primary: #4A5A52; --primary-btn: #4A5A52;
+}
+html[data-theme="light"][data-mood="modern_white"] .tower-outer-frame {
+  background: linear-gradient(180deg, #FBFBF9 0%, #F1F1EC 100%);
+}
+html[data-theme="light"][data-mood="cozy_plant"] {
+  --bg: #F1F6F0; --surface: #FCFEFC; --surface-soft: #E3EFE2;
+  --border: #C5DAC3; --primary: #2F5D3A; --primary-btn: #2F5D3A; --primary-soft: #E0EFE1;
+}
+html[data-theme="light"][data-mood="cozy_plant"] .tower-outer-frame {
+  background: linear-gradient(180deg, #EEF6ED 0%, #E0EDE0 100%);
+}
+html[data-theme="light"][data-mood="night_cottage"] {
+  --bg: #ECE9E2; --surface: #FAF8F4; --surface-soft: #E2DDD4;
+  --border: #CBC3B6; --wood-dark: #5B4B3A; --primary: #3B4963; --primary-btn: #3B4963; --primary-soft: #E4E8F0;
+}
+html[data-theme="light"][data-mood="night_cottage"] .tower-outer-frame {
+  background: linear-gradient(180deg, #E8E4DC 0%, #DCD6CA 100%);
+}
+/* === END OF styles.css v20 === */
+
 /* === END OF styles.css === */
