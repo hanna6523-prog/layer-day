@@ -54,6 +54,10 @@ function goLobbyInstant() {
 }
 
 function updateHeaderAndNav() {
+  const mood = store.config.houseMood || 'french_wood';
+  document.documentElement.setAttribute('data-mood', mood);
+  try { localStorage.setItem('layer_day_mood', mood); } catch {}
+
   const d = store.decor;
   document.getElementById('coinBadge').innerHTML = `<img class="chip-ico" src="${ASSET_BASE}icon_coin.png" alt="" onerror="this.style.display='none';" /> ${d.coins || 0}`;
   document.getElementById('dropBadge').innerHTML = `<img class="chip-ico" src="${ASSET_BASE}icon_water.png" alt="" onerror="this.style.display='none';" /> ${d.waterDrops || 0}`;
@@ -81,7 +85,7 @@ function updateHeaderAndNav() {
     <div style="display:flex;gap:5px;">
       ${ctx.view === 'decor'
         ? `<button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>`
-        : `<button class="btn btn-soft btn-sm" id="indGuideBtn" type="button">🗺️ 안내</button>`}
+        : `<button class="btn btn-primary btn-sm" id="indGuideBtn" type="button">🗺️ 층별 안내도</button>`}
       <button class="btn btn-soft btn-sm" id="indElevBtn" type="button">🛗 층 이동</button>
     </div>`;
   document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
@@ -292,7 +296,6 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.openMailbox) { openMailboxEditor(ctx.date, render); return; }
   if (t.dataset.openMailboxList) { openMailboxList(); return; }
 
-  // 2F 나를 비추는 생각 정리 이벤트
   if (t.dataset.reflectCat) { ctx.reflectCat = t.dataset.reflectCat; ctx.reflectId = ''; render(); return; }
   if (t.dataset.reflectList) { ctx.showReflectList = !ctx.showReflectList; render(); return; }
   if (t.dataset.reflectPick) { ctx.reflectId = t.dataset.reflectPick; ctx.showReflectList = false; render(); return; }
@@ -338,7 +341,6 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   }
 });
 
-// 브랜드 로고(층층일기) 클릭 → 언제든 1F 로비 첫 화면으로 즉시 복귀
 document.getElementById('brandHomeBtn')?.addEventListener('click', goLobbyInstant);
 
 ['coinBadge', 'dropBadge', 'seedBadge'].forEach(id => {
