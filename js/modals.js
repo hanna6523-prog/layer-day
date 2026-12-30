@@ -1,31 +1,30 @@
 import {
-  ASSET_BASE, EMOTION_STAMPS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
+  EMOTION_STAMPS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
   GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOME_TIP_CATS, HOUSE_MOODS, KID_PILLARS,
-  READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS, buildPreset, computePersonality,
-  floorLabel
+  READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS, assetUrl, buildPreset,
+  computePersonality, floorLabel
 } from './config.js';
 import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
 import {
   addCustomQuote, addGoalPlanner, addGoalStep, addHomeTip, addMailboxLetter, addStudyPlan,
   addStudyTask, calcDDay, claimBox, clearAllRoomsDecor, countOpenedDays, currentUser,
   deleteCustomQuote, deleteGoalPlanner, deleteGoalStep, deleteHomeTip, deleteStudyPlan,
-  deleteStudyTask, displayFloorNum, ensureDefaultRoutines, esc, genId, getAllExpenseCats,
-  getDayRec, getHealthAxesStatus, getLocalDateStr, getPeriodReport, getUnlockStats, getYM,
-  isFloorEnabled, persistLocal, resetAllData, resetDayRecord, rewardHabitAction, saveBook,
-  saveConfig, saveGratitudeLine, saveNote, stepStudyRound, store, toggleGoalStep,
-  toggleHomeTipFav, toggleStudyTask
+  deleteStudyTask, displayFloorNum, ensureDefaultRoutines, ensureDevotionRoutines, esc,
+  genId, getAllExpenseCats, getDayRec, getHealthAxesStatus, getLocalDateStr,
+  getPeriodReport, getUnlockStats, getYM, isFloorEnabled, persistLocal, resetAllData,
+  resetDayRecord, rewardHabitAction, saveBook, saveConfig, saveGratitudeLine, saveNote,
+  stepStudyRound, store, toggleGoalStep, toggleHomeTipFav, toggleStudyTask
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
 export function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
 
-function badgeImgHtml(f, size = 36) {
+function badgeImgHtml(f, size = 44) {
   return `
-    <img src="${ASSET_BASE}${f.badge}" style="width:${size}px;height:${size}px;border-radius:9px;object-fit:cover;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+    <img src="${assetUrl(f.badge)}" style="width:${size}px;height:${size}px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
     <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.72)}px;flex-shrink:0;">${f.icon}</span>`;
 }
 
-// ===== 감사 1줄 남기기 팝업 (로비 고정습관 · 2F 연동) =====
 export function openGratitudeEditor(dateStr, onDone, toast) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -66,7 +65,6 @@ export function openGratitudeEditor(dateStr, onDone, toast) {
   setTimeout(() => document.getElementById('grModalInput')?.focus(), 80);
 }
 
-// ===== 4F 살림 팁 전용 팝업 (분류별 아코디언 접힘) =====
 export function openHomeTipsModal(onDone, toast) {
   const openCats = {};
   const body = document.getElementById('editorBody');
@@ -171,7 +169,7 @@ export function openGiftModal(dateStr, onRefresh, toast) {
           const file = claimed ? 'icon_gift_open.png' : 'icon_gift.png';
           return `
             <div class="todo-row" style="${ready ? 'border:1.5px solid var(--amber);background:var(--amber-soft);' : (claimed ? 'background:var(--leaf-soft);border-color:var(--leaf-border);' : '')}">
-              <img src="${ASSET_BASE}${file}" style="width:40px;height:40px;object-fit:contain;" alt="" onerror="this.style.display='none';" />
+              <img src="${assetUrl(file)}" style="width:46px;height:46px;object-fit:contain;" alt="" onerror="this.style.display='none';" />
               <div class="row-main">
                 <div class="row-title">${b.title}</div>
                 <div class="row-sub">${b.cond}</div>
@@ -191,7 +189,7 @@ export function openGiftModal(dateStr, onRefresh, toast) {
         if (res) {
           lastResultHtml = res.type === 'item'
             ? `<div class="card soft-green" style="margin:0;text-align:center;">
-                 <img style="width:104px;height:104px;object-fit:contain;margin:0 auto;" src="${ASSET_BASE}${res.item.file}" onerror="this.style.display='none';" />
+                 <img style="width:108px;height:108px;object-fit:contain;margin:0 auto;" src="${assetUrl(res.item.file)}" onerror="this.style.display='none';" />
                  <div style="font-weight:900;font-size:1rem;margin-top:4px;">🎉 ${esc(res.item.ko)} 획득!</div>
                  <div class="row-sub">[꾸미기 → 내 아이템함]에서 방에 놓아보세요.</div>
                </div>`
@@ -215,7 +213,7 @@ export function openResourceGuideModal() {
   document.getElementById('guideModalTitle').textContent = '💡 코인 · 물방울 · 씨앗 사용법';
   document.getElementById('guideBody').innerHTML = `
     <div class="modal-hero-banner">
-      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
+      <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
       <div class="hero-copy">매일 습관을 체크하면 3가지 선물이 쌓여요! 모은 선물로 실내를 꾸미고 옥상 정원을 키워봐요.</div>
     </div>
 
@@ -258,7 +256,7 @@ export function renderElevatorModal(ctx, onGoFloor) {
   const enabled = FLOOR_ORDER.filter(isFloorEnabled);
   body.innerHTML = `
     <div class="modal-hero-banner" style="background:var(--surface-soft);">
-      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
+      <img class="mascot-pop" src="${assetUrl('mascot_cheung_elev.png')}" alt="층층이" onerror="this.style.display='none';" />
       <div class="hero-copy">가고 싶은 층을 톡 누르면 엘리베이터로 바로 이동해요!</div>
     </div>
     <div class="elev-grid">
@@ -268,8 +266,8 @@ export function renderElevatorModal(ctx, onGoFloor) {
         const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
         return `
           <button class="elev-btn ${ctx.floor === id ? 'active' : ''}" data-elev-go="${id}" type="button">
-            <div style="display:flex;align-items:center;gap:7px;font-weight:900;font-size:0.9rem;">
-              ${badgeImgHtml(f, 36)}
+            <div style="display:flex;align-items:center;gap:8px;font-weight:900;font-size:0.92rem;">
+              ${badgeImgHtml(f, 46)}
               <span>${dNum} ${esc(lbl.name)}</span>
             </div>
             <div class="row-sub">${esc(lbl.desc)}</div>
@@ -294,7 +292,7 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
     const hideCnt = Math.max(0, enabled.length - vis.length);
     body.innerHTML = `
       <div class="modal-hero-banner">
-        <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
+        <img class="mascot-pop" src="${assetUrl('mascot_cheung_wink.png')}" alt="층층이" onerror="this.style.display='none';" />
         <div class="hero-copy">건강한 습관은 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순으로 불을 켜면 가장 오래 가요!</div>
       </div>
       <div class="grid-2">
@@ -308,7 +306,7 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
           const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
           return `
             <div class="todo-row">
-              ${badgeImgHtml(f, 38)}
+              ${badgeImgHtml(f, 44)}
               <div class="row-main"><div class="row-title">${dNum} ${esc(lbl.name)}</div><div class="row-sub">${esc(f.tipKo)}</div></div>
               <button class="btn btn-soft btn-sm" data-guide-go="${id}" type="button">이동</button>
             </div>`;
@@ -342,7 +340,7 @@ export function openFloorTutorial(floorId) {
   const body = document.getElementById('guideBody');
   body.innerHTML = `
     <div class="modal-hero-banner">
-      <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_elev.png" alt="층층이" onerror="this.style.display='none';" />
+      <img class="mascot-pop" src="${assetUrl('mascot_cheung_elev.png')}" alt="층층이" onerror="this.style.display='none';" />
       <div class="hero-copy">${f.icon} ${esc(f.ko)}에 잘 왔어!<div class="row-sub" style="margin-top:3px;font-weight:600;">${esc(f.tipKo)}</div></div>
     </div>
     <div class="card soft-green" style="margin:0;">
@@ -639,7 +637,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
       </div>
 
       <div class="modal-hero-banner">
-        <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_cheer.png" alt="층층이" onerror="this.style.display='none';" />
+        <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
         <div class="hero-copy">
           <div>최근 ${daysCount}일 중 <b>${rep.litDays}일 (${litPct}%)</b> 불이 켜졌어요!</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
@@ -688,8 +686,8 @@ export function openReportModal(initialDays = 7, onRefresh) {
             return `
               <div class="rep-floor-row clickable" data-rep-toggle-floor="${s.fid}">
                 <div class="rep-floor-head">
-                  <div style="display:flex;align-items:center;gap:6px;font-weight:900;font-size:0.9rem;">
-                    ${badgeImgHtml(f, 34)}
+                  <div style="display:flex;align-items:center;gap:7px;font-weight:900;font-size:0.9rem;">
+                    ${badgeImgHtml(f, 42)}
                     <span>${dNum} ${esc(lbl.name)}</span>
                     ${rep.bestFloor && s.fid === rep.bestFloor && s.activeDays > 0 ? '<span class="pill pill-amber">👑 최고</span>' : ''}
                   </div>
@@ -770,7 +768,7 @@ export function openOnboardingModal(onDone) {
     if (ob.step === 1) {
       body.innerHTML = `
         <div class="modal-hero-banner">
-          <img class="mascot-pop" src="${ASSET_BASE}mascot_cheung_wink.png" alt="층층이" onerror="this.style.display='none';" />
+          <img class="mascot-pop" src="${assetUrl('mascot_cheung_wink.png')}" alt="층층이" onerror="this.style.display='none';" />
           <div class="hero-copy">1/4 · 따뜻한 글씨체와 크기를 골라주세요<div class="row-sub" style="font-weight:600;">누르는 즉시 화면에 반영돼요.</div></div>
         </div>
         <div class="form-group"><label>따뜻한 감성 글씨체 (4종)</label>
@@ -797,7 +795,7 @@ export function openOnboardingModal(onDone) {
             const on = ob.enabledFloors.includes(fid);
             return `<button class="choice-card ${on ? 'selected' : ''}" data-ob-fl="${fid}" type="button"><b>${f.icon} ${f.ko} ${on ? '✓' : '(꺼짐)'}</b><div class="row-sub">${f.descKo}</div></button>`;
           }).join('')}
-          <button class="choice-card ${ob.devotionOn ? 'selected' : ''}" data-ob-dev="1" type="button"><b>🙏 2F 말씀 · 기도 ${ob.devotionOn ? '✓' : ''}</b><div class="row-sub">2층 마음방 안에 함께 열기</div></button>
+          <button class="choice-card ${ob.devotionOn ? 'selected' : ''}" data-ob-dev="1" type="button"><b>🙏 2F 말씀 · 기도 ${ob.devotionOn ? '✓' : ''}</b><div class="row-sub">2층 마음방 202호에 함께 열기</div></button>
         </div>
         ${ob.enabledFloors.includes('9F') ? `
           <div class="form-group"><label>아이방 인원 수 (최대 4명)</label>
@@ -863,7 +861,10 @@ export function openOnboardingModal(onDone) {
       const preset = buildPreset({ ...ob, children });
       store.config = { ...store.config, ...preset.config, onboarded: true };
       if (!store.routines.length) store.routines = preset.routines;
-      else store.config.enabledFloors.forEach(ensureDefaultRoutines);
+      else {
+        store.config.enabledFloors.forEach(ensureDefaultRoutines);
+        ensureDevotionRoutines();
+      }
       try {
         localStorage.setItem('layer_day_fontscale', ob.fontScale);
         localStorage.setItem('layer_day_font', ob.fontFamily);
@@ -931,7 +932,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
         if (f.id === '2F') {
           sub = `
             <div class="todo-row sub-setting-row">
-              <div class="row-main"><div class="row-title">↳ 🙏 2F 말씀 · 기도 함께 쓰기</div></div>
+              <div class="row-main"><div class="row-title">↳ 🙏 2F 말씀 · 기도 함께 쓰기 (202호)</div></div>
               <button class="switch ${store.config.devotionOn ? 'on' : ''}" data-toggle-dev="1" type="button"></button>
             </div>`;
         } else if (f.id === '9F' && on) {
@@ -948,7 +949,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
         }
         return `
           <div class="todo-row settings-floor-row">
-            ${badgeImgHtml(f, 36)}
+            ${badgeImgHtml(f, 44)}
             <div class="row-main"><div class="row-title"><span class="pill ${on ? 'pill-accent' : ''}" style="padding:1px 7px;font-size:0.74rem;margin-right:4px;">${floorTag}</span>${esc(f.ko)}</div><div class="row-sub">${esc(f.descKo)}</div></div>
             ${rightCtrl}
           </div>${sub}`;
@@ -1089,7 +1090,11 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
         saveConfig({ immediate: true }); onRerender();
       }
     }));
-    body.querySelector('[data-toggle-dev]')?.addEventListener('click', () => { store.config.devotionOn = !store.config.devotionOn; saveConfig({ immediate: true }); onRerender(); draw(); });
+    body.querySelector('[data-toggle-dev]')?.addEventListener('click', () => {
+      store.config.devotionOn = !store.config.devotionOn;
+      if (store.config.devotionOn) ensureDevotionRoutines();
+      saveConfig({ immediate: true }); onRerender(); draw();
+    });
     body.querySelector('#reopenObBtn')?.addEventListener('click', () => { closeModal('settingsModal'); openOnboardingModal(onRerender); });
     body.querySelectorAll('[data-set-font]').forEach(b => b.onclick = () => {
       store.config.fontFamily = b.dataset.setFont;
@@ -1226,7 +1231,7 @@ export function openMailboxEditor(dateStr, onDone) {
       document.getElementById('rewardModalTitle').textContent = '💌 층층이의 답장';
       document.getElementById('rewardBody').innerHTML = `
         <div style="text-align:center;">
-          <img class="mascot-pop" style="width:128px;height:128px;margin:0 auto 8px;" src="${ASSET_BASE}mascot_cheung_letter.png" alt="층층이" onerror="this.style.display='none';" />
+          <img class="mascot-pop" style="width:128px;height:128px;margin:0 auto 8px;" src="${assetUrl('mascot_cheung_letter.png')}" alt="층층이" onerror="this.style.display='none';" />
           <div style="font-size:1rem;font-weight:800;margin-bottom:6px;">${st.icon} 편지를 잘 받았어!</div>
           <div style="font-size:0.92rem;color:var(--text-muted);">${esc(st.reply)}</div>
         </div>`;
@@ -1291,7 +1296,6 @@ export function openRoutineEditor({ floorId, roomId, routineId }, onDone) {
   openModal('editorModal');
 }
 
-// ===== 책장 책 꽂기 (제목 일부·작가 이름 실시간 자동 검색 + 책 표지 썸네일 저장) =====
 export function openBookEditor(onDone) {
   document.getElementById('editorModalTitle').textContent = '📚 책 검색 · 책장에 꽂기';
   const body = document.getElementById('editorBody');
