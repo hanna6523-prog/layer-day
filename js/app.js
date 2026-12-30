@@ -24,15 +24,27 @@ import {
   stepStudyRound, store, toggleGoalStep, toggleHomeTipFav, toggleStudyTask
 } from './store.js';
 
+function loadMascotPos() {
+  try {
+    const raw = localStorage.getItem('layer_day_mascot_pos');
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (typeof p?.x === 'number' && typeof p?.y === 'number') return p;
+    }
+  } catch {}
+  return null;
+}
+
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
   decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false, selectedObjId: '',
   expandedLists: {}, openTipCats: {},
   showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
-  lobbyHubOpen: true, showTodoTime: false,
+  lobbyHubOpen: false, showTodoTime: false,
   syncText: '이 기기에 저장', syncCls: '',
-  mascotTipIdx: 0, quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
+  mascotTipIdx: 0, mascotOpen: false, mascotPos: loadMascotPos(),
+  quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
   expCat: 'food', expMood: 'need', settingsTab: 'floors'
 };
 
@@ -65,6 +77,7 @@ function goLobbyInstant() {
   ctx.floor = '1F';
   ctx.selectedObjId = '';
   ctx.mascotTipIdx = 0;
+  ctx.mascotOpen = false;
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -183,12 +196,66 @@ function goFloor(rawTarget) {
   ov.classList.add('open'); ov.classList.remove('open-doors');
   playDing();
   setTimeout(() => {
-    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = ''; ctx.mascotTipIdx = 0; ctx.hobbyExpanded = false;
+    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = '';
+    ctx.mascotTipIdx = 0; ctx.mascotOpen = false; ctx.hobbyExpanded = false;
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     ov.classList.add('open-doors');
     setTimeout(() => { ov.classList.remove('open', 'open-doors'); openFloorTutorial(targetFloor); }, 240);
   }, 220);
+}
+
+// 플로팅 층층이 자유 드래그 + 톡 눌러 안내 펼치기/접기
+function bindMascotDrag(main) {
+  const widget = main.querySelector('#cheungFloatWidget');
+  const btn = main.querySelector('#cheungDragBtn');
+  if (!widget || !btn) return;
+
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const rect = widget.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origX = rect.left;
+    const origY = rect.top;
+    let moved = false;
+
+    widget.classList.add('dragging');
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+      if (!moved) return;
+      const maxX = Math.max(0, window.innerWidth - 122);
+      const maxY = Math.max(64, window.innerHeight - 190);
+      const nx = Math.max(0, Math.min(maxX, Math.round(origX + dx)));
+      const ny = Math.max(64, Math.min(maxY, Math.round(origY + dy)));
+      widget.style.left = `${nx}px`;
+      widget.style.top = `${ny}px`;
+      ctx.mascotPos = { x: nx, y: ny };
+    };
+
+    const onEnd = (ev) => {
+      btn.removeEventListener('pointermove', onMove);
+      btn.removeEventListener('pointerup', onEnd);
+      btn.removeEventListener('pointercancel', onEnd);
+      try { btn.releasePointerCapture(ev.pointerId); } catch {}
+      widget.classList.remove('dragging');
+      if (moved) {
+        try { localStorage.setItem('layer_day_mascot_pos', JSON.stringify(ctx.mascotPos)); } catch {}
+        render();
+      } else {
+        ctx.mascotOpen = !ctx.mascotOpen;
+        render();
+      }
+    };
+
+    btn.addEventListener('pointermove', onMove);
+    btn.addEventListener('pointerup', onEnd);
+    btn.addEventListener('pointercancel', onEnd);
+  });
 }
 
 function render() {
@@ -197,6 +264,7 @@ function render() {
   main.innerHTML = renderMainView(ctx);
   hydratePlantSprites(main);
   bindDecorDrag(main, ctx, render, toast);
+  bindMascotDrag(main);
   bindMainInputs(main);
 }
 
@@ -283,10 +351,13 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     return;
   }
 
-  const t = e.target.closest('[data-toggle-list],[data-toggle-tip-acc],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-close-mascot],[data-mascot-next],[data-toggle-list],[data-toggle-tip-acc],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+
+  if (t.dataset.closeMascot) { ctx.mascotOpen = false; render(); return; }
+  if (t.dataset.mascotNext) { ctx.mascotTipIdx = (ctx.mascotTipIdx || 0) + 1; render(); return; }
 
   if (t.dataset.toggleList) {
     const k = t.dataset.toggleList;
@@ -338,10 +409,9 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.toggleGoalStep) { const [gid, sid] = t.dataset.toggleGoalStep.split(':'); toggleGoalStep(gid, sid); render(); return; }
 
   if (t.dataset.openElev) { renderElevatorModal(ctx, goFloor); return; }
-  if (t.dataset.toggleLobbyHub) { ctx.lobbyHubOpen = ctx.lobbyHubOpen === false; render(); return; }
+  if (t.dataset.toggleLobbyHub) { ctx.lobbyHubOpen = !ctx.lobbyHubOpen; render(); return; }
   if (t.dataset.toggleTodoTime) { ctx.showTodoTime = !ctx.showTodoTime; render(); return; }
   if (t.dataset.backLobby) { goLobbyInstant(); return; }
-  if (t.dataset.mascotTap) { ctx.mascotTipIdx = (ctx.mascotTipIdx || 0) + 1; render(); return; }
   if (t.dataset.shiftDate) { ctx.date = shiftDate(ctx.date, Number(t.dataset.shiftDate)); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
   if (t.dataset.goToday) { ctx.date = getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
   if (t.dataset.toggleRest) { rec.restDay = !rec.restDay; saveDay(ctx.date); render(); return; }
