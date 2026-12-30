@@ -63,8 +63,10 @@ export function hasUnreadMail(today = getLocalDateStr()) {
   return false;
 }
 
-function cheungSlimHtml(ctx, floorId) {
+// 자유 이동(드래그) 플로팅 층층이 + 톡 눌러 펼치는 말풍선
+function floatingCheungHtml(ctx, floorId) {
   const f = FLOOR_MAP[floorId] || FLOOR_MAP['1F'];
+  const dNum = displayFloorNum(floorId);
   const slides = floorId === '1F'
     ? LOBBY_GUIDES
     : [
@@ -76,20 +78,40 @@ function cheungSlimHtml(ctx, floorId) {
   const idx = (ctx.mascotTipIdx || 0) % slides.length;
   const cur = slides[idx];
 
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const defaultX = Math.max(8, vw - 130);
+  const defaultY = Math.max(140, vh - 235);
+  const rawX = typeof ctx.mascotPos?.x === 'number' ? ctx.mascotPos.x : defaultX;
+  const rawY = typeof ctx.mascotPos?.y === 'number' ? ctx.mascotPos.y : defaultY;
+  const px = Math.max(0, Math.min(vw - 122, rawX));
+  const py = Math.max(64, Math.min(vh - 190, rawY));
+  const openSide = px < vw * 0.48 ? 'open-right' : 'open-left';
+
   return `
-    <div class="cheung-float-row slim-cheung">
-      <button class="cheung-floater" data-mascot-tap="${floorId}" type="button" title="층층이 다음 팁 보기">
-        <img src="${ASSET_BASE}${cur.file}" alt="층층이"
+    <div class="cheung-float-widget" id="cheungFloatWidget" style="left:${px}px;top:${py}px;">
+      <button class="cheung-drag-btn" id="cheungDragBtn" type="button" title="끌어서 자유 이동 · 톡 눌러 안내 보기">
+        <img src="${ASSET_BASE}${cur.file}" alt="층층이" draggable="false"
              onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./assets/${cur.file}';}else{this.style.display='none';this.nextElementSibling.style.display='inline';}" />
         <span class="mascot-fb">${f.icon}</span>
+        ${ctx.mascotOpen ? '' : `<span class="cheung-tip-dot">💬 팁</span>`}
       </button>
-      <div class="cheung-speech" data-mascot-tap="${floorId}">
-        <span class="cheung-slim-msg">✨ ${esc(cur.msg)}</span>
-        <span class="cheung-slim-next">${idx + 1}/${slides.length} ›</span>
-      </div>
+      ${ctx.mascotOpen ? `
+        <div class="cheung-pop-bubble ${openSide}">
+          <div class="cheung-pop-head">
+            <span>✨ ${floorId === '1F' ? '로비 안내' : `${dNum} 안내`} (${idx + 1}/${slides.length})</span>
+            <button class="cheung-pop-close" data-close-mascot="1" type="button" aria-label="안내 닫기">✕</button>
+          </div>
+          <div class="cheung-pop-msg" data-mascot-next="1">${esc(cur.msg)}</div>
+          <div class="cheung-pop-foot" data-mascot-next="1">
+            <span>끌어 위치 이동</span>
+            <span>다음 팁 ›</span>
+          </div>
+        </div>` : ''}
     </div>`;
 }
 
+// 날짜 줄 + 누르기 명확한 날씨 알약 버튼
 function dateStripHtml(dateStr, isLobby = false) {
   const d = new Date(dateStr + 'T00:00:00');
   const wk = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
@@ -109,9 +131,11 @@ function dateStripHtml(dateStr, isLobby = false) {
         </label>
         <button class="date-arrow-btn" data-shift-date="1" type="button" aria-label="다음 날">›</button>
         ${!isToday ? `<button class="soft-pill-btn" style="padding:3px 8px;font-size:0.74rem;" data-go-today="1" type="button">오늘</button>` : ''}
-        <button class="date-wx-bare" data-cycle-weather="1" type="button" title="톡 눌러 날씨 변경 (${wx.ko})">
+        <button class="date-wx-pill" data-cycle-weather="1" type="button" title="톡 눌러 오늘 날씨 바꾸기">
           <img src="${ASSET_BASE}${wx.file}" alt="${wx.ko}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
           <span style="display:none;">${wx.icon}</span>
+          <span>${wx.ko}</span>
+          <span class="wx-caret">▾</span>
         </button>
       </div>
 
@@ -177,7 +201,6 @@ function roomAtmosHeroHtml(ctx, floorId, firstCardHtml = '') {
       ${bgHtml}
       <div class="room-atmos-content">
         ${roomFloorBarHtml(ctx, floorId)}
-        ${cheungSlimHtml(ctx, floorId)}
         ${wisdomCardHtml(ctx, floorId)}
         ${firstCardHtml}
       </div>
@@ -356,6 +379,7 @@ function fullTowerHtml(ctx, dateStr) {
     </section>`;
 }
 
+// 1F 로비: 오늘의 하루 기본 접힘(hubOpen = false)
 function renderLobby(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const axes = getHealthAxesStatus(dateStr);
@@ -364,7 +388,7 @@ function renderLobby(ctx, dateStr) {
   const gcalConnected = store.config.gcalEnabled && hasGcalToken();
   const pinned = store.routines.filter(r => r.pinned && isFloorEnabled(r.floorId));
   const mailUnread = hasUnreadMail(dateStr);
-  const hubOpen = ctx.lobbyHubOpen !== false;
+  const hubOpen = Boolean(ctx.lobbyHubOpen);
   const hasWord = Boolean((rec.wordOfDay || '').trim());
 
   const boxes = [
@@ -395,7 +419,7 @@ function renderLobby(ctx, dateStr) {
         </div>
         <div style="display:flex;gap:4px;align-items:center;">
           <button class="btn btn-soft btn-sm" style="padding:4px 9px;font-size:0.78rem;" data-open-planner-hub="goal" type="button">🧭 플래너${totalPlanners ? ` (${totalPlanners})` : ''}</button>
-          <button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.78rem;" data-toggle-lobby-hub="1" type="button">${hubOpen ? '▲ 집 보기' : '▼ 펼치기'}</button>
+          <button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.78rem;" data-toggle-lobby-hub="1" type="button">${hubOpen ? '▲ 접기' : '▼ 펼치기'}</button>
         </div>
       </div>
 
@@ -489,7 +513,6 @@ function renderLobby(ctx, dateStr) {
         <img src="${ASSET_BASE}room_1f_lobby.png" alt="오늘 로비" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${ASSET_BASE}room_bg_wide.png';}else{this.parentElement.style.display='none';}" />
       </div>
       <div class="room-atmos-content">
-        ${cheungSlimHtml(ctx, '1F')}
         ${lobbyHubCard}
       </div>
     </section>
@@ -499,7 +522,6 @@ function renderLobby(ctx, dateStr) {
   `;
 }
 
-// ===== 2F 마음방 (우체통 + 목표·버킷 + 생각정리 + 습관·책장을 단순 통합) =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -935,23 +957,25 @@ function renderNightFloor(ctx, dateStr) {
 
 export function renderMainView(ctx) {
   if (ctx.view === 'decor') return renderDecorView(ctx, { isFloorMode: false });
+
+  let bodyHtml = '';
   if (ctx.floor === 'RF') {
-    return dateStripHtml(ctx.date)
+    bodyHtml = dateStripHtml(ctx.date)
       + roomFloorBarHtml(ctx, 'RF')
-      + cheungSlimHtml(ctx, 'RF')
       + renderDecorView(ctx, { isFloorMode: true })
       + wisdomCardHtml(ctx, 'RF')
       + routineRowsHtml(ctx, 'RF', '', ctx.date, '🌻 옥상 정원 습관');
-  }
-  if (ctx.floor === '1F') return renderLobby(ctx, ctx.date);
-  if (ctx.floor === '2F') return renderMindFloor(ctx, ctx.date);
-  if (ctx.floor === '3F') return renderHealthFloor(ctx, ctx.date);
-  if (ctx.floor === '4F') return renderHomeFloor(ctx, ctx.date);
-  if (ctx.floor === '5F') return renderStudyFloor(ctx, ctx.date);
-  if (ctx.floor === '7F') return renderMoneyFloor(ctx, ctx.date);
-  if (ctx.floor === '8F') return renderHobbyFloor(ctx, ctx.date);
-  if (ctx.floor === '9F') return renderKidsFloor(ctx, ctx.date);
-  if (ctx.floor === 'B1') return renderNightFloor(ctx, ctx.date);
-  return renderLobby(ctx, ctx.date);
+  } else if (ctx.floor === '1F') bodyHtml = renderLobby(ctx, ctx.date);
+  else if (ctx.floor === '2F') bodyHtml = renderMindFloor(ctx, ctx.date);
+  else if (ctx.floor === '3F') bodyHtml = renderHealthFloor(ctx, ctx.date);
+  else if (ctx.floor === '4F') bodyHtml = renderHomeFloor(ctx, ctx.date);
+  else if (ctx.floor === '5F') bodyHtml = renderStudyFloor(ctx, ctx.date);
+  else if (ctx.floor === '7F') bodyHtml = renderMoneyFloor(ctx, ctx.date);
+  else if (ctx.floor === '8F') bodyHtml = renderHobbyFloor(ctx, ctx.date);
+  else if (ctx.floor === '9F') bodyHtml = renderKidsFloor(ctx, ctx.date);
+  else if (ctx.floor === 'B1') bodyHtml = renderNightFloor(ctx, ctx.date);
+  else bodyHtml = renderLobby(ctx, ctx.date);
+
+  return bodyHtml + floatingCheungHtml(ctx, ctx.floor);
 }
 // === END OF floors_core.js ===
