@@ -1,8 +1,8 @@
-const CACHE_NAME = 'layer-day-pwa-v20';
+const CACHE_NAME = 'layer-day-pwa-v21';
 const APP_SHELL = [
-  './', './index.html', './manifest.json', './styles.css?v=20', './icon.png',
-  './js/config.js?v=20', './js/gcal.js?v=20', './js/store.js?v=20',
-  './js/decor.js?v=20', './js/floors_core.js?v=20', './js/modals.js?v=20', './js/app.js?v=20'
+  './', './index.html', './manifest.json', './styles.css?v=21', './icon.png',
+  './js/config.js?v=21', './js/gcal.js?v=21', './js/store.js?v=21',
+  './js/decor.js?v=21', './js/floors_core.js?v=21', './js/modals.js?v=21', './js/app.js?v=21'
 ];
 
 self.addEventListener('install', (e) => {
