@@ -45,10 +45,10 @@ export const FLOORS = [
   { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', roomImg: 'room_5f_study.png', altRoomImg: 'room_6f_work.png', mascot: 'mascot_cheung_elev.png', mascotMsg: '시험·자격증·회독 학습 플래너로 과목별 목표를 쪼개고, 책 덮고 3줄 적기로 진짜 내 지식을 만들어 봐!', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '학습 플래너·시험·천천히 생각하기', descEn: 'Study planner & growth', tipKo: '과목과 회독 목표를 세우고, 바로 검색하기 전에 질문을 품어보세요.', actKo: '학습 플래너 체크 또는 3줄 정리', rewKo: '✦ 코인 + 🌱 씨앗' },
   { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '분류를 누르고 금액만 3초 톡! 기록해 두면 우편함에서 소비 성향과 다음 한 걸음까지 분석해 줄게.', accent: '#5A7696', alwaysOn: false, ko: '알뜰방', en: 'Budget Room', descKo: '3초 가계부 & 소비 성향 분석', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 소비 흐름과 성향을 분석해줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
   { id: '9F', icon: '🧒', badge: 'floor_icon_kids.png', roomImg: 'room_9f_kids.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '아이별 학습 플래너와 건강·공부·예체능·대화 4대 도장을 함께 챙겨 봐! 짧은 대화가 제일 큰 보물이야.', accent: '#C97B63', alwaysOn: false, ko: '아이방', en: 'Kids Room', descKo: '학습 플래너·건강·예체능·대화', descEn: 'Kids planner & care', tipKo: '아이마다 학습 계획과 건강·공부·예체능·대화를 함께 챙겨요.', actKo: '아이 학습 계획 또는 10분 대화', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '자기 전 물건 3개만 제자리에 두고, 이사·인테리어 플래너도 여기서 차근차근 준비해 봐!', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '청소·정리·이사·인테리어 플래너', descEn: 'Home & move planner', tipKo: '매일 작게 정리하고, 이사·인테리어 체크리스트도 함께 모아두세요.', actKo: '물건 3개 제자리 두기 또는 플래너 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '자기 전 눈에 보이는 물건 3개만 제자리에 둬 봐! 나만의 청소·수납·인테리어 팁도 모아둘 수 있어.', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '청소·정리·수납·인테리어 살림 팁', descEn: 'Home & tidy tips', tipKo: '매일 작게 정리하고, 나만의 청소·수납·인테리어 팁을 모아두세요.', actKo: '물건 3개 제자리 두기', rewKo: '✦ 코인 + 🌱 씨앗' },
   { id: '3F', icon: '🐻', badge: 'badge_bear.png', roomImg: 'room_3f_health.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '아침 물 한 잔이나 계단 2~3층 오르기만 체크해도 💧 물방울을 2개나 줘! 모은 물방울로 화분과 옥상을 키워봐.', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기 · 계단 · 물과 밥 · 휴식', descEn: 'Walk, food & rest', tipKo: '몸이 가벼워야 하루가 편안해요. 아침 물 한 잔과 계단 오르기부터!', actKo: '물 한 잔 또는 계단·걷기 체크', rewKo: '💧 물방울 + ✦ 코인' },
   { id: '2F', icon: '🩷', badge: 'nav_mind.png', roomImg: 'room_2f_mind.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '기쁜 일도 속상한 마음도 우체통에 쏙 넣고, 목표·버킷리스트를 단계별 플래너로 키워봐!', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '우체통·생각정리·목표/버킷 플래너', descEn: 'Mailbox & goal planner', tipKo: '마음 우체통에 감정을 비우고, 목표·버킷리스트를 작은 단계로 쪼개보세요.', actKo: '편지 넣기 또는 목표 단계 체크', rewKo: '✦ 코인 + 💧 물방울' },
-  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '위에서 오늘 티켓·할 일·플래너를 가볍게 챙기고, 아래 우리 집 층을 눌러 들어가 봐!', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 일정 · 인생 플래너 · 선물', descEn: 'Home, calendar & planners', tipKo: '우리 집 전체를 한눈에 보고, 오늘 일정과 인생 플래너를 가볍게 챙겨요.', actKo: '하루 티켓 적고 상자 열기', rewKo: '🎁 꾸미기 아이템 선물 상자' },
+  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '위에서 오늘 티켓·할 일·플래너를 가볍게 챙기고, 아래 우리 집 층을 눌러 들어가 봐!', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 일정 · 플래너 · 선물', descEn: 'Home, calendar & planners', tipKo: '우리 집 전체를 한눈에 보고, 오늘 일정과 목표 플래너를 가볍게 챙겨요.', actKo: '하루 티켓 적고 선물 열기', rewKo: '🎁 꾸미기 아이템 선물' },
   { id: 'B1', icon: '🌙', badge: 'wx_night.png', roomImg: 'room_b1_night.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '오늘 하루도 참 애썼어. 따뜻한 한 줄 읽고 폰을 내려놓아 푹 쉬어가자!', accent: '#4F5D73', alwaysOn: true, ko: '밤 쉼터', en: 'Night Rest', descKo: '잠자기 전 쉼 · 폰 내려놓기 · 오늘의 한 줄', descEn: 'Bedtime & daily quote', tipKo: '조용한 밤, 좋은 글 한 줄 읽고 폰을 내려놓아 푹 쉬세요.', actKo: '정해둔 대로 폰 내려놓기', rewKo: '✦ 코인 + 💧 물방울' }
 ];
 export const FLOOR_MAP = Object.fromEntries(FLOORS.map(f => [f.id, f]));
@@ -62,34 +62,12 @@ export const HOBBY_LIST = [
   '보드게임', '게임', '야구·스포츠'
 ];
 
-export const LIFE_PLANNER_TEMPLATES = {
-  travel: {
-    id: 'travel', icon: '✈️', ko: '여행 플래너',
-    desc: '숙소·항공·동선·예산·준비물까지 차근차근',
-    steps: ['여행지·일정·인원 확정', '항공/교통·숙소 예약', '일차별 동선 & 맛집 리스트', '예산 한도 & 환전/결제 준비', '여권·상비약·짐 체크리스트']
-  },
-  wedding: {
-    id: 'wedding', icon: '💍', ko: '결혼 플래너',
-    desc: '예식장·스드메·예산·상견례·신혼 일정 관리',
-    steps: ['예산 범위 & 양가 협의', '상견례 & 예식장·날짜 확정', '스튜디오·드레스·메이크업 계약', '청첩장·하객 명단 정리', '본식 체크리스트 & 신혼여행 준비']
-  },
-  moving: {
-    id: 'moving', icon: '📦', ko: '이사·인테리어 플래너',
-    desc: '계약·시공·가구 배치·전입·입주 청소 정리',
-    steps: ['계약 일정 & 포장이사/용달 예약', '기존 짐 비우기·나눔·중고 정리', '도면·가구 실측 & 도배·시공 확정', '전입신고·공과금·인터넷 이전', '입주 청소 & 방별 짐 풀기']
-  },
-  business: {
-    id: 'business', icon: '🚀', ko: '사업 준비 플래너',
-    desc: '아이디어 검증·사업자/세무·초기 세팅·런칭',
-    steps: ['타깃 고객·핵심 상품/서비스 정의', '초기 비용·손익분기점 계산', '사업자등록·전용 통장·세무 세팅', '샘플·상세페이지·채널 오픈 준비', '첫 10명 피드백 & 개선 루프']
-  }
-};
-
+// 목표·버킷리스트 추천 씨앗 (여행 포함 4종)
 export const GOAL_BUCKET_TEMPLATES = [
   { id: 'gb_1', cat: '버킷리스트', title: '조용한 카페에서 책 한 권 완독하기', milestones: ['읽고 싶은 책 1권 고르기', '분위기 좋은 카페 2곳 저장', '주말 2시간 앉아 끝까지 읽기'] },
-  { id: 'gb_2', cat: '성장 목표', title: '시험·자격증 1회독 완주하기', milestones: ['과목·목차별 분량 나누기', '주 4일 고정 공부 시간 확보', '오답·3줄 요약 노트 완성'] },
-  { id: 'gb_3', cat: '여행 버킷', title: '사랑하는 사람들과 힐링 여행 떠나기', milestones: ['날짜·예산·여행지 정하기', '숙소·교통 예약 완료', '사진과 한 줄 기록 남기기'] },
-  { id: 'gb_4', cat: '공간 목표', title: '우리 집 가장 아늑한 휴식 코너 만들기', milestones: ['안 쓰는 물건 5개 비우기', '조명·러그·화분 조합 고르기', '저녁 15분 휴식 루틴 연결'] }
+  { id: 'gb_2', cat: '여행', title: '1박 2일 힐링 여행 떠나기', milestones: ['여행지·날짜·예산 정하기', '숙소·교통 예약 완료', '맛집·동선 정리 & 짐 챙기기'] },
+  { id: 'gb_3', cat: '성장 목표', title: '시험·자격증 1회독 완주하기', milestones: ['과목·목차별 분량 나누기', '주 4일 고정 공부 시간 확보', '오답·3줄 요약 노트 완성'] },
+  { id: 'gb_4', cat: '프로젝트', title: '우리 집 가장 아늑한 휴식 코너 만들기', milestones: ['안 쓰는 물건 5개 비우기', '조명·러그·화분 조합 고르기', '저녁 15분 휴식 루틴 연결'] }
 ];
 
 export const REFLECTION_CATS = [
@@ -488,7 +466,6 @@ export function buildPreset({
     customQuotes: [],
     customHobbies: [],
     studyPlans: [],
-    lifePlanners: [],
     goalPlanners: [],
     decor: {
       coins: 120, waterDrops: 4, seeds: 3, dailyEarnedCoins: 0, dailyCoinDate: '',
