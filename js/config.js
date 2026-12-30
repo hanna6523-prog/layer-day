@@ -13,10 +13,10 @@ export function setLangPref(code) {
 }
 
 export const FONT_OPTIONS = [
-  { id: 'dodum', ko: '포근한 고운돋움', desc: '동글고 따뜻한 추천 글씨체' },
+  { id: 'dodum', ko: '포근한 고운돋움', desc: '동글고 따뜻한 추천 돋움체' },
   { id: 'batang', ko: '따뜻한 고운바탕', desc: '단정한 책·일기 느낌 명조체' },
-  { id: 'gaegu', ko: '다정한 손글씨', desc: '귀엽고 몽글한 펜 글씨체' },
-  { id: 'default', ko: '깔끔한 기본체', desc: '선명한 기본 시스템 고딕체' }
+  { id: 'sunflower', ko: '산뜻한 해바라기체', desc: '깔끔하고 편안한 가독성 글씨체' },
+  { id: 'poor', ko: '귀여운 동화체', desc: '또박또박 읽히는 아기자기한 글씨체' }
 ];
 
 export const FLOOR_ORDER = ['RF', '8F', '5F', '7F', '9F', '4F', '3F', '2F', '1F', 'B1'];
