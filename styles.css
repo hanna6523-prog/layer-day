@@ -576,6 +576,108 @@ html[data-theme="light"][data-mood="night_cottage"] {
 html[data-theme="light"][data-mood="night_cottage"] .tower-outer-frame {
   background: linear-gradient(180deg, #E8E4DC 0%, #DCD6CA 100%);
 }
-/* === END OF styles.css v20 === */
+/* ===== v21: 로비 폭 확대 · 층 높이 축소 · 돌출 엘베 · 큰 층층이 · 높은 꾸미기 무대 · 슬림 하위설정 ===== */
+.tower-house-wrap {
+  width: 94% !important;
+  max-width: 640px !important;
+  margin: 6px auto 10px !important;
+}
 
-/* === END OF styles.css === */
+.full-tower-body {
+  grid-template-columns: 1fr 58px !important;
+  overflow: visible !important;
+}
+.full-tower-floors {
+  overflow: hidden;
+  border-bottom-left-radius: 15px;
+}
+.ft-row {
+  min-height: 98px !important;
+  padding: 7px 10px !important;
+}
+.ft-mini-props {
+  height: 64px !important;
+}
+.ft-pill {
+  padding: 5px 11px 5px 7px !important;
+  font-size: 0.86rem !important;
+}
+.ft-pill img {
+  width: 30px !important;
+  height: 30px !important;
+}
+.ft-pill .ft-emo {
+  font-size: 1.28rem !important;
+}
+
+/* 엘리베이터 통로에서 엘베 이미지가 시원하게 돌출되도록 확대 */
+.ft-shaft {
+  overflow: visible !important;
+  border-bottom-right-radius: 15px;
+}
+.mt-cab-float {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+  width: 84px !important;
+  height: 88px !important;
+  opacity: 1 !important;
+  z-index: 2 !important;
+  filter: drop-shadow(0 4px 8px rgba(47, 41, 35, 0.28));
+}
+.elev-rail-btn {
+  z-index: 3 !important;
+}
+
+/* 층층이 마스코트 확대 */
+.cheung-floater {
+  width: 96px !important;
+  height: 96px !important;
+}
+.cheung-floater .mascot-fb {
+  font-size: 3rem !important;
+}
+.mascot-pop {
+  width: 96px !important;
+  height: 96px !important;
+}
+
+/* 방 꾸미기 배경 높이 확대 */
+.iso-stage {
+  aspect-ratio: 16 / 10 !important;
+  min-height: 260px !important;
+  max-height: 410px !important;
+}
+
+/* 설정 하위 옵션(2F 말씀·기도, 아이방 인원 수) 컴팩트 높이 통일 */
+.sub-setting-row {
+  padding: 6px 10px !important;
+  min-height: 42px;
+  gap: 6px !important;
+}
+.sub-setting-row .row-title {
+  font-size: 0.88rem !important;
+}
+
+/* 우편함 층별 분석 카드 */
+.rep-floor-row {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rep-floor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rep-floor-detail {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.42;
+}
+/* === END OF styles.css v21 === */
