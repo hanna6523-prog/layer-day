@@ -4,14 +4,14 @@ import {
   makeDefaultRoom, petTypeObj, plantTypeObj, roofItemObj
 } from './config.js';
 import {
-  buyDecorItem, clearRoomDecor, esc, feedRoofBirds, genId, getUnlockStats, getUnlockStatus,
-  hasAffordableShopItem, isFloorEnabled, playDing, saveConfig, store, waterPlant
+  buyDecorItem, clearRoomDecor, displayFloorNum, esc, feedRoofBirds, genId, getUnlockStats,
+  getUnlockStatus, hasAffordableShopItem, isFloorEnabled, playDing, saveConfig, store, waterPlant
 } from './store.js';
 
 const STRIP_PLANTS = new Set(['monstera']);
 const plantCropCache = new Map();
 
-// ===== 물 주기 / 새 모이 전용 효과음 =====
+// ===== 물 주기 / 새 모이 효과음 =====
 export function playWaterSound() {
   if (!store.config.soundOn) return;
   try {
@@ -140,7 +140,7 @@ export function spawnStageFx(kind) {
   setTimeout(() => layer.remove(), 1700);
 }
 
-// ===== 화분 스프라이트 정밀 캔버스 자르기 (잘림·옆 잎 침범 해결!) =====
+// ===== 화분 스프라이트 정밀 크롭 =====
 function cropPlantStage(img, idx, forceStrip) {
   const nw = img.naturalWidth || 0;
   const nh = img.naturalHeight || 0;
@@ -152,13 +152,11 @@ function cropPlantStage(img, idx, forceStrip) {
   const row = Math.floor(idx / cols);
   const cw = Math.floor(nw / cols);
   const ch = Math.floor(nh / rows);
-  const sx = col * cw;
-  const sy = row * ch;
 
   const tmp = document.createElement('canvas');
   tmp.width = cw; tmp.height = ch;
   const tctx = tmp.getContext('2d');
-  tctx.drawImage(img, sx, sy, cw, ch, 0, 0, cw, ch);
+  tctx.drawImage(img, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
 
   const imgData = tctx.getImageData(0, 0, cw, ch);
   const d = imgData.data;
@@ -170,8 +168,7 @@ function cropPlantStage(img, idx, forceStrip) {
     for (let x = padX; x < cw - padX; x++) {
       const i = (y * cw + x) * 4;
       const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
-      const isBg = a < 24 || (r > 246 && g > 246 && b > 246);
-      if (isBg) {
+      if (a < 24 || (r > 246 && g > 246 && b > 246)) {
         d[i + 3] = 0;
       } else {
         if (x < minX) minX = x;
@@ -230,10 +227,7 @@ export function hydratePlantSprites(root = document) {
       }
     };
 
-    if (plantCropCache.has(key)) {
-      setImg(plantCropCache.get(key));
-      return;
-    }
+    if (plantCropCache.has(key)) { setImg(plantCropCache.get(key)); return; }
 
     const loadSrc = (fname, isRetry) => {
       const probe = new Image();
@@ -241,11 +235,7 @@ export function hydratePlantSprites(root = document) {
       probe.onload = () => {
         try {
           const cropped = cropPlantStage(probe, idx, forceStrip);
-          if (cropped) {
-            plantCropCache.set(key, cropped);
-            setImg(cropped);
-            return;
-          }
+          if (cropped) { plantCropCache.set(key, cropped); setImg(cropped); return; }
         } catch {}
         setFallbackCss(ASSET_BASE + fname);
       };
@@ -301,9 +291,9 @@ function decorTutorialHtml() {
         <b>💡 방·옥상 꾸미기 3단계 안내</b>
         <button class="btn btn-soft btn-sm" data-toggle-decor-tut="1" type="button" style="padding:3px 8px;">접기</button>
       </div>
-      <div>1) 아래 <b>[내 아이템함]</b>에서 아이템을 눌러 놓아보세요. 새 아이템은 <b>[상점]</b>에서 열 수 있어요.</div>
-      <div>2) 놓인 아이템을 <b>손가락으로 끌어 자유 이동</b>하고, 톡 누르면 <b>크기 · 기울기(↺/↻) · 반전 · 앞뒤</b>를 조절해요. <i>(빈 배경을 위아래로 밀면 화면 스크롤!)</i></div>
-      <div>3) <b>🔒 잠긴 아이템</b>은 습관 체크·물 주기·불 켜진 날을 채우거나 <b>1F 선물 상자</b>에서 깜짝 획득할 수 있어요.</div>
+      <div>1) 아래 <b>[내 아이템함]</b>에서 보유한 아이템을 눌러 방에 놓아보세요.</div>
+      <div>2) 놓인 아이템을 <b>손가락으로 끌어 자유 이동</b>하고, 톡 누르면 <b>크기 · 기울기(↺/↻) · 반전 · 앞뒤</b>를 조절해요.</div>
+      <div>3) 새 아이템은 아이템함 안의 <b>[🏪 상점 열기]</b>에서 별빛 코인으로 열 수 있어요!</div>
     </div>`;
 }
 
@@ -333,26 +323,120 @@ function renderItemCard(it, kind, fid, owned, placedCount, stats, inShop) {
     <div class="item-card ${owned ? 'owned' : ''} ${locked ? 'locked' : ''} ${inShop && canAfford ? 'buy-ready' : ''}">
       ${locked ? `<span class="lock-badge">🔒 잠김</span>` : ''}
       <div class="item-thumb"><img src="${ASSET_BASE}${it.file}" alt="${esc(it.ko)}" loading="lazy" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.3rem>${it.icon}</span>';" /></div>
-      <div class="row-title" style="font-size:0.84rem;">${esc(it.ko)}</div>
+      <div class="row-title" style="font-size:0.86rem;">${esc(it.ko)}</div>
       ${btnHtml}
     </div>`;
 }
 
-function renderDrawerTabsHtml(activeTab, ownedCount) {
-  const shopReady = hasAffordableShopItem();
-  return `
-    <div class="drawer-tabs">
-      <button class="drawer-tab-btn ${activeTab === 'bag' ? 'active' : ''}" data-drawer-tab="bag" type="button">
-        <img src="${ASSET_BASE}icon_itembox.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-        <span class="emo-fb">🧰</span>
-        <span>내 아이템함 (${ownedCount})</span>
+// ===== 전용 상점 모달 (최소 표시 4개 + 더 보기 · 잠긴 아이템 접힘/펼침) =====
+export function openShopModal(ctx, mode, onRerender, toast) {
+  const modal = document.getElementById('shopModal');
+  const body = document.getElementById('shopBody');
+  const titleEl = document.getElementById('shopModalTitle');
+  if (!modal || !body) return;
+
+  let shopMode = mode || (ctx.decorFloor === 'RF' ? 'roof' : 'indoor');
+  let cat = 'all';
+  let season = getCurrentSeason();
+  let showAllOpen = false;
+  let showLocked = false;
+
+  function draw() {
+    const stats = getUnlockStats();
+    const coins = store.decor.coins || 0;
+    titleEl.textContent = `🏪 꾸미기 상점 (✦ ${coins})`;
+
+    const modeTabs = `
+      <div class="seg">
+        <button class="seg-btn ${shopMode === 'indoor' ? 'active' : ''}" data-smode="indoor" type="button">🛋️ 실내 아이템</button>
+        <button class="seg-btn ${shopMode === 'pet' ? 'active' : ''}" data-smode="pet" type="button">🐾 반려동물</button>
+        <button class="seg-btn ${shopMode === 'roof' ? 'active' : ''}" data-smode="roof" type="button">🌻 옥상 정원</button>
+      </div>`;
+
+    let openList = [];
+    let lockedList = [];
+    let kind = 'item';
+    let filterHtml = '';
+
+    if (shopMode === 'roof') {
+      kind = 'roof';
+      openList = ROOF_ITEMS.filter(it => !store.decor.unlockedRoof.includes(it.id) && getUnlockStatus(it, stats).unlocked);
+      lockedList = ROOF_ITEMS.filter(it => !store.decor.unlockedRoof.includes(it.id) && !getUnlockStatus(it, stats).unlocked);
+    } else if (shopMode === 'pet') {
+      kind = 'pet';
+      openList = PET_TYPES.filter(p => !store.decor.unlockedPets.includes(p.id) && getUnlockStatus(p, stats).unlocked);
+      lockedList = PET_TYPES.filter(p => !store.decor.unlockedPets.includes(p.id) && !getUnlockStatus(p, stats).unlocked);
+    } else {
+      kind = 'item';
+      const fFn = (it) => (cat === 'all' || it.zone === cat) && (season === 'all' || it.season === season || it.season === 'all');
+      openList = DECOR_ITEMS.filter(it => !store.decor.unlockedItems.includes(it.id) && getUnlockStatus(it, stats).unlocked && fFn(it));
+      lockedList = DECOR_ITEMS.filter(it => !store.decor.unlockedItems.includes(it.id) && !getUnlockStatus(it, stats).unlocked && fFn(it));
+      filterHtml = `
+        <div class="chip-bar">
+          ${DECOR_CATS.map(c => `<button class="chip ${cat === c.id ? 'active' : ''}" data-scat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
+        </div>
+        <div class="chip-bar">
+          ${SEASONS.map(s => `<button class="chip ${season === s.id ? 'active' : ''}" data-sseason="${s.id}" type="button">${s.icon} ${s.ko}</button>`).join('')}
+        </div>`;
+    }
+
+    const visibleOpen = showAllOpen ? openList : openList.slice(0, 4);
+    const hiddenOpenCnt = Math.max(0, openList.length - visibleOpen.length);
+
+    body.innerHTML = `
+      ${modeTabs}
+      ${filterHtml}
+      <div class="shop-sec-head">
+        <span>✨ 지금 열 수 있는 아이템</span>
+        <span>${openList.length}종</span>
+      </div>
+      <div class="catalog-grid">
+        ${visibleOpen.length
+          ? visibleOpen.map(it => renderItemCard(it, kind, ctx.decorFloor || '2F', false, 0, stats, true)).join('')
+          : `<div class="empty" style="grid-column:1/-1;">지금 열 수 있는 아이템을 모두 모았어요!</div>`}
+      </div>
+      ${openList.length > 4 ? `
+        <button class="expand-toggle-btn" id="shopExpandOpenBtn" type="button">
+          ${showAllOpen ? '▲ 간단히 보기 (4개만)' : `▼ 나머지 아이템 더 보기 (+${hiddenOpenCnt}종)`}
+        </button>` : ''}
+
+      <button class="lock-toggle-btn" id="shopToggleLockedBtn" type="button">
+        <span>🔒 잠긴 아이템 (${lockedList.length}종) · 조건 채우면 열려요</span>
+        <span>${showLocked ? '▲ 접기' : '▼ 보기'}</span>
       </button>
-      <button class="drawer-tab-btn ${activeTab === 'shop' ? 'active' : ''} ${shopReady && activeTab !== 'shop' ? 'sparkle-btn' : ''}" data-drawer-tab="shop" type="button">
-        <img src="${ASSET_BASE}icon_shop.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-        <span class="emo-fb">🏪</span>
-        <span>상점 ${shopReady ? '<span class="tab-dot"></span>' : ''}</span>
-      </button>
-    </div>`;
+      ${showLocked ? `
+        <div class="catalog-grid">
+          ${lockedList.length
+            ? lockedList.map(it => renderItemCard(it, kind, ctx.decorFloor || '2F', false, 0, stats, true)).join('')
+            : `<div class="empty" style="grid-column:1/-1;">모든 아이템의 잠금이 풀렸어요!</div>`}
+        </div>` : ''}
+    `;
+
+    body.querySelectorAll('[data-smode]').forEach(b => b.onclick = () => { shopMode = b.dataset.smode; showAllOpen = false; showLocked = false; draw(); });
+    body.querySelectorAll('[data-scat]').forEach(b => b.onclick = () => { cat = b.dataset.scat; showAllOpen = false; draw(); });
+    body.querySelectorAll('[data-sseason]').forEach(b => b.onclick = () => { season = b.dataset.sseason; showAllOpen = false; draw(); });
+    body.querySelector('#shopExpandOpenBtn')?.addEventListener('click', () => { showAllOpen = !showAllOpen; draw(); });
+    body.querySelector('#shopToggleLockedBtn')?.addEventListener('click', () => { showLocked = !showLocked; draw(); });
+    body.querySelectorAll('[data-locked-info]').forEach(b => b.onclick = () => {
+      toast(`🔒 ${b.dataset.lockedInfo} 달성(또는 1F 선물 상자)으로 열려요!`);
+    });
+    body.querySelectorAll('[data-buy-item]').forEach(b => b.onclick = () => {
+      const [k, id] = b.dataset.buyItem.split(':');
+      const res = buyDecorItem(k, id);
+      if (res.ok) {
+        toast('새 아이템을 열었어요! 아래 [내 아이템함]에 담겼어요 ✦');
+        onRerender();
+        draw();
+      } else if (res.reason === 'locked') {
+        toast(`🔒 ${res.req}을 먼저 달성해 주세요!`);
+      } else {
+        toast('별빛 코인이 조금 부족해요. 습관을 체크해 모아보세요!');
+      }
+    });
+  }
+
+  draw();
+  modal.classList.add('open');
 }
 
 export function renderDecorView(ctx, { isFloorMode = false } = {}) {
@@ -360,18 +444,19 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   const fid = isFloorMode ? 'RF' : (enabled.includes(ctx.decorFloor) ? ctx.decorFloor : '2F');
   if (!isFloorMode) ctx.decorFloor = fid;
   const isRoof = fid === 'RF';
-  const drawerTab = ctx.decorDrawerTab || 'bag';
 
   const floorChips = enabled.map(id => {
     const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
+    const dNum = displayFloorNum(id);
     const attr = isFloorMode ? `data-go-floor="${id}"` : `data-decor-floor="${id}"`;
-    return `<button class="chip ${id === fid ? 'active' : ''}" ${attr} type="button">${id} ${esc(lbl.name)}</button>`;
+    return `<button class="chip ${id === fid ? 'active' : ''}" ${attr} type="button">${dNum} ${esc(lbl.name)}</button>`;
   }).join('');
 
   const room = getRoom(fid);
   const stats = getUnlockStats();
   const selObj = room.placed.find(o => o.id === ctx.selectedObjId) || null;
   const selMeta = selObj ? getObjMeta(selObj, fid) : null;
+  const shopReady = hasAffordableShopItem();
 
   const placedHtml = room.placed.map(obj => {
     const meta = getObjMeta(obj, fid);
@@ -412,33 +497,28 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   const waterReady = (store.decor.waterDrops || 0) > 0;
   const seedReady = (store.decor.seeds || 0) > 0;
 
+  const backBarHtml = isFloorMode ? '' : `
+    <div class="decor-back-bar">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" data-back-lobby="1" type="button">🏠 로비 첫 화면으로</button>
+        ${ctx.prevFloor && ctx.prevFloor !== '1F' && isFloorEnabled(ctx.prevFloor)
+          ? `<button class="btn btn-soft btn-sm" data-go-floor="${ctx.prevFloor}" type="button">← ${displayFloorNum(ctx.prevFloor)} ${esc(floorLabel(ctx.prevFloor, ctx.lang, store.config.devotionOn).name)}으로</button>`
+          : ''}
+      </div>
+      <span class="pill pill-accent">방 꾸미기 중</span>
+    </div>`;
+
   // ===== RF 옥상 정원 =====
   if (isRoof) {
     const rf = store.decor.rooftop || { water: 0, birdVisits: 0 };
     const useHeroBg = room.bgMode === 'hero';
     const bgFile = useHeroBg ? 'room_rf_rooftop.png' : 'roof_bg.png';
     const ownedRoof = ROOF_ITEMS.filter(it => store.decor.unlockedRoof.includes(it.id));
-    const openShopRoof = ROOF_ITEMS.filter(it => !store.decor.unlockedRoof.includes(it.id) && getUnlockStatus(it, stats).unlocked);
-    const lockedRoof = ROOF_ITEMS.filter(it => !store.decor.unlockedRoof.includes(it.id) && !getUnlockStatus(it, stats).unlocked);
-
-    const drawerBody = drawerTab === 'bag'
-      ? `<div class="catalog-grid">
-          ${ownedRoof.length ? ownedRoof.map(it => {
-            const cnt = room.placed.filter(o => o.kind === 'roof' && o.itemId === it.id).length;
-            return renderItemCard(it, 'roof', 'RF', true, cnt, stats, false);
-          }).join('') : `<div class="empty" style="grid-column:1/-1;">보유한 정원 아이템이 없어요. <b>[상점]</b>에서 열어보세요!</div>`}
-         </div>`
-      : `
-        <div class="shop-sec-head"><span>✨ 지금 열 수 있는 아이템</span><span>${openShopRoof.length}종</span></div>
-        <div class="catalog-grid">
-          ${openShopRoof.length ? openShopRoof.map(it => renderItemCard(it, 'roof', 'RF', false, 0, stats, true)).join('') : `<div class="empty" style="grid-column:1/-1;">지금 열 수 있는 정원 아이템을 모두 모았어요!</div>`}
-        </div>
-        <div class="shop-sec-head"><span>🔒 잠긴 아이템</span><span>${lockedRoof.length}종</span></div>
-        <div class="catalog-grid">
-          ${lockedRoof.length ? lockedRoof.map(it => renderItemCard(it, 'roof', 'RF', false, 0, stats, true)).join('') : `<div class="empty" style="grid-column:1/-1;">모든 정원 아이템 잠금이 풀렸어요!</div>`}
-        </div>`;
+    const visRoof = ctx.bagExpanded ? ownedRoof : ownedRoof.slice(0, 4);
+    const hideRoofCnt = Math.max(0, ownedRoof.length - visRoof.length);
 
     return `
+      ${backBarHtml}
       <section class="card">
         <div class="card-head">
           <div class="card-title">🌻 RF 옥상 정원</div>
@@ -458,84 +538,80 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         </div>
         ${toolbarHtml}
 
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <span class="row-sub">💧 누적 물 주기 <b>${rf.water || 0}회</b> · 🐦 놀러 온 새 친구 <b>${rf.birdVisits || 0}회</b></span>
           <button class="btn btn-danger btn-sm" data-clear-room="RF" type="button">🧹 정원 비우기</button>
         </div>
+      </section>
 
-        ${renderDrawerTabsHtml(drawerTab, ownedRoof.length)}
-        ${drawerBody}
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <img class="title-ico" src="${ASSET_BASE}icon_itembox.png" alt="" onerror="this.style.display='none';" />
+            내 정원 아이템함 (${ownedRoof.length})
+          </div>
+          <button class="shop-launch-btn ${shopReady ? 'sparkle-btn' : ''}" data-open-shop="roof" type="button">
+            <img src="${ASSET_BASE}icon_shop.png" alt="" onerror="this.style.display='none';" />
+            <span>상점 열기</span>
+          </button>
+        </div>
+        <div class="catalog-grid">
+          ${visRoof.length ? visRoof.map(it => {
+            const cnt = room.placed.filter(o => o.kind === 'roof' && o.itemId === it.id).length;
+            return renderItemCard(it, 'roof', 'RF', true, cnt, stats, false);
+          }).join('') : `<div class="empty" style="grid-column:1/-1;">보유한 정원 아이템이 없어요. 상점에서 열어보세요!</div>`}
+        </div>
+        ${ownedRoof.length > 4 ? `
+          <button class="expand-toggle-btn" data-toggle-bag-expand="1" type="button">
+            ${ctx.bagExpanded ? '▲ 간단히 보기 (4개만)' : `▼ 내 정원 아이템 모두 보기 (+${hideRoofCnt}개)`}
+          </button>` : ''}
+        <button class="shop-launch-card" data-open-shop="roof" type="button">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="${ASSET_BASE}icon_shop.png" alt="" onerror="this.style.display='none';" />
+            <div>
+              <div class="row-title">🏪 옥상 정원 상점 들어가기</div>
+              <div class="row-sub">새 정원 아이템을 열거나 🔒 잠긴 아이템 조건을 확인해요</div>
+            </div>
+          </div>
+          <span class="pill pill-amber">열기 →</span>
+        </button>
       </section>`;
   }
 
   // ===== 실내 방 (와이드 16:9 풀 화면) =====
   const moodId = room.mood || store.config.houseMood || 'french_wood';
   const mood = HOUSE_MOODS.find(m => m.id === moodId) || HOUSE_MOODS[0];
-  const darkWall = mood.id === 'night_cottage' && room.bgMode !== 'hero';
   const fMeta = FLOOR_MAP[fid];
-  const useHeroBg = room.bgMode === 'hero' && Boolean(fMeta?.roomImg);
-  const stageBgSrc = useHeroBg ? fMeta.roomImg : 'room_bg_wide.png';
+  const bgMode = room.bgMode || 'wide';
+  const useHeroBg = (bgMode === 'hero' && Boolean(fMeta?.roomImg)) || (bgMode === 'alt' && Boolean(fMeta?.altRoomImg));
+  const stageBgSrc = bgMode === 'alt' && fMeta?.altRoomImg
+    ? fMeta.altRoomImg
+    : (bgMode === 'hero' && fMeta?.roomImg ? fMeta.roomImg : 'room_bg_wide.png');
+  const bgBtnLabel = bgMode === 'wide'
+    ? '🖼️ 완성 방 보기'
+    : (bgMode === 'hero' && fMeta?.altRoomImg ? '💻 서재 예시 보기' : '🪵 빈 방 꾸미기');
+  const darkWall = mood.id === 'night_cottage' && !useHeroBg;
+
   const selCat = ctx.decorCat || 'all';
-  const selSeason = ctx.decorSeason || getCurrentSeason();
+  const selSeason = ctx.decorSeason || 'all';
   const plant = store.decor.plants[fid] || { type: 'monstera', water: 0 };
   const plantSt = getPlantStage(plant.water);
   const hasPlantInRoom = room.placed.some(o => o.kind === 'plant');
 
   const filterFn = (it) => (selCat === 'all' || it.zone === selCat) && (selSeason === 'all' || it.season === selSeason || it.season === 'all');
-  const ownedAllCount = store.decor.unlockedItems.length + store.decor.unlockedPets.length;
   const ownedItems = DECOR_ITEMS.filter(it => store.decor.unlockedItems.includes(it.id) && filterFn(it));
-  const openShopItems = DECOR_ITEMS.filter(it => !store.decor.unlockedItems.includes(it.id) && getUnlockStatus(it, stats).unlocked && filterFn(it));
-  const lockedItems = DECOR_ITEMS.filter(it => !store.decor.unlockedItems.includes(it.id) && !getUnlockStatus(it, stats).unlocked && filterFn(it));
-
+  const visItems = ctx.bagExpanded ? ownedItems : ownedItems.slice(0, 4);
+  const hideItemCnt = Math.max(0, ownedItems.length - visItems.length);
   const ownedPets = PET_TYPES.filter(p => store.decor.unlockedPets.includes(p.id));
-  const openShopPets = PET_TYPES.filter(p => !store.decor.unlockedPets.includes(p.id) && getUnlockStatus(p, stats).unlocked);
-  const lockedPets = PET_TYPES.filter(p => !store.decor.unlockedPets.includes(p.id) && !getUnlockStatus(p, stats).unlocked);
-
-  const filterBarsHtml = `
-    <div class="chip-bar" style="margin-bottom:6px;">
-      ${DECOR_CATS.map(c => `<button class="chip ${selCat === c.id ? 'active' : ''}" data-decor-cat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
-    </div>
-    <div class="chip-bar" style="margin-bottom:10px;">
-      ${SEASONS.map(s => `<button class="chip ${selSeason === s.id ? 'active' : ''}" data-decor-season="${s.id}" type="button">${s.icon} ${s.ko}</button>`).join('')}
-    </div>`;
-
-  const drawerBody = drawerTab === 'bag'
-    ? `
-      ${filterBarsHtml}
-      <div class="catalog-grid">
-        ${ownedItems.length ? ownedItems.map(it => {
-          const cnt = room.placed.filter(o => o.kind === 'item' && o.itemId === it.id).length;
-          return renderItemCard(it, 'item', fid, true, cnt, stats, false);
-        }).join('') : `<div class="empty" style="grid-column:1/-1;">이 분류에 보유한 아이템이 없어요. <b>[상점]</b>에서 새 아이템을 열어보세요!</div>`}
-      </div>
-      <div class="shop-sec-head"><span>🐾 내 반려동물 · 화분</span><span>${ownedPets.length}마리</span></div>
-      <div class="catalog-grid">
-        ${ownedPets.map(p => {
-          const placed = room.placed.some(o => o.kind === 'pet' && o.itemId === p.id) ? 1 : 0;
-          return renderItemCard(p, 'pet', fid, true, placed, stats, false);
-        }).join('')}
-      </div>`
-    : `
-      ${filterBarsHtml}
-      <div class="shop-sec-head"><span>✨ 지금 열 수 있는 아이템</span><span>${openShopItems.length + openShopPets.length}종</span></div>
-      <div class="catalog-grid">
-        ${openShopItems.map(it => renderItemCard(it, 'item', fid, false, 0, stats, true)).join('')}
-        ${selCat === 'all' ? openShopPets.map(p => renderItemCard(p, 'pet', fid, false, 0, stats, true)).join('') : ''}
-        ${(!openShopItems.length && (selCat !== 'all' || !openShopPets.length)) ? `<div class="empty" style="grid-column:1/-1;">조건에 맞는 구매 가능 아이템이 없어요!</div>` : ''}
-      </div>
-      <div class="shop-sec-head"><span>🔒 잠긴 아이템 (습관·날짜 달성 시 열림)</span><span>${lockedItems.length + lockedPets.length}종</span></div>
-      <div class="catalog-grid">
-        ${lockedItems.map(it => renderItemCard(it, 'item', fid, false, 0, stats, true)).join('')}
-        ${selCat === 'all' ? lockedPets.map(p => renderItemCard(p, 'pet', fid, false, 0, stats, true)).join('') : ''}
-        ${(!lockedItems.length && (selCat !== 'all' || !lockedPets.length)) ? `<div class="empty" style="grid-column:1/-1;">모든 아이템 잠금이 풀렸어요!</div>` : ''}
-      </div>`;
+  const dNum = displayFloorNum(fid);
 
   return `
+    ${backBarHtml}
     <section class="card">
       <div class="card-head">
-        <div class="card-title">🛋️ 방 꾸미기 · ${fid} ${esc(floorLabel(fid, ctx.lang, store.config.devotionOn).name)}</div>
+        <div class="card-title">🛋️ ${dNum} ${esc(floorLabel(fid, ctx.lang, store.config.devotionOn).name)} 꾸미기</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
-          ${fMeta?.roomImg ? `<button class="btn btn-soft btn-sm" data-toggle-bgmode="${fid}" type="button">${useHeroBg ? '🪵 빈 방 꾸미기' : '🖼️ 완성 방 보기'}</button>` : ''}
+          ${fMeta?.roomImg ? `<button class="btn btn-soft btn-sm" data-toggle-bgmode="${fid}" type="button">${bgBtnLabel}</button>` : ''}
           <button class="btn btn-soft btn-sm" data-auto-decor="${fid}" type="button">✨ 추천 배치</button>
           <button class="btn btn-soft btn-sm" data-season-preset="${fid}" type="button">${SEASONS.find(s => s.id === getCurrentSeason())?.icon || '✨'} 계절 맞춤</button>
           <button class="btn btn-danger btn-sm" data-clear-room="${fid}" type="button">🧹 비우기</button>
@@ -552,9 +628,6 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         ${emptyCueHtml}
       </div>
       ${toolbarHtml}
-
-      ${renderDrawerTabsHtml(drawerTab, ownedAllCount)}
-      ${drawerBody}
     </section>
 
     <section class="card">
@@ -580,10 +653,64 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         </div>
       </div>
     </section>
+
+    <!-- 맨 아래: 내가 가진 아이템만 깔끔히 정리된 [내 아이템함] + 여기서 [상점] 들어가기 -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <img class="title-ico" src="${ASSET_BASE}icon_itembox.png" alt="" onerror="this.style.display='none';" />
+          내 아이템함 (보유 ${store.decor.unlockedItems.length + ownedPets.length}개)
+        </div>
+        <button class="shop-launch-btn ${shopReady ? 'sparkle-btn' : ''}" data-open-shop="indoor" type="button">
+          <img src="${ASSET_BASE}icon_shop.png" alt="" onerror="this.style.display='none';" />
+          <span>상점 열기</span>
+        </button>
+      </div>
+
+      <div class="chip-bar" style="margin-bottom:6px;">
+        ${DECOR_CATS.map(c => `<button class="chip ${selCat === c.id ? 'active' : ''}" data-decor-cat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
+      </div>
+      <div class="chip-bar" style="margin-bottom:10px;">
+        ${SEASONS.map(s => `<button class="chip ${selSeason === s.id ? 'active' : ''}" data-decor-season="${s.id}" type="button">${s.icon} ${s.ko}</button>`).join('')}
+      </div>
+
+      <div class="catalog-grid">
+        ${visItems.length ? visItems.map(it => {
+          const cnt = room.placed.filter(o => o.kind === 'item' && o.itemId === it.id).length;
+          return renderItemCard(it, 'item', fid, true, cnt, stats, false);
+        }).join('') : `<div class="empty" style="grid-column:1/-1;">이 분류에 보유한 아이템이 없어요. 아래 [상점]에서 열어보세요!</div>`}
+      </div>
+      ${ownedItems.length > 4 ? `
+        <button class="expand-toggle-btn" data-toggle-bag-expand="1" type="button">
+          ${ctx.bagExpanded ? '▲ 간단히 보기 (4개만)' : `▼ 내 아이템 모두 보기 (+${hideItemCnt}개)`}
+        </button>` : ''}
+
+      <div class="shop-sec-head" style="margin-top:12px;">
+        <span>🐾 내 반려동물 (${ownedPets.length})</span>
+        <button class="btn btn-soft btn-sm" data-open-shop="pet" type="button">더 입양하기 →</button>
+      </div>
+      <div class="catalog-grid">
+        ${ownedPets.map(p => {
+          const placed = room.placed.some(o => o.kind === 'pet' && o.itemId === p.id) ? 1 : 0;
+          return renderItemCard(p, 'pet', fid, true, placed, stats, false);
+        }).join('')}
+      </div>
+
+      <button class="shop-launch-card" data-open-shop="indoor" type="button">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="${ASSET_BASE}icon_shop.png" alt="" onerror="this.style.display='none';" />
+          <div>
+            <div class="row-title">🏪 꾸미기 상점 들어가기</div>
+            <div class="row-sub">보유 코인 ✦ ${store.decor.coins || 0} · 새 아이템 열기 & 🔒 잠긴 아이템 보기</div>
+          </div>
+        </div>
+        <span class="pill pill-amber">열기 →</span>
+      </button>
+    </section>
   `;
 }
 
-// 터치/마우스 자유 드래그 (빈 배경 스크롤 완전 허용, 아이템만 드래그)
+// 터치/마우스 자유 드래그 (빈 배경 스크롤 완전 허용)
 export function bindDecorDrag(root, ctx, rerender, toast) {
   const stage = root.querySelector('.iso-stage[data-stage-floor]');
   if (!stage) return;
@@ -643,17 +770,23 @@ export function bindDecorDrag(root, ctx, rerender, toast) {
 }
 
 export function handleDecorAction(e, ctx, rerender, toast) {
-  const t = e.target.closest('[data-decor-floor],[data-drawer-tab],[data-decor-cat],[data-decor-season],[data-add-item],[data-add-roof],[data-add-plant],[data-obj-op],[data-buy-item],[data-locked-info],[data-water-plant],[data-feed-birds],[data-toggle-pet],[data-auto-decor],[data-season-preset],[data-clear-room],[data-toggle-bgmode],[data-toggle-decor-tut]');
+  const t = e.target.closest('[data-decor-floor],[data-toggle-bag-expand],[data-open-shop],[data-decor-cat],[data-decor-season],[data-add-item],[data-add-roof],[data-add-plant],[data-obj-op],[data-water-plant],[data-feed-birds],[data-toggle-pet],[data-auto-decor],[data-season-preset],[data-clear-room],[data-toggle-bgmode],[data-toggle-decor-tut]');
   if (!t) return false;
 
-  if (t.dataset.decorFloor) { ctx.decorFloor = t.dataset.decorFloor; ctx.selectedObjId = ''; rerender(); return true; }
-  if (t.dataset.drawerTab) { ctx.decorDrawerTab = t.dataset.drawerTab; rerender(); return true; }
-  if (t.dataset.decorCat) { ctx.decorCat = t.dataset.decorCat; rerender(); return true; }
-  if (t.dataset.decorSeason) { ctx.decorSeason = t.dataset.decorSeason; rerender(); return true; }
+  if (t.dataset.decorFloor) { ctx.decorFloor = t.dataset.decorFloor; ctx.selectedObjId = ''; ctx.bagExpanded = false; rerender(); return true; }
+  if (t.dataset.toggleBagExpand) { ctx.bagExpanded = !ctx.bagExpanded; rerender(); return true; }
+  if (t.dataset.openShop) { openShopModal(ctx, t.dataset.openShop, rerender, toast); return true; }
+  if (t.dataset.decorCat) { ctx.decorCat = t.dataset.decorCat; ctx.bagExpanded = false; rerender(); return true; }
+  if (t.dataset.decorSeason) { ctx.decorSeason = t.dataset.decorSeason; ctx.bagExpanded = false; rerender(); return true; }
   if (t.dataset.toggleDecorTut) { store.config.showDecorTut = store.config.showDecorTut === false; saveConfig(); rerender(); return true; }
+
   if (t.dataset.toggleBgmode) {
-    const room = getRoom(t.dataset.toggleBgmode);
-    room.bgMode = room.bgMode === 'hero' ? 'wide' : 'hero';
+    const fid = t.dataset.toggleBgmode;
+    const room = getRoom(fid);
+    const hasAlt = Boolean(FLOOR_MAP[fid]?.altRoomImg);
+    if (room.bgMode === 'wide' || !room.bgMode) room.bgMode = 'hero';
+    else if (room.bgMode === 'hero' && hasAlt) room.bgMode = 'alt';
+    else room.bgMode = 'wide';
     saveConfig({ immediate: true }); rerender(); return true;
   }
 
@@ -731,23 +864,9 @@ export function handleDecorAction(e, ctx, rerender, toast) {
 
   if (t.dataset.clearRoom) {
     const fid = t.dataset.clearRoom;
-    if (confirm(`${fid} 공간에 놓인 아이템을 모두 치울까요?`)) {
+    if (confirm(`${displayFloorNum(fid)} 공간에 놓인 아이템을 모두 치울까요?`)) {
       clearRoomDecor(fid); ctx.selectedObjId = ''; toast('깨끗하게 비웠어요!'); rerender();
     }
-    return true;
-  }
-
-  if (t.dataset.lockedInfo) {
-    toast(`🔒 ${t.dataset.lockedInfo} 달성(또는 1F 선물 상자)으로 열려요!`);
-    return true;
-  }
-
-  if (t.dataset.buyItem) {
-    const [kind, id] = t.dataset.buyItem.split(':');
-    const res = buyDecorItem(kind, id);
-    if (res.ok) { toast('새 아이템을 열었어요! [내 아이템함]에 담겼어요 ✦'); ctx.decorDrawerTab = 'bag'; rerender(); }
-    else if (res.reason === 'locked') toast(`🔒 ${res.req}을 먼저 달성해 주세요!`);
-    else toast('별빛 코인이 조금 부족해요. 습관을 체크해 모아보세요!');
     return true;
   }
 
@@ -759,12 +878,11 @@ export function handleDecorAction(e, ctx, rerender, toast) {
   }
 
   if (t.dataset.feedBirds) {
-    if (!feedRoofBirds()) toast('씨앗이 없어요. 살림·공부·일터·가계부·취미·아이방 습관을 체크해 보세요!');
+    if (!feedRoofBirds()) toast('씨앗이 없어요. 살림·아이·알뜰·공부·취미방 습관을 체크해 보세요!');
     else { playBirdSound(); rerender(); spawnStageFx('bird'); }
     return true;
   }
 
-  // 정면 와이드 16:9 바닥·벽 높이에 맞춘 자연스러운 추천 배치 (기울기 0°)
   if (t.dataset.autoDecor || t.dataset.seasonPreset) {
     const fid = t.dataset.autoDecor || t.dataset.seasonPreset;
     const isSeason = Boolean(t.dataset.seasonPreset);
@@ -797,3 +915,4 @@ export function handleDecorAction(e, ctx, rerender, toast) {
   }
   return false;
 }
+// === END OF decor.js ===
