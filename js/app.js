@@ -1,7 +1,7 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   ASSET_BASE, FLOOR_MAP, SELF_REFLECTION_PROMPTS, detectLang, floorLabel,
-  getCurrentSeason, setLangPref
+  setLangPref
 } from './config.js';
 import { bindDecorDrag, handleDecorAction, hydratePlantSprites } from './decor.js';
 import { hasUnreadMail, renderMainView } from './floors_core.js';
@@ -11,15 +11,17 @@ import {
 } from './gcal.js';
 import {
   closeModal, openBookEditor, openFloorTutorial, openGuideModal, openMailboxEditor,
-  openMailboxList, openModal, openNoteEditor, openOnboardingModal, openQuoteEditor,
-  openReportModal, openResourceGuideModal, openRoutineEditor, openSettingsModal,
-  renderElevatorModal
+  openMailboxList, openModal, openNoteEditor, openOnboardingModal, openPlannerHubModal,
+  openQuoteEditor, openReportModal, openResourceGuideModal, openRoutineEditor,
+  openSettingsModal, renderElevatorModal
 } from './modals.js';
 import {
-  addCustomHobby, addExpense, addHomeTip, auth, bindStoreCallbacks, claimBox, currentUser,
-  deleteExpense, deleteHomeTip, deleteNote, displayFloorNum, genId, getDayRec, getLocalDateStr,
+  addCustomHobby, addExpense, addGoalPlanner, addHomeTip, addStudyPlan, addStudyTask,
+  auth, bindStoreCallbacks, claimBox, currentUser, deleteExpense, deleteHomeTip, deleteNote,
+  deleteStudyPlan, deleteStudyTask, displayFloorNum, genId, getDayRec, getLocalDateStr,
   hasAffordableShopItem, hasClaimableBox, initAuthListener, isFloorEnabled, playDing, provider,
-  rewardHabitAction, saveBook, saveConfig, saveDay, shiftDate, store, toggleHomeTipFav
+  rewardHabitAction, saveBook, saveConfig, saveDay, shiftDate, stepStudyRound, store,
+  toggleGoalStep, toggleHomeTipFav, toggleStudyTask
 } from './store.js';
 
 const ctx = {
@@ -57,8 +59,13 @@ function goLobbyInstant() {
 
 function updateHeaderAndNav() {
   const mood = store.config.houseMood || 'french_wood';
+  const font = store.config.fontFamily || 'dodum';
   document.documentElement.setAttribute('data-mood', mood);
-  try { localStorage.setItem('layer_day_mood', mood); } catch {}
+  document.documentElement.setAttribute('data-font', font);
+  try {
+    localStorage.setItem('layer_day_mood', mood);
+    localStorage.setItem('layer_day_font', font);
+  } catch {}
 
   const d = store.decor;
   document.getElementById('coinBadge').innerHTML = `<img class="chip-ico" src="${ASSET_BASE}icon_coin.png" alt="" onerror="this.style.display='none';" /> ${d.coins || 0}`;
@@ -89,10 +96,10 @@ function updateHeaderAndNav() {
         <span style="display:none;font-size:1.3rem;">${f.icon}</span>
         <span>${dNum} ${lbl.name}</span>
       </div>
-      <div style="display:flex;gap:5px;">
+      <div style="display:flex;gap:5px;align-items:center;">
         ${activeFid !== '1F' ? `<button class="btn btn-soft btn-sm" id="indBackRoomBtn" type="button">← ${dNum}로</button>` : ''}
         <button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>
-        <button class="btn ${ctx.showDecorHelp ? 'btn-primary' : 'btn-soft'} btn-sm" id="indHelpBtn" type="button" title="꾸미기 도움말">?</button>
+        <button class="btn ${ctx.showDecorHelp ? 'btn-primary' : 'btn-soft'} help-big-btn" id="indHelpBtn" type="button" title="꾸미기 도움말">? 도움말</button>
       </div>`;
     document.getElementById('indBackRoomBtn')?.addEventListener('click', () => goFloor(activeFid));
     document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
@@ -231,10 +238,38 @@ function bindMainInputs(main) {
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+  if (t.dataset.openPlannerHub) { openPlannerHubModal(t.dataset.openPlannerHub, render, toast); return; }
+
+  // 인라인 학습 플래너 (5F & 9F 아이별 방)
+  if (t.dataset.addStudyPlan) {
+    const ownerId = t.dataset.addStudyPlan;
+    const sub = document.querySelector(`[data-sp-sub="${ownerId}"]`)?.value.trim();
+    if (!sub) { toast('과목이나 교재 이름을 입력해 주세요.'); return; }
+    const examDate = document.querySelector(`[data-sp-date="${ownerId}"]`)?.value || '';
+    const targetRounds = document.querySelector(`[data-sp-rounds="${ownerId}"]`)?.value || 3;
+    addStudyPlan({ ownerId, subject: sub, examDate, targetRounds });
+    toast(`'${sub}' 학습 플래너를 추가했어요!`);
+    render(); return;
+  }
+  if (t.dataset.stepStudyRound) { stepStudyRound(t.dataset.stepStudyRound); render(); return; }
+  if (t.dataset.delStudyPlan) { if (confirm('이 학습 과목을 삭제할까요?')) { deleteStudyPlan(t.dataset.delStudyPlan); render(); } return; }
+  if (t.dataset.addStudyTask) {
+    const pid = t.dataset.addStudyTask;
+    const val = document.querySelector(`[data-st-in="${pid}"]`)?.value || '';
+    if (!val.trim()) return;
+    addStudyTask(pid, val); render(); return;
+  }
+  if (t.dataset.toggleStudyTask) { const [pid, tid] = t.dataset.toggleStudyTask.split(':'); toggleStudyTask(pid, tid); render(); return; }
+  if (t.dataset.delStudyTask) { const [pid, tid] = t.dataset.delStudyTask.split(':'); deleteStudyTask(pid, tid); render(); return; }
+
+  // 인라인 목표/버킷리스트 (2F 마음방)
+  if (t.dataset.quickAddGoal) { addGoalPlanner({ title: t.dataset.quickAddGoal }); toast('목표 플래너를 시작했어요!'); render(); return; }
+  if (t.dataset.toggleGoalStep) { const [gid, sid] = t.dataset.toggleGoalStep.split(':'); toggleGoalStep(gid, sid); render(); return; }
+
   if (t.dataset.openElev) { renderElevatorModal(ctx, goFloor); return; }
   if (t.dataset.toggleLobbyHub) { ctx.lobbyHubOpen = ctx.lobbyHubOpen === false; render(); return; }
   if (t.dataset.toggleTodoTime) { ctx.showTodoTime = !ctx.showTodoTime; render(); return; }
