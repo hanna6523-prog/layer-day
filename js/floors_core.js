@@ -1,13 +1,14 @@
 import {
   ASSET_BASE, BEDTIME_STANDARDS, EMOTION_STAMPS, EXPENSE_CATS, EXPENSE_MOODS, FLOOR_MAP,
-  FLOOR_ORDER, HOBBY_LIST, HOME_TIP_CATS, KID_PILLARS, READING_GENRES, REFLECTION_CATS,
-  SELF_REFLECTION_PROMPTS, SLOW_THINKING_CHIPS, TICKET_SUGGESTIONS, WEATHERS, WISDOM_QUOTES,
-  floorLabel, itemObj, weatherObj
+  FLOOR_ORDER, GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOME_TIP_CATS, KID_PILLARS,
+  LIFE_PLANNER_TEMPLATES, READING_GENRES, REFLECTION_CATS, SELF_REFLECTION_PROMPTS,
+  SLOW_THINKING_CHIPS, TICKET_SUGGESTIONS, WEATHERS, WISDOM_QUOTES, floorLabel, itemObj,
+  weatherObj
 } from './config.js';
 import { getCachedEvents, hasGcalToken } from './gcal.js';
 import {
-  countOpenedDays, displayFloorNum, displayRoomCode, ensureDefaultRoutines, esc, getDayRec,
-  getHealthAxesStatus, getLocalDateStr, getYM, isFloorEnabled, store
+  calcDDay, countOpenedDays, displayFloorNum, displayRoomCode, ensureDefaultRoutines, esc,
+  getDayRec, getHealthAxesStatus, getLocalDateStr, getYM, isFloorEnabled, store
 } from './store.js';
 import { renderDecorView } from './decor.js';
 
@@ -19,10 +20,10 @@ const MASCOTS_4 = [
 ];
 
 const LOBBY_GUIDES = [
-  { file: 'mascot_cheung_wink.png', msg: '위에서 오늘 티켓·할 일·고정 습관을 가볍게 체크하고, 아래 우리 집 층을 눌러 들어가 봐!' },
-  { file: 'mascot_cheung_cheer.png', msg: '하루 티켓을 적거나 습관을 체크하면 반짝이는 미니 선물 상자를 바로 열 수 있어!' },
+  { file: 'mascot_cheung_wink.png', msg: '위에서 오늘 티켓·할 일·플래너를 가볍게 챙기고, 아래 우리 집 층을 눌러 들어가 봐!' },
+  { file: 'mascot_cheung_cheer.png', msg: '하루 티켓을 적거나 몸·마음·쉼 축을 채우면 1·2·3단계 선물을 바로 열 수 있어!' },
   { file: 'mascot_cheung_elev.png', msg: '오른쪽 황동 엘리베이터나 아래 [층 이동]을 누르면 원하는 층으로 슝~ 이동해!' },
-  { file: 'mascot_cheung_letter.png', msg: '새 기록이 쌓이면 아래 [우편함]에 N 알림이 떠! 소비 성향과 층별 분석을 확인해 봐!' }
+  { file: 'mascot_cheung_letter.png', msg: '새 기록이 쌓이면 아래 [우편함]에 N 알림이 떠! 층별 분석과 소비 성향을 확인해 봐!' }
 ];
 
 export function hasUnreadMail(today = getLocalDateStr()) {
@@ -59,7 +60,7 @@ function cheungFloatHtml(ctx, floorId) {
         { file: f.mascot || MASCOTS_4[0], msg: f.mascotMsg || f.tipKo },
         { file: MASCOTS_4[1], msg: `오늘 딱 한 가지: ${f.actKo}` },
         { file: MASCOTS_4[2], msg: `체크하면 받는 선물: ${f.rewKo}` },
-        { file: MASCOTS_4[3], msg: '위쪽 [🛋️ 꾸미기]나 맨 아래 방 그림에서 나만의 공간으로 꾸며봐!' }
+        { file: MASCOTS_4[3], msg: '오른쪽 위 [🛋️ 꾸미기] 버튼으로 이 방을 나만의 공간으로 꾸며봐!' }
       ];
   const headTitle = floorId === '1F' ? '✨ 층층이의 로비 안내' : `✨ 층층이의 ${dNum} 안내`;
   const idx = (ctx.mascotTipIdx || 0) % slides.length;
@@ -82,6 +83,7 @@ function cheungFloatHtml(ctx, floorId) {
     </div>`;
 }
 
+// 빈 공간 없이 균형 잡힌 1줄 날짜 바
 function dateBarHtml(dateStr, isLobby = false) {
   const d = new Date(dateStr + 'T00:00:00');
   const wk = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
@@ -97,21 +99,20 @@ function dateBarHtml(dateStr, isLobby = false) {
           <input class="date-picker" id="datePickerInput" type="date" value="${dateStr}" />
           <span class="date-wk">(${wk})</span>
           <button class="icon-btn" data-shift-date="1" type="button">›</button>
-          <button class="btn btn-soft btn-sm" data-go-today="1" type="button">오늘</button>
+          <button class="btn btn-soft btn-sm" style="padding:6px 9px;" data-go-today="1" type="button">오늘</button>
         </div>
 
-        <div class="date-mid-grp">
-          <span class="pill pill-amber">🪟 ${opened}일</span>
-          <span class="axis-mini-pill" title="오늘 불 켜진 건강 3축">
-            <span class="${axes.body ? 'ax-on' : 'ax-off'}">🏃몸${axes.body ? '✓' : ''}</span>
-            <span class="${axes.mind ? 'ax-on' : 'ax-off'}">🩷마음${axes.mind ? '✓' : ''}</span>
-            <span class="${axes.rest ? 'ax-on' : 'ax-off'}">🌙쉼${axes.rest ? '✓' : ''}</span>
-          </span>
+        <div class="date-status-pill" title="이번 달 불 켜진 날과 오늘의 건강 3축">
+          <span>🪟 ${opened}일</span>
+          <span class="sep">|</span>
+          <span class="${axes.body ? 'ax-on' : 'ax-off'}">🏃몸${axes.body ? '✓' : ''}</span>
+          <span class="${axes.mind ? 'ax-on' : 'ax-off'}">🩷마음${axes.mind ? '✓' : ''}</span>
+          <span class="${axes.rest ? 'ax-on' : 'ax-off'}">🌙쉼${axes.rest ? '✓' : ''}</span>
         </div>
 
         <div class="date-act-grp">
-          <button class="btn ${rec.restDay ? 'btn-primary' : 'btn-soft'} btn-sm" data-toggle-rest="1" type="button">🌿 쉬어가기</button>
-          ${isLobby ? `<button class="btn btn-primary btn-sm" data-open-guide="1" type="button">🗺️ 층별 안내도</button>` : ''}
+          <button class="btn ${rec.restDay ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:6px 9px;" data-toggle-rest="1" type="button">🌿 쉬어가기</button>
+          ${isLobby ? `<button class="btn btn-primary btn-sm" style="padding:6px 10px;" data-open-guide="1" type="button">🗺️ 층별 안내도</button>` : ''}
         </div>
       </div>
     </section>`;
@@ -130,23 +131,9 @@ function roomFloorBarHtml(ctx, floorId) {
         <span>${esc(lbl.name)}</span>
       </div>
       <div style="display:flex;gap:5px;">
-        ${floorId !== 'RF' ? `<button class="btn btn-soft btn-sm" data-quick-decor="${floorId}" type="button">🛋️ 꾸미기</button>` : ''}
-        <button class="btn btn-primary btn-sm" data-back-lobby="1" type="button">🏠 로비</button>
-        <button class="btn btn-soft btn-sm" data-open-elev="1" type="button">🛗 층 이동</button>
-      </div>
-    </div>`;
-}
-
-function floorHeroHtml(floorId) {
-  const f = FLOOR_MAP[floorId];
-  if (!f?.roomImg) return '';
-  const dNum = displayFloorNum(floorId);
-  return `
-    <div class="floor-hero-card">
-      <img class="floor-hero-img" src="${ASSET_BASE}${f.roomImg}" alt="${esc(f.ko)}" onerror="this.parentElement.style.display='none';" />
-      <div class="floor-hero-bar">
-        <span class="hero-title">${f.icon} ${dNum} ${esc(f.ko)}</span>
-        <button class="btn btn-primary btn-sm" data-quick-decor="${floorId}" type="button">🛋️ 이 방 꾸미기</button>
+        ${floorId !== 'RF' ? `<button class="btn btn-primary btn-sm" data-quick-decor="${floorId}" type="button">🛋️ 이 방 꾸미기</button>` : ''}
+        <button class="btn btn-soft btn-sm" data-back-lobby="1" type="button">🏠 로비</button>
+        <button class="btn btn-soft btn-sm" data-open-elev="1" type="button">🛗</button>
       </div>
     </div>`;
 }
@@ -175,6 +162,23 @@ function wisdomCardHtml(ctx, floorId) {
     </div>`;
 }
 
+// 각 방 상단: 방 이름 바 + 층층이 + 오늘의 한 줄 뒤로 방 이미지를 은은한 그라데이션으로 깔아 한 공간에 통합
+function roomAtmosHeroHtml(ctx, floorId) {
+  const f = FLOOR_MAP[floorId];
+  const bgHtml = f?.roomImg
+    ? `<div class="room-atmos-bg"><img src="${ASSET_BASE}${f.roomImg}" alt="${esc(f.ko)}" onerror="this.parentElement.style.display='none';" /></div>`
+    : '';
+  return `
+    <section class="room-atmos-hero">
+      ${bgHtml}
+      <div class="room-atmos-content">
+        ${roomFloorBarHtml(ctx, floorId)}
+        ${cheungFloatHtml(ctx, floorId)}
+        ${wisdomCardHtml(ctx, floorId)}
+      </div>
+    </section>`;
+}
+
 function routineRowsHtml(floorId, roomId, dateStr, title, hideAdd = false) {
   ensureDefaultRoutines(floorId);
   const rec = getDayRec(dateStr);
@@ -196,6 +200,56 @@ function routineRowsHtml(floorId, roomId, dateStr, title, hideAdd = false) {
               <button class="btn btn-soft btn-sm" data-edit-routine="${r.id}" type="button">수정</button>
             </div>`;
         }).join('') : `<div class="empty">아직 항목이 없어요. 위 버튼에서 예시를 담아보세요.</div>`}
+      </div>
+    </section>`;
+}
+
+// ===== 공통 학습 플래너 블록 (5F 내 공부방 + 9F 아이별 방 공용) =====
+function renderStudyPlannerBlock(ownerId, title, placeholderSub) {
+  const plans = (store.studyPlans || []).filter(p => p.ownerId === ownerId);
+  return `
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">${title}</div>
+        <span class="pill pill-blue">${plans.length}과목</span>
+      </div>
+      <div class="inline-add" style="margin-bottom:8px;flex-wrap:wrap;">
+        <input class="input" data-sp-sub="${ownerId}" style="flex:2;min-width:130px;" placeholder="${esc(placeholderSub)}" />
+        <input class="input" data-sp-date="${ownerId}" type="date" style="width:132px;flex-shrink:0;" title="시험·목표일(선택)" />
+        <input class="input" data-sp-rounds="${ownerId}" type="number" min="1" max="20" value="3" style="width:66px;flex-shrink:0;" title="목표 회독" />
+        <button class="btn btn-primary btn-sm" data-add-study-plan="${ownerId}" type="button">+ 과목 추가</button>
+      </div>
+      <div class="list">
+        ${plans.length ? plans.map(p => {
+          const dd = calcDDay(p.examDate);
+          const pct = Math.round(((p.doneRounds || 0) / Math.max(1, p.targetRounds || 1)) * 100);
+          return `
+            <div class="study-plan-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:6px;font-weight:900;">
+                  <span>📘 ${esc(p.subject)}</span>
+                  ${dd ? `<span class="dday-badge">${dd}</span>` : ''}
+                </div>
+                <div style="display:flex;gap:5px;align-items:center;">
+                  <button class="btn btn-primary btn-sm" style="padding:4px 9px;" data-step-study-round="${p.id}" type="button">${p.doneRounds}/${p.targetRounds}회독 +1</button>
+                  <button class="btn btn-soft btn-sm" style="padding:4px 8px;" data-del-study-plan="${p.id}" type="button">×</button>
+                </div>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+              <div class="list" style="gap:4px;">
+                ${(p.tasks || []).map(t => `
+                  <div class="milestone-row ${t.done ? 'done' : ''}">
+                    <button class="status-box" style="width:26px;height:26px;border-radius:7px;font-size:0.82rem;${t.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-study-task="${p.id}:${t.id}" type="button">${t.done ? '✓' : ''}</button>
+                    <div class="row-main"><div class="row-title" style="font-size:0.86rem;">${esc(t.text)}</div></div>
+                    <button class="btn btn-soft btn-sm" style="padding:2px 6px;" data-del-study-task="${p.id}:${t.id}" type="button">×</button>
+                  </div>`).join('')}
+              </div>
+              <div class="inline-add">
+                <input class="input" data-st-in="${p.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="오늘 공부할 단원·문제집 쪽수 추가" />
+                <button class="btn btn-soft btn-sm" data-add-study-task="${p.id}" type="button">+ 할 일</button>
+              </div>
+            </div>`;
+        }).join('') : `<div class="empty">시험·교재 과목을 추가하면 회독 진도와 오늘 분량을 체크할 수 있어요.</div>`}
       </div>
     </section>`;
 }
@@ -292,14 +346,16 @@ function renderLobby(ctx, dateStr) {
   const mailUnread = hasUnreadMail(dateStr);
   const hubOpen = ctx.lobbyHubOpen !== false;
 
+  // 직관적인 1·2·3단계 선물 표현
   const boxes = [
-    { tier: 1, title: '출발', ok: Boolean((rec.wordOfDay || '').trim()) || axes.count >= 1 },
-    { tier: 2, title: '균형', ok: axes.count >= 2 },
-    { tier: 3, title: '반짝', ok: axes.count >= 3 }
+    { tier: 1, title: '1단계 선물', cond: '티켓·1개 기록', ok: Boolean((rec.wordOfDay || '').trim()) || axes.count >= 1 },
+    { tier: 2, title: '2단계 선물', cond: '몸·마음·쉼 2축', ok: axes.count >= 2 },
+    { tier: 3, title: '3단계 선물', cond: '3축 모두 완료', ok: axes.count >= 3 }
   ];
   const readyBoxCnt = boxes.filter(b => b.ok && !d.claimedBoxes[`${dateStr}:box${b.tier}`]).length;
   const todoDoneCnt = (rec.todos || []).filter(t => t.done).length;
   const pinDoneCnt = pinned.filter(r => rec.checks[r.id] === 'O' || rec.checks[r.id] === 'T').length;
+  const totalPlanners = (store.lifePlanners || []).length + (store.goalPlanners || []).length + (store.studyPlans || []).length;
 
   return `
     ${dateBarHtml(dateStr, true)}
@@ -319,7 +375,7 @@ function renderLobby(ctx, dateStr) {
           ${rec.todos.length ? `<span class="pill pill-blue">할 일 ${todoDoneCnt}/${rec.todos.length}</span>` : ''}
           ${readyBoxCnt ? `<span class="pill pill-amber">🎁 ${readyBoxCnt}</span>` : ''}
         </div>
-        <button class="btn btn-soft btn-sm" data-toggle-lobby-hub="1" type="button">${hubOpen ? '▲ 접기' : '▼ 펼치기'}</button>
+        <button class="btn btn-soft btn-sm" data-toggle-lobby-hub="1" type="button" title="오늘의 하루 카드를 접고 우리 집을 크게 봅니다">${hubOpen ? '▲ 집만 크게 보기' : '▼ 오늘의 하루 펼치기'}</button>
       </div>
 
       ${hubOpen ? `
@@ -340,6 +396,10 @@ function renderLobby(ctx, dateStr) {
         </div>
 
         <div class="hub-sec">
+          <div class="hub-sub-head" style="margin-bottom:5px;">
+            <span>🎁 오늘의 단계별 선물</span>
+            <span style="font-size:0.74rem;color:var(--text-muted);font-weight:700;">조건 달성 시 불이 반짝여요</span>
+          </div>
           <div class="gift-mini-bar">
             ${boxes.map(b => {
               const claimed = Boolean(d.claimedBoxes[`${dateStr}:box${b.tier}`]);
@@ -347,8 +407,8 @@ function renderLobby(ctx, dateStr) {
               const file = claimed ? 'icon_gift_open.png' : 'icon_gift.png';
               return `
                 <button class="gift-mini-btn ${claimed ? 'claimed' : (ready ? 'ready' : '')}" data-claim-box="${b.tier}" ${claimed || !b.ok ? 'disabled' : ''} type="button">
-                  <img src="${ASSET_BASE}${file}" alt="" onerror="this.style.display='none';" />
-                  <span>${b.title} ${claimed ? '✓' : (ready ? '받기!' : '')}</span>
+                  <span class="gift-mini-top"><img src="${ASSET_BASE}${file}" alt="" onerror="this.style.display='none';" /> ${b.title}</span>
+                  <span class="gift-mini-sub">${claimed ? '선물 받음 ✓' : (ready ? '눌러 받기!' : b.cond)}</span>
                 </button>`;
             }).join('')}
           </div>
@@ -412,6 +472,15 @@ function renderLobby(ctx, dateStr) {
                 </div>`;
             }).join('') : `<div class="row-sub" style="text-align:center;padding:4px 0;">각 방 습관 옆 ☆를 누르면 여기에 모여요.</div>`}
           </div>
+
+          <!-- 확장 플래너 통합 진입 바 (여행·결혼·이사·사업 / 목표·버킷 / 학습) -->
+          <div class="planner-launch-bar" data-open-planner-hub="life">
+            <div>
+              <div style="font-size:0.88rem;font-weight:900;color:var(--primary);">🧭 인생 · 목표 · 학습 확장 플래너</div>
+              <div class="row-sub" style="margin:1px 0 0;font-size:0.78rem;">여행·결혼·이사·사업 · 버킷리스트 · 시험 계획 (${totalPlanners}개 진행 중)</div>
+            </div>
+            <span class="pill pill-accent">열기 →</span>
+          </div>
         </div>
       ` : ''}
     </section>
@@ -421,6 +490,7 @@ function renderLobby(ctx, dateStr) {
   `;
 }
 
+// ===== 2F 마음방 (상단 방 이미지 그라데이션 히어로 + 우체통 + 생각정리 + 목표/버킷 플래너 + 책장) =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -435,12 +505,11 @@ function renderMindFloor(ctx, dateStr) {
   let curPrompt = pool.find(p => p.id === ctx.reflectId) || pool[daySeed % pool.length] || SELF_REFLECTION_PROMPTS[0];
   ctx.reflectId = curPrompt.id;
   const curCatMeta = REFLECTION_CATS.find(c => c.id === curPrompt.cat) || REFLECTION_CATS[1];
+  const goals = store.goalPlanners || [];
 
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, '2F')}
-    ${cheungFloatHtml(ctx, '2F')}
-    ${wisdomCardHtml(ctx, '2F')}
+    ${roomAtmosHeroHtml(ctx, '2F')}
 
     <section class="card">
       <div class="mailbox-card">
@@ -455,6 +524,40 @@ function renderMindFloor(ctx, dateStr) {
         </div>
       </div>
       ${todayMail.length ? `<div class="row-sub" style="margin-top:8px;">오늘 넣은 편지: ${todayMail.map(m => EMOTION_STAMPS.find(s => s.id === m.stampId)?.icon || '💌').join(' ')}</div>` : ''}
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">🌟 나의 목표 · 버킷리스트 플래너 (${goals.length})</div>
+        <button class="btn btn-primary btn-sm" data-open-planner-hub="goal" type="button">+ 목표 추가·확장</button>
+      </div>
+      ${goals.length ? `
+        <div class="list">
+          ${goals.slice(0, 3).map(g => {
+            const done = (g.steps || []).filter(s => s.done).length;
+            const total = (g.steps || []).length || 1;
+            const pct = Math.round((done / total) * 100);
+            return `
+              <div class="study-plan-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <div style="font-weight:900;font-size:0.9rem;"><span class="pill pill-amber" style="margin-right:4px;">${esc(g.cat)}</span>${esc(g.title)}</div>
+                  <span class="pill pill-accent">${done}/${total}</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+                <div class="list" style="gap:4px;">
+                  ${(g.steps || []).map(st => `
+                    <div class="milestone-row ${st.done ? 'done' : ''}">
+                      <button class="status-box" style="width:26px;height:26px;border-radius:7px;font-size:0.82rem;${st.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-goal-step="${g.id}:${st.id}" type="button">${st.done ? '✓' : ''}</button>
+                      <div class="row-main"><div class="row-title" style="font-size:0.86rem;">${esc(st.text)}</div></div>
+                    </div>`).join('')}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>` : `
+        <div class="row-sub" style="margin-bottom:8px;">추천 버킷리스트를 골라 시작하고, 세부 실행 단계를 계속 추가해 보세요.</div>
+        <div class="chip-bar">
+          ${GOAL_BUCKET_TEMPLATES.map(t => `<button class="chip" data-quick-add-goal="${esc(t.title)}" type="button">+ ${esc(t.title)}</button>`).join('')}
+        </div>`}
     </section>
 
     <section class="card">
@@ -549,8 +652,6 @@ function renderMindFloor(ctx, dateStr) {
             </div>`).join('')}
         </div>` : ''}
     </section>
-
-    ${floorHeroHtml('2F')}
   `;
 }
 
@@ -558,8 +659,7 @@ function renderHealthFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, '3F')}
-    ${cheungFloatHtml(ctx, '3F')}
+    ${roomAtmosHeroHtml(ctx, '3F')}
     <section class="card">
       <div class="card-head"><div class="card-title">🚶 ${displayRoomCode('3F', '01')} 오늘 걷기 · 움직임</div><span class="pill pill-blue">체크 시 💧 물방울 +2!</span></div>
       <div class="choice-grid-3">
@@ -570,7 +670,6 @@ function renderHealthFloor(ctx, dateStr) {
     ${routineRowsHtml('3F', '301', dateStr, '🏃 움직임 습관')}
     ${routineRowsHtml('3F', '302', dateStr, `🥗 ${displayRoomCode('3F', '02')} 먹고 마시기`)}
     ${routineRowsHtml('3F', '303', dateStr, `😴 ${displayRoomCode('3F', '03')} 꿀잠 · 휴식`)}
-    ${floorHeroHtml('3F')}
   `;
 }
 
@@ -584,8 +683,16 @@ function renderHomeFloor(ctx, dateStr) {
 
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, '4F')}
-    ${cheungFloatHtml(ctx, '4F')}
+    ${roomAtmosHeroHtml(ctx, '4F')}
+
+    <div class="planner-launch-bar" style="margin:0 0 12px;" data-open-planner-hub="life">
+      <div>
+        <div style="font-size:0.9rem;font-weight:900;color:var(--primary);">📦 이사 · 인테리어 · 결혼 · 여행 플래너</div>
+        <div class="row-sub" style="margin:1px 0 0;font-size:0.8rem;">계약·가구 실측·시공·입주 청소까지 단계별로 관리해요</div>
+      </div>
+      <span class="pill pill-accent">열기 →</span>
+    </div>
+
     ${routineRowsHtml('4F', '401', dateStr, `🧹 ${displayRoomCode('4F', '01')} 매일 청소 · 정리 습관`)}
 
     <section class="card">
@@ -620,18 +727,16 @@ function renderHomeFloor(ctx, dateStr) {
         }).join('') : `<div class="empty">이 분류에 저장된 팁이 없어요. 위에서 새로 적어보세요!</div>`}
       </div>
     </section>
-
-    ${floorHeroHtml('4F')}
   `;
 }
 
+// ===== 9F 아이방 (최대 4명 + 아이별 학습 플래너 내장) =====
 function renderKidsFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const kids = store.config.children?.length ? store.config.children : [{ id: 'k1', name: '첫째' }];
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, '9F')}
-    ${cheungFloatHtml(ctx, '9F')}
+    ${roomAtmosHeroHtml(ctx, '9F')}
     ${kids.map(k => `
       <section class="card">
         <div class="card-head">
@@ -649,21 +754,22 @@ function renderKidsFloor(ctx, dateStr) {
               </button>`;
           }).join('')}
         </div>
-        <input class="input" data-kid-q="${k.id}" value="${esc(rec.kidQuestions[k.id] || '')}" placeholder="💬 오늘 ${esc(k.name)}가 던진 멋진 '왜?' 질문이나 한마디" />
+        <input class="input" style="margin-bottom:10px;" data-kid-q="${k.id}" value="${esc(rec.kidQuestions[k.id] || '')}" placeholder="💬 오늘 ${esc(k.name)}가 던진 멋진 '왜?' 질문이나 한마디" />
+        ${renderStudyPlannerBlock(k.id, `📖 ${esc(k.name)} 학습 플래너`, '예: 영어 읽기, 연산 문제집, 피아노')}
       </section>`).join('')}
     ${routineRowsHtml('9F', '', dateStr, '💛 아이와 함께 습관')}
-    ${floorHeroHtml('9F')}
   `;
 }
 
+// ===== 5F 공부·배움방 (시험·학생용 학습 플래너 + 천천히 생각하기) =====
 function renderStudyFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, '5F')}
-    ${cheungFloatHtml(ctx, '5F')}
+    ${roomAtmosHeroHtml(ctx, '5F')}
+    ${renderStudyPlannerBlock('self', `📚 ${displayRoomCode('5F', '01')} 시험 · 학습 플래너`, '과목·교재명 (예: 세법개론, 영단어)')}
     <section class="card">
-      <div class="card-head"><div class="card-title">💡 ${displayRoomCode('5F', '01')} 천천히 생각하기 · 3줄 정리</div></div>
+      <div class="card-head"><div class="card-title">💡 ${displayRoomCode('5F', '02')} 천천히 생각하기 · 3줄 정리</div></div>
       <div class="form-group" style="margin-bottom:8px;">
         <label>1. 바로 검색하지 않고 품어볼 질문 (예시 칩을 눌러 채워보세요)</label>
         <input class="input" id="studyQInput" value="${esc(rec.studyQuestion)}" placeholder="오늘 스스로 고민해 볼 질문 1개" />
@@ -679,8 +785,7 @@ function renderStudyFloor(ctx, dateStr) {
         ${['편안', '답답', '즐거움'].map(m => `<button class="chip ${rec.studyMood === m ? 'active' : ''}" data-study-mood="${m}" type="button">배움 기분: ${m}</button>`).join('')}
       </div>
     </section>
-    ${routineRowsHtml('5F', '', dateStr, `📖 ${displayRoomCode('5F', '02')} 공부 · 자기계발 습관`)}
-    ${floorHeroHtml('5F')}
+    ${routineRowsHtml('5F', '', dateStr, `📖 ${displayRoomCode('5F', '03')} 공부 · 자기계발 습관`)}
   `;
 }
 
@@ -697,8 +802,7 @@ function renderMoneyFloor(ctx, dateStr) {
 
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, '7F')}
-    ${cheungFloatHtml(ctx, '7F')}
+    ${roomAtmosHeroHtml(ctx, '7F')}
     <section class="card">
       <div class="card-head">
         <div class="card-title">🪐 ${displayRoomCode('7F', '01')} 3초 가계부 적기</div>
@@ -739,7 +843,6 @@ function renderMoneyFloor(ctx, dateStr) {
       }).join('') : ''}
     </section>
     ${routineRowsHtml('7F', '', dateStr, '💰 알뜰 습관 체크')}
-    ${floorHeroHtml('7F')}
   `;
 }
 
@@ -748,12 +851,11 @@ function renderHobbyFloor(ctx, dateStr) {
   const allHobbies = Array.from(new Set([...(store.customHobbies || []), ...(store.config.hobbies || []), ...HOBBY_LIST]));
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, '8F')}
-    ${cheungFloatHtml(ctx, '8F')}
+    ${roomAtmosHeroHtml(ctx, '8F')}
     <section class="card">
       <div class="card-head"><div class="card-title">🎈 ${displayRoomCode('8F', '01')} 오늘 즐긴 취미 톡 눌러 체크</div></div>
       <div class="inline-add" style="margin-bottom:10px;">
-        <input class="input" id="newHobbyInput" placeholder="빠진 취미 직접 추가 (예: 캘리그라피, 배드민턴)" />
+        <input class="input" id="newHobbyInput" placeholder="빠진 취미 직접 추가 (예: 카페 투어, 배드민턴)" />
         <button class="btn btn-primary btn-sm" id="addCustomHobbyBtn" type="button">+ 추가</button>
       </div>
       <div class="tag-pick">
@@ -765,7 +867,6 @@ function renderHobbyFloor(ctx, dateStr) {
       </div>
     </section>
     ${routineRowsHtml('8F', '', dateStr, '🎨 나만의 즐거움 습관')}
-    ${floorHeroHtml('8F')}
   `;
 }
 
@@ -774,9 +875,7 @@ function renderNightFloor(ctx, dateStr) {
   const std = BEDTIME_STANDARDS.find(s => s.id === store.config.bedtimeStandard) || BEDTIME_STANDARDS[0];
   return `
     ${dateBarHtml(dateStr)}
-    ${roomFloorBarHtml(ctx, 'B1')}
-    ${cheungFloatHtml(ctx, 'B1')}
-    ${wisdomCardHtml(ctx, 'B1')}
+    ${roomAtmosHeroHtml(ctx, 'B1')}
     ${routineRowsHtml('B1', 'B101', dateStr, '📵 B101호 앱 시간 줄이기')}
     <section class="card">
       <div class="card-head">
@@ -801,13 +900,12 @@ function renderNightFloor(ctx, dateStr) {
         }).join('')}
       </div>
     </section>
-    ${floorHeroHtml('B1')}
   `;
 }
 
 export function renderMainView(ctx) {
   if (ctx.view === 'decor') return renderDecorView(ctx, { isFloorMode: false });
-  if (ctx.floor === 'RF') return dateBarHtml(ctx.date) + roomFloorBarHtml(ctx, 'RF') + cheungFloatHtml(ctx, 'RF') + renderDecorView(ctx, { isFloorMode: true }) + wisdomCardHtml(ctx, 'RF') + routineRowsHtml('RF', '', ctx.date, '🌻 옥상 정원 습관');
+  if (ctx.floor === 'RF') return dateBarHtml(ctx.date) + roomAtmosHeroHtml(ctx, 'RF') + renderDecorView(ctx, { isFloorMode: true }) + routineRowsHtml('RF', '', ctx.date, '🌻 옥상 정원 습관');
   if (ctx.floor === '1F') return renderLobby(ctx, ctx.date);
   if (ctx.floor === '2F') return renderMindFloor(ctx, ctx.date);
   if (ctx.floor === '3F') return renderHealthFloor(ctx, ctx.date);
