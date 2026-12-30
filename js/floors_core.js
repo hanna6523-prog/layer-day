@@ -11,6 +11,27 @@ import {
 } from './store.js';
 import { renderDecorView } from './decor.js';
 
+const MASCOTS_4 = [
+  'mascot_cheung_wink.png',
+  'mascot_cheung_cheer.png',
+  'mascot_cheung_elev.png',
+  'mascot_cheung_letter.png'
+];
+
+const LOBBY_GUIDES = [
+  { file: 'mascot_cheung_wink.png', msg: '어서 와! 집 층을 누르면 바로 이동하고, 오른쪽 + 버튼으로 방을 꾸밀 수 있어.' },
+  { file: 'mascot_cheung_cheer.png', msg: '오늘의 하루 티켓을 적거나 습관을 체크하면 반짝이는 선물 상자를 열 수 있어!' },
+  { file: 'mascot_cheung_elev.png', msg: '오른쪽 황동 엘리베이터 버튼이나 아래 [층 이동]을 누르면 원하는 층으로 슝~ 이동해!' },
+  { file: 'mascot_cheung_letter.png', msg: '안 쓰는 방은 [층·방 관리]에서 끌 수 있고, 주말엔 [우편함]에 나의 한 주 소식이 도착해!' }
+];
+
+const DECOR_GUIDES = [
+  { file: 'mascot_cheung_wink.png', msg: '방 바로 아래 [내 아이템함]에서 아이템을 톡 누르면 빈 방에 쏙 올라가!' },
+  { file: 'mascot_cheung_cheer.png', msg: '놓인 아이템을 끌어 옮기고, 톡 누르면 크기·기울기(↺/↻)·반전·앞뒤를 조절할 수 있어!' },
+  { file: 'mascot_cheung_elev.png', msg: '새 아이템이 궁금하면 [상점 열기]를 눌러봐. 습관 조건을 채우면 🔒 잠긴 아이템도 열려!' },
+  { file: 'mascot_cheung_letter.png', msg: '꾸미기를 마쳤으면 오른쪽 위 [🏠 로비]나 맨 위 [층층일기]를 눌러 바로 돌아가자!' }
+];
+
 export function hasUnreadMail(today = getLocalDateStr()) {
   const latestMailAt = (store.mailbox || []).reduce((mx, m) => Math.max(mx, m.createdAt || 0), 0);
   const seenAt = store.config.lastMailSeenAt || 0;
@@ -20,28 +41,44 @@ export function hasUnreadMail(today = getLocalDateStr()) {
   return false;
 }
 
-function cheungFloatHtml(ctx, floorId) {
+function cheungFloatHtml(ctx, floorId, { isDecor = false } = {}) {
   const f = FLOOR_MAP[floorId] || FLOOR_MAP['1F'];
   const dNum = displayFloorNum(floorId);
-  const tips = [
-    f.mascotMsg || f.tipKo,
-    `오늘 딱 한 가지: ${f.actKo}`,
-    `체크하면 받는 선물: ${f.rewKo}`
-  ];
-  const idx = (ctx.mascotTipIdx || 0) % tips.length;
-  const mascotFile = f.mascot || 'mascot_cheung_wink.png';
+  let slides;
+  let headTitle;
+
+  if (isDecor) {
+    slides = DECOR_GUIDES;
+    headTitle = '✨ 층층이의 꾸미기 안내';
+  } else if (floorId === '1F') {
+    slides = LOBBY_GUIDES;
+    headTitle = '✨ 층층이의 로비 안내';
+  } else {
+    slides = [
+      { file: f.mascot || MASCOTS_4[0], msg: f.mascotMsg || f.tipKo },
+      { file: MASCOTS_4[1], msg: `오늘 딱 한 가지: ${f.actKo}` },
+      { file: MASCOTS_4[2], msg: `체크하면 받는 선물: ${f.rewKo}` },
+      { file: MASCOTS_4[3], msg: '오른쪽 위 [이 방 꾸미기]나 하단 [꾸미기]에서 나만의 공간으로 채워봐!' }
+    ];
+    headTitle = `✨ 층층이의 ${dNum} 안내`;
+  }
+
+  const idx = (ctx.mascotTipIdx || 0) % slides.length;
+  const cur = slides[idx];
+
   return `
     <div class="cheung-float-row">
-      <button class="cheung-floater" data-mascot-tap="${floorId}" type="button" title="층층이 안내 보기">
-        <img src="${ASSET_BASE}${mascotFile}" alt="층층이" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+      <button class="cheung-floater" data-mascot-tap="${floorId}" type="button" title="층층이 다음 안내 보기">
+        <img src="${ASSET_BASE}${cur.file}" alt="층층이"
+             onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./assets/${cur.file}';}else{this.style.display='none';this.nextElementSibling.style.display='inline';}" />
         <span class="mascot-fb">${f.icon}</span>
       </button>
       <div class="cheung-speech" data-mascot-tap="${floorId}">
         <div class="cheung-speech-head">
-          <span>✨ 층층이의 ${dNum} 안내 (${idx + 1}/3)</span>
+          <span>${headTitle} (${idx + 1}/${slides.length})</span>
           <span>톡 눌러 다음 팁 →</span>
         </div>
-        <div class="cheung-speech-txt">${esc(tips[idx])}</div>
+        <div class="cheung-speech-txt">${esc(cur.msg)}</div>
       </div>
     </div>`;
 }
@@ -135,7 +172,6 @@ function routineRowsHtml(floorId, roomId, dateStr, title, hideAdd = false) {
     </section>`;
 }
 
-// ===== 인형의 집 단면 슬라이스 조립 로비 타워 (켜진 층만 자동 층수 매김!) =====
 function fullTowerHtml(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const enabled = FLOOR_ORDER.filter(id => id !== 'RF' && isFloorEnabled(id));
@@ -194,20 +230,22 @@ function fullTowerHtml(ctx, dateStr) {
             <span style="display:none;">🌻</span>
             <span>RF 옥상 정원 · 소품 ${rfCount} · 새 ${rf.birdVisits || 0}</span>
           </button>
-          <button class="tower-guide-btn" data-open-guide="1" type="button">🗺️ 안내도</button>
+          <button class="tower-guide-btn" data-open-guide="1" type="button">🗺️ 층별 안내도</button>
         </div>
 
-        <div class="tower-roof-cap" data-go-floor="RF">
-          <img src="${ASSET_BASE}tower_slice_roof.png" alt="옥상 정원"
-               onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${ASSET_BASE}room_rf_rooftop.png';}else if(s===1){this.dataset.fb='2';this.src='${ASSET_BASE}roof_bg.png';}" />
-          <span class="tower-roof-cap-label">🌻 옥상 정원 가기 →</span>
-        </div>
+        <div class="tower-house-wrap">
+          <div class="tower-roof-cap" data-go-floor="RF">
+            <img src="${ASSET_BASE}tower_slice_roof.png" alt="옥상 정원"
+                 onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${ASSET_BASE}room_rf_rooftop.png';}else if(s===1){this.dataset.fb='2';this.src='${ASSET_BASE}roof_bg.png';}" />
+            <span class="tower-roof-cap-label">🌻 옥상 정원 가기 →</span>
+          </div>
 
-        <div class="full-tower-body">
-          <div class="full-tower-floors">${rowsHtml}</div>
-          <div class="ft-shaft">
-            <div class="mt-cab-float" style="top:${cabTopPct}%;"><img src="${ASSET_BASE}elevator_cab.png" alt="" onerror="this.style.display='none';" /></div>
-            ${railBtns}
+          <div class="full-tower-body">
+            <div class="full-tower-floors">${rowsHtml}</div>
+            <div class="ft-shaft">
+              <div class="mt-cab-float" style="top:${cabTopPct}%;"><img src="${ASSET_BASE}elevator_cab.png" alt="" onerror="this.style.display='none';" /></div>
+              ${railBtns}
+            </div>
           </div>
         </div>
 
@@ -359,7 +397,6 @@ function renderLobby(ctx, dateStr) {
   `;
 }
 
-// ===== 2F 마음방 (🩷 아이콘 + 나를 비추는 생각거리 16문항 + 우체통 + 책장) =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -735,7 +772,7 @@ function renderNightFloor(ctx, dateStr) {
 }
 
 export function renderMainView(ctx) {
-  if (ctx.view === 'decor') return cheungFloatHtml(ctx, ctx.decorFloor || '2F') + renderDecorView(ctx, { isFloorMode: false });
+  if (ctx.view === 'decor') return cheungFloatHtml(ctx, ctx.decorFloor || '2F', { isDecor: true }) + renderDecorView(ctx, { isFloorMode: false });
   if (ctx.floor === 'RF') return dateBarHtml(ctx.date) + cheungFloatHtml(ctx, 'RF') + renderDecorView(ctx, { isFloorMode: true }) + wisdomCardHtml(ctx, 'RF') + routineRowsHtml('RF', '', ctx.date, '🌻 옥상 정원 습관');
   if (ctx.floor === '1F') return renderLobby(ctx, ctx.date);
   if (ctx.floor === '2F') return renderMindFloor(ctx, ctx.date);
