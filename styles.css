@@ -2818,5 +2818,363 @@ html[data-theme="dark"] .cafe-menu-banner {
   font-weight: 800;
   cursor: pointer;
 }
-/* === END OF styles.css v35 === */
+/* ===== v36: 전 호수 방 배경 + 선명한 반투명 · 전체 아이콘·엘베 대폭 확대 · 옥상 화분 안 심기/씨앗·물 드래그/새 · 책장 삭제 ===== */
+
+/* 1. 모든 아이콘 · 이모티콘 · 엘베 버튼 전체 확대 */
+.brand-mini-ico { width: 38px !important; height: 38px !important; border-radius: 10px !important; }
+.unified-reward-pill img { width: 22px !important; height: 22px !important; }
+.date-wx-pill img { width: 26px !important; height: 26px !important; }
+.floor-badge img { width: 42px !important; height: 42px !important; border-radius: 10px !important; }
+.floor-badge > span[style*="font-size"] { font-size: 1.65rem !important; }
+.ft-pill img { width: 34px !important; height: 34px !important; border-radius: 8px !important; }
+.ft-pill .ft-emo { font-size: 1.45rem !important; }
+.tower-roof-cap-label img { width: 34px !important; height: 34px !important; border-radius: 8px !important; }
+.bnav-ico { width: 44px !important; height: 44px !important; }
+.bnav-ico img { width: 44px !important; height: 44px !important; transform: scale(1.18) !important; }
+.bnav-ico em { font-size: 1.85rem !important; }
+.settings-floor-row img { width: 44px !important; height: 44px !important; border-radius: 10px !important; }
+.elev-btn img { width: 46px !important; height: 46px !important; border-radius: 10px !important; }
+.rep-floor-row img { width: 42px !important; height: 42px !important; border-radius: 10px !important; }
+.mailbox-img { width: 84px !important; height: 84px !important; transform: scale(1.12); }
+.title-ico { width: 28px !important; height: 28px !important; }
+.todo-row > img { width: 46px !important; height: 46px !important; }
+.ft-shaft { width: 76px !important; min-width: 76px !important; }
+.elev-rail-btn.active-cab { height: 86px !important; }
+.elev-nav-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px !important;
+  min-width: 42px;
+  min-height: 38px;
+}
+.elev-nav-btn img {
+  width: 34px !important;
+  height: 34px !important;
+  object-fit: cover !important;
+  transform: scale(1.16);
+  border-radius: 8px;
+}
+
+/* 2. 방 배경 앞 텍스트 상자 투명도 조절 (글씨 또렷 + 배경 은은히 비침) */
+.room-atmos-bg img { opacity: 0.96 !important; }
+.room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 252, 246, 0.16) 0%,
+    rgba(255, 252, 246, 0.24) 55%,
+    rgba(255, 252, 246, 0.36) 100%
+  ) !important;
+}
+html[data-theme="dark"] .room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 17, 14, 0.30) 0%,
+    rgba(20, 17, 14, 0.44) 55%,
+    rgba(20, 17, 14, 0.56) 100%
+  ) !important;
+}
+.room-atmos-content .room-floor-bar,
+.room-atmos-content .wisdom-card,
+.room-atmos-content > .card {
+  background: rgba(255, 253, 249, 0.82) !important;
+  backdrop-filter: blur(5px) !important;
+  -webkit-backdrop-filter: blur(5px) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.90) !important;
+  box-shadow: 0 3px 12px rgba(47, 41, 35, 0.08) !important;
+}
+.room-atmos-content .compact-row:not(.status-O):not(.status-T),
+.room-atmos-content .todo-row,
+.room-atmos-content .routine-row:not(.status-O):not(.status-T),
+.room-atmos-content .mailbox-card,
+.room-atmos-content .choice-card:not(.selected),
+.room-atmos-content .study-plan-card,
+.room-atmos-content .milestone-row,
+.room-atmos-content .empty,
+.room-atmos-content .tag-btn:not(.selected),
+.room-atmos-content .chip:not(.active),
+.room-atmos-content .input,
+.room-atmos-content .ticket-input,
+.room-atmos-content .expand-toggle-btn,
+.room-atmos-content .sp-mini-field,
+.room-atmos-content .reflect-box,
+.room-atmos-content .collapse-section-btn,
+.room-atmos-content .note-card,
+.room-atmos-content .book-mini {
+  background: rgba(255, 253, 249, 0.92) !important;
+  border: 1px solid rgba(138, 106, 62, 0.28) !important;
+}
+html[data-theme="dark"] .room-atmos-content .room-floor-bar,
+html[data-theme="dark"] .room-atmos-content .wisdom-card,
+html[data-theme="dark"] .room-atmos-content > .card {
+  background: rgba(28, 24, 20, 0.82) !important;
+  border-color: rgba(255, 248, 235, 0.20) !important;
+}
+html[data-theme="dark"] .room-atmos-content .compact-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .todo-row,
+html[data-theme="dark"] .room-atmos-content .routine-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .mailbox-card,
+html[data-theme="dark"] .room-atmos-content .choice-card:not(.selected),
+html[data-theme="dark"] .room-atmos-content .study-plan-card,
+html[data-theme="dark"] .room-atmos-content .milestone-row,
+html[data-theme="dark"] .room-atmos-content .empty,
+html[data-theme="dark"] .room-atmos-content .tag-btn:not(.selected),
+html[data-theme="dark"] .room-atmos-content .chip:not(.active),
+html[data-theme="dark"] .room-atmos-content .input,
+html[data-theme="dark"] .room-atmos-content .ticket-input,
+html[data-theme="dark"] .room-atmos-content .expand-toggle-btn,
+html[data-theme="dark"] .room-atmos-content .sp-mini-field,
+html[data-theme="dark"] .room-atmos-content .reflect-box,
+html[data-theme="dark"] .room-atmos-content .collapse-section-btn,
+html[data-theme="dark"] .room-atmos-content .note-card,
+html[data-theme="dark"] .room-atmos-content .book-mini {
+  background: rgba(38, 33, 28, 0.92) !important;
+}
+
+/* 3. 각 호수별 독립 방 배경 카드 */
+.room-unit-card {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  padding: 10px 9px;
+  margin-bottom: 11px;
+  border: 1px solid rgba(182, 158, 124, 0.34);
+  background: var(--surface-soft);
+}
+.room-unit-card > .room-atmos-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.room-unit-card > .room-atmos-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+.room-unit-card > .room-atmos-content {
+  position: relative;
+  z-index: 2;
+}
+.room-unit-card > .room-atmos-content > .card {
+  margin-bottom: 0 !important;
+}
+
+/* 4. 아이방 첫째·둘째 접이식 헤더 & 책장 삭제 버튼 */
+.kid-room-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.kid-room-toggle-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.96rem;
+  font-weight: 900;
+}
+.book-mini {
+  position: relative;
+}
+.book-del-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(138, 106, 62, 0.3);
+  background: rgba(255, 253, 249, 0.92);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* 5. 옥상 정원: 5개 나무 텃밭 흙 안쪽 식물 · 씨앗/물방울 드래그 · 새집 위 새 */
+.roof-living-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #E8F2E4;
+  border: 1.5px solid var(--border);
+  touch-action: pan-y;
+}
+.roof-plot-spot {
+  position: absolute;
+  transform: translate(-50%, 0);
+  background: rgba(255, 253, 248, 0.36) !important;
+  border: 1.5px dashed rgba(255, 253, 248, 0.88) !important;
+  backdrop-filter: blur(1px);
+  padding: 2px 7px !important;
+  width: auto !important;
+  min-width: 44px !important;
+  border-radius: 999px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 6;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.roof-plot-spot.drop-hover {
+  transform: translate(-50%, -4px) scale(1.15) !important;
+  box-shadow: 0 0 0 3px #D4943A, 0 0 14px rgba(212, 148, 58, 0.7) !important;
+  background: rgba(255, 243, 204, 0.86) !important;
+}
+.roof-plot-spot.planted {
+  background: transparent !important;
+  border: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  animation: roofSway 3.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.roof-plot-spot.planted:nth-of-type(even) { animation-delay: -1.6s; }
+.roof-plot-spot.planted .roof-plot-emo {
+  font-size: 2.3rem !important;
+  line-height: 1 !important;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.26));
+}
+.roof-plot-spot.planted .roof-plot-lbl {
+  margin-top: 1px;
+  font-size: 0.64rem !important;
+  font-weight: 900;
+  color: #2F2923;
+  padding: 1px 6px !important;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.94) !important;
+  box-shadow: 0 1px 3px rgba(47, 41, 35, 0.16);
+}
+.roof-plot-spot.ready-harvest {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  animation: roofHarvestPop 1.4s ease-in-out infinite !important;
+}
+.roof-plot-spot.ready-harvest .roof-plot-emo {
+  font-size: 2.55rem !important;
+  filter: drop-shadow(0 0 9px rgba(255, 214, 102, 0.92)) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.22));
+}
+.roof-plot-spot.ready-harvest .roof-plot-lbl {
+  background: #FFF3CC !important;
+  color: #8A5D1F !important;
+  border: 1px solid #D4943A;
+}
+@keyframes roofSway {
+  0%, 100% { transform: translate(-50%, 0) rotate(-3deg); }
+  50% { transform: translate(-50%, -2px) rotate(3deg); }
+}
+@keyframes roofHarvestPop {
+  0%, 100% { transform: translate(-50%, 0) scale(1); }
+  50% { transform: translate(-50%, -5px) scale(1.08); }
+}
+
+.roof-bird-roam {
+  position: absolute;
+  font-size: 1.65rem !important;
+  pointer-events: none;
+  z-index: 9;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+.roof-bird-roam.bird-a {
+  bottom: 72%;
+  left: 73%;
+  animation: birdPerchHouse 4.6s ease-in-out infinite;
+}
+.roof-bird-roam.bird-b {
+  bottom: 68%;
+  left: 20%;
+  animation: birdHopWall 8.2s ease-in-out infinite;
+}
+@keyframes birdPerchHouse {
+  0%, 100% { transform: translate(0, 0) scaleX(1); }
+  25% { transform: translate(-6px, -6px) scaleX(1); }
+  50% { transform: translate(2px, 0) scaleX(-1); }
+  75% { transform: translate(8px, -4px) scaleX(-1); }
+}
+@keyframes birdHopWall {
+  0%, 100% { transform: translate(0, 0) scaleX(1); }
+  25% { transform: translate(28px, -10px) scaleX(1); }
+  48% { transform: translate(62px, 0) scaleX(-1); }
+  74% { transform: translate(26px, -8px) scaleX(-1); }
+}
+
+/* 옥상 씨앗·물방울 드래그 트레이 */
+.roof-drag-tray {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-top: 7px;
+  border-radius: 13px;
+  background: rgba(248, 243, 232, 0.88);
+  border: 1px dashed rgba(138, 106, 62, 0.42);
+  flex-wrap: wrap;
+}
+.roof-drag-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #5E7A61;
+  background: #FFFDF9;
+  color: #2F2923;
+  font-size: 0.80rem;
+  font-weight: 900;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 2px 6px rgba(47, 41, 35, 0.14);
+}
+.roof-drag-pill.water-pill {
+  border-color: #4A7AA8;
+  color: #274D72;
+}
+.roof-drag-ghost {
+  position: fixed;
+  z-index: 99999;
+  font-size: 2.1rem;
+  pointer-events: none;
+  transform: translate(-50%, -65%);
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+}
+.roof-sleep-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(138, 106, 62, 0.30);
+  background: rgba(255, 253, 249, 0.86);
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+html[data-theme="dark"] .roof-sleep-link {
+  background: rgba(36, 31, 26, 0.86);
+}
+/* === END OF styles.css v36 === */
 
