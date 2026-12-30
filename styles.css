@@ -2513,5 +2513,310 @@ html[data-theme="dark"] .cheung-pop-bubble {
   display: flex;
   justify-content: space-between;
 }
-/* === END OF styles.css v34 === */
+/* ===== v35: 헤더 2단 균형 · 엘베 벽 꽉 채움 · 고정습관 체크 복구 · 옥상 살아있는 화분/새 · 책표지 · 식단/정리/취미카페 ===== */
+
+/* 1. 상단 헤더 좌우 2단 균형 */
+.app-header.minimal-header {
+  align-items: center !important;
+  padding: 2px 4px 9px !important;
+}
+.brand-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.brand-mini-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  transform: scale(1.12);
+}
+.header-right-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.header-lit-mini {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid rgba(94, 122, 97, 0.28);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* 2. 로비 엘리베이터 양쪽 벽 꽉 채우기 */
+.ft-shaft {
+  width: 72px !important;
+  min-width: 72px !important;
+  padding: 4px 0 !important;
+  overflow: visible !important;
+}
+.elev-rail-btn.active-cab {
+  position: relative !important;
+  left: 0 !important;
+  transform: none !important;
+  width: 100% !important;
+  height: 82px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+.elev-rail-btn.active-cab img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  transform: scale(1.06);
+}
+
+/* 3. 로비 고정 습관 체크박스 표시 복구 & 층 배지 클릭 버튼 */
+.room-atmos-content .compact-row.status-O .status-box,
+.room-atmos-content .routine-row.status-O .status-box,
+.compact-row.status-O .status-box,
+.routine-row.status-O .status-box {
+  background: var(--primary-btn) !important;
+  border-color: var(--primary-btn) !important;
+  color: #FFFDF9 !important;
+  font-weight: 900 !important;
+}
+.room-atmos-content .compact-row.status-T .status-box,
+.room-atmos-content .routine-row.status-T .status-box,
+.compact-row.status-T .status-box,
+.routine-row.status-T .status-box {
+  background: var(--amber-soft) !important;
+  border-color: var(--amber) !important;
+  color: var(--amber-text) !important;
+  font-weight: 900 !important;
+}
+.hub-floor-tag.clickable-floor {
+  cursor: pointer;
+  border: 1px solid rgba(94, 122, 97, 0.34);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+.hub-floor-tag.clickable-floor:active {
+  transform: scale(0.95);
+}
+
+/* 4. 살아 움직이는 옥상 정원 (5칸 화분 & 날아다니는 새) */
+.roof-living-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #E8F2E4;
+  border: 1.5px solid var(--border);
+}
+.roof-living-stage > img.room-bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.roof-plot-spot {
+  position: absolute;
+  transform: translate(-50%, 0);
+  width: 17%;
+  min-width: 56px;
+  padding: 4px 2px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(255, 253, 248, 0.72);
+  background: rgba(255, 253, 248, 0.32);
+  backdrop-filter: blur(2px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  z-index: 6;
+  transition: transform 0.16s ease;
+}
+.roof-plot-spot.planted {
+  border-style: solid;
+  border-color: rgba(255, 253, 248, 0.85);
+  background: rgba(255, 253, 248, 0.56);
+}
+.roof-plot-spot.ready-harvest {
+  border-color: #D4943A;
+  background: rgba(255, 248, 224, 0.86);
+  box-shadow: 0 0 12px rgba(212, 148, 58, 0.55);
+  animation: roofBounce 1.8s ease-in-out infinite;
+}
+.roof-plot-spot:active { transform: translate(-50%, 0) scale(0.94); }
+.roof-plot-emo {
+  font-size: 1.65rem;
+  line-height: 1.05;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.18));
+}
+.roof-plot-lbl {
+  font-size: 0.64rem;
+  font-weight: 900;
+  color: #2F2923;
+  background: rgba(255, 253, 248, 0.88);
+  padding: 1px 5px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+@keyframes roofBounce {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -4px); }
+}
+
+.roof-bird-roam {
+  position: absolute;
+  font-size: 1.35rem;
+  pointer-events: none;
+  z-index: 9;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+.roof-bird-roam.bird-a {
+  top: 24%;
+  left: 72%;
+  animation: birdHopA 4.2s ease-in-out infinite;
+}
+.roof-bird-roam.bird-b {
+  top: 15%;
+  left: 18%;
+  animation: birdGlideB 7.5s ease-in-out infinite;
+}
+@keyframes birdHopA {
+  0%, 100% { transform: translate(0, 0) scaleX(1); }
+  30% { transform: translate(-14px, -7px) scaleX(1); }
+  55% { transform: translate(-22px, 0) scaleX(-1); }
+  80% { transform: translate(-6px, -5px) scaleX(-1); }
+}
+@keyframes birdGlideB {
+  0% { transform: translate(0, 0) rotate(-4deg); opacity: 0.9; }
+  45% { transform: translate(110px, -12px) rotate(5deg); opacity: 1; }
+  50% { transform: translate(115px, -10px) scaleX(-1); opacity: 1; }
+  95% { transform: translate(4px, 4px) scaleX(-1); opacity: 0.9; }
+  100% { transform: translate(0, 0) scaleX(1); opacity: 0.9; }
+}
+
+/* 5. 책 표지 썸네일 & Google Books 자동 검색 드롭다운 */
+.book-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+.book-cover-thumb {
+  width: 56px;
+  height: 78px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 8px rgba(47, 41, 35, 0.14);
+  background: var(--surface-soft);
+}
+.book-cover-ph {
+  width: 56px;
+  height: 78px;
+  border-radius: 7px;
+  border: 1px dashed var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+.book-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+.book-search-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  text-align: left;
+  cursor: pointer;
+}
+.book-search-item img {
+  width: 34px;
+  height: 48px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* 6. 건강방 식단 분석 · 살림방 구역 가이드 · 취미 카페 · B1 작은 폰트 */
+.meal-analysis-box {
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(235, 242, 235, 0.72);
+  border: 1px solid rgba(94, 122, 97, 0.3);
+  font-size: 0.82rem;
+  line-height: 1.42;
+}
+html[data-theme="dark"] .meal-analysis-box {
+  background: rgba(62, 82, 65, 0.35);
+}
+.zone-guide-box {
+  margin-top: 5px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.82);
+  border: 1px dashed rgba(138, 106, 62, 0.35);
+  font-size: 0.78rem;
+  line-height: 1.46;
+  color: var(--text-muted);
+}
+html[data-theme="dark"] .zone-guide-box {
+  background: rgba(34, 29, 25, 0.78);
+}
+.cafe-menu-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(248, 238, 224, 0.75);
+  border: 1px solid rgba(176, 132, 82, 0.36);
+  margin-bottom: 8px;
+}
+html[data-theme="dark"] .cafe-menu-banner {
+  background: rgba(58, 46, 36, 0.56);
+}
+.bedtime-choice-grid .choice-card b {
+  font-size: 0.80rem !important;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.collapse-section-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+/* === END OF styles.css v35 === */
 
