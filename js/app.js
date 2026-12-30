@@ -26,6 +26,7 @@ const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
   decorFloor: '2F', decorCat: 'all', decorSeason: 'all', bagExpanded: false, selectedObjId: '',
   reflectCat: 'all', reflectId: '', showReflectList: false,
+  lobbyHubOpen: true, showTodoTime: false,
   mascotTipIdx: 0, quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
   expCat: 'food', expMood: 'need', homeTipCat: 'all', settingsTab: 'floors'
 };
@@ -70,7 +71,6 @@ function updateHeaderAndNav() {
   document.getElementById('loginBtn')?.addEventListener('click', () => signInWithPopup(auth, provider).catch(() => toast('로그인을 취소했어요.')));
   document.getElementById('logoutBtn')?.addEventListener('click', () => { if (confirm('로그아웃할까요?')) signOut(auth); });
 
-  // 1F 로비 첫 화면에서는 어색한 '1F 오늘 로비' 상단 바를 숨기고 날짜가 맨 위로 오게 함
   const ind = document.getElementById('floorIndicator');
   const isLobbyHome = ctx.view === 'floor' && ctx.floor === '1F';
   if (isLobbyHome) {
@@ -173,7 +173,7 @@ function render() {
 
 function bindMainInputs(main) {
   main.querySelector('#datePickerInput')?.addEventListener('change', (e) => { ctx.date = e.target.value || getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); });
-  main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
+  main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); render(); });
   main.querySelector('#oneThingInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
   main.querySelector('#studyQInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).studyQuestion = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
   main.querySelector('#recallNoteInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).recallNote = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: '5F', kind: 'recall', dateStr: ctx.date }); updateHeaderAndNav(); });
@@ -191,12 +191,15 @@ function bindMainInputs(main) {
   main.querySelectorAll('[data-room-mood]').forEach(sel => sel.addEventListener('change', () => {
     store.decor.rooms[sel.dataset.roomMood].mood = sel.value; saveConfig({ immediate: true }); render();
   }));
-  main.querySelector('#addTodoBtn')?.addEventListener('click', () => {
-    const txt = main.querySelector('#newTodoText').value.trim(); if (!txt) return;
-    const time = main.querySelector('#newTodoTime').value || '';
+  const submitTodo = () => {
+    const txt = main.querySelector('#newTodoText')?.value.trim(); if (!txt) return;
+    const time = main.querySelector('#newTodoTime')?.value || '';
     getDayRec(ctx.date).todos.push({ id: genId('td'), text: txt, time, done: false });
+    ctx.showTodoTime = false;
     saveDay(ctx.date); render();
-  });
+  };
+  main.querySelector('#addTodoBtn')?.addEventListener('click', submitTodo);
+  main.querySelector('#newTodoText')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitTodo(); });
   main.querySelector('#saveReflectBtn')?.addEventListener('click', () => {
     const inp = main.querySelector('#reflectAnswerInput');
     const ans = inp?.value.trim();
@@ -226,10 +229,12 @@ function bindMainInputs(main) {
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+  if (t.dataset.toggleLobbyHub) { ctx.lobbyHubOpen = ctx.lobbyHubOpen === false; render(); return; }
+  if (t.dataset.toggleTodoTime) { ctx.showTodoTime = !ctx.showTodoTime; render(); return; }
   if (t.dataset.backLobby) { goLobbyInstant(); return; }
   if (t.dataset.mascotTap) { ctx.mascotTipIdx = (ctx.mascotTipIdx || 0) + 1; render(); return; }
   if (t.dataset.shiftDate) { ctx.date = shiftDate(ctx.date, Number(t.dataset.shiftDate)); ctx.gcalEvents = null; render(); refreshGcal(true); return; }
