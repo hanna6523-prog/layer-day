@@ -22,7 +22,7 @@ const LOBBY_GUIDES = [
   { file: 'mascot_cheung_wink.png', msg: '어서 와! 집 층을 누르면 바로 이동하고, 오른쪽 + 버튼으로 방을 꾸밀 수 있어.' },
   { file: 'mascot_cheung_cheer.png', msg: '오늘의 하루 티켓을 적거나 고정 습관을 체크하면 반짝이는 선물 상자를 열 수 있어!' },
   { file: 'mascot_cheung_elev.png', msg: '오른쪽 황동 엘리베이터나 아래 [층 이동]을 누르면 원하는 층으로 슝~ 이동해!' },
-  { file: 'mascot_cheung_letter.png', msg: '안 쓰는 방은 [층·방 관리]에서 끌 수 있고, [우편함]에서 소비 성향과 층별 분석을 볼 수 있어!' }
+  { file: 'mascot_cheung_letter.png', msg: '새 기록이 쌓이면 아래 [우편함]에 N 알림이 떠! 소비 성향과 층별 분석을 확인해 봐!' }
 ];
 
 const DECOR_GUIDES = [
@@ -33,9 +33,25 @@ const DECOR_GUIDES = [
 ];
 
 export function hasUnreadMail(today = getLocalDateStr()) {
-  const latestMailAt = (store.mailbox || []).reduce((mx, m) => Math.max(mx, m.createdAt || 0), 0);
   const seenAt = store.config.lastMailSeenAt || 0;
+  if (!seenAt) return true;
+
+  const latestMailAt = (store.mailbox || []).reduce((mx, m) => Math.max(mx, m.createdAt || 0), 0);
   if (latestMailAt > seenAt) return true;
+
+  const ym = getYM(today);
+  const latestDayAt = Object.values(store.daysByMonth?.[ym] || {}).reduce((mx, d) => Math.max(mx, d?.updatedAt || 0), 0);
+  if (latestDayAt > seenAt) return true;
+
+  const latestNoteAt = Object.values(store.notesByMonth?.[ym] || {}).reduce((mx, n) => Math.max(mx, n?.updatedAt || 0), 0);
+  if (latestNoteAt > seenAt) return true;
+
+  const latestExpAt = (store.expensesByMonth?.[ym] || []).reduce((mx, e) => {
+    const ts = parseInt(String(e?.id || '').split('_')[1] || '0', 36);
+    return Number.isFinite(ts) ? Math.max(mx, ts) : mx;
+  }, 0);
+  if (latestExpAt > seenAt) return true;
+
   const isWeeklyDay = new Date(today + 'T00:00:00').getDay() === 0 || today.endsWith('-01');
   if (isWeeklyDay && store.config.lastMailSeenDate !== today) return true;
   return false;
@@ -83,7 +99,7 @@ function cheungFloatHtml(ctx, floorId, { isDecor = false } = {}) {
     </div>`;
 }
 
-function dateBarHtml(dateStr) {
+function dateBarHtml(dateStr, isLobby = false) {
   const d = new Date(dateStr + 'T00:00:00');
   const wk = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
   const rec = getDayRec(dateStr);
@@ -97,14 +113,17 @@ function dateBarHtml(dateStr) {
           <span class="date-wk">(${wk})</span>
           <button class="icon-btn" data-shift-date="1" type="button">›</button>
         </div>
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div style="display:flex;gap:5px;align-items:center;">
           <button class="btn btn-soft btn-sm" data-go-today="1" type="button">오늘</button>
-          <button class="btn ${rec.restDay ? 'btn-primary' : 'btn-soft'} btn-sm" data-toggle-rest="1" type="button">🌿 쉬어가는 날</button>
+          <button class="btn ${rec.restDay ? 'btn-primary' : 'btn-soft'} btn-sm" data-toggle-rest="1" type="button">🌿 쉬어가기</button>
         </div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;gap:6px;flex-wrap:wrap;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px;gap:6px;flex-wrap:wrap;">
         <span class="pill pill-amber">🪟 이번 달 불 켜진 날 ${opened}일</span>
-        <button class="btn btn-soft btn-sm" data-open-resource-guide="1" type="button">💡 코인·물·씨앗 안내</button>
+        <div style="display:flex;gap:5px;align-items:center;">
+          ${isLobby ? `<button class="btn btn-primary btn-sm" data-open-guide="1" type="button">🗺️ 층별 안내도</button>` : ''}
+          <button class="btn btn-soft btn-sm" data-open-resource-guide="1" type="button">💡 재화 안내</button>
+        </div>
       </div>
     </section>`;
 }
@@ -213,7 +232,6 @@ function fullTowerHtml(ctx, dateStr) {
       </div>`;
   }).join('');
 
-  // 현재 층은 가려지지 않는 반투명 유리 엘리베이터 그림 + 아래 작은 층수 태그로 표시
   const railBtns = enabled.map(fid => {
     const dNum = displayFloorNum(fid);
     if (ctx.floor === fid) {
@@ -229,19 +247,11 @@ function fullTowerHtml(ctx, dateStr) {
   return `
     <section class="card tower-card">
       <div class="tower-outer-frame">
-        <div class="tower-top-bar">
-          <button class="tower-roof-pill" data-go-floor="RF" type="button">
-            <img src="${ASSET_BASE}badge_sunflower.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-            <span style="display:none;">🌻</span>
-            <span>RF 옥상 정원 · 소품 ${rfCount} · 새 ${rf.birdVisits || 0}</span>
-          </button>
-        </div>
-
         <div class="tower-house-wrap">
           <div class="tower-roof-cap" data-go-floor="RF">
             <img src="${ASSET_BASE}tower_slice_roof.png" alt="옥상 정원"
                  onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${ASSET_BASE}room_rf_rooftop.png';}else if(s===1){this.dataset.fb='2';this.src='${ASSET_BASE}roof_bg.png';}" />
-            <span class="tower-roof-cap-label">🌻 옥상 정원 가기 →</span>
+            <span class="tower-roof-cap-label">🌻 RF 옥상 정원 · 소품 ${rfCount} · 새 ${rf.birdVisits || 0} →</span>
           </div>
 
           <div class="full-tower-body">
@@ -251,7 +261,7 @@ function fullTowerHtml(ctx, dateStr) {
         </div>
 
         <div class="tower-off-hint">
-          <span>💡 안 쓰는 방을 끄면 켜진 층만 1F부터 자동으로 깔끔하게 이어져요.</span>
+          <span>💡 안 쓰는 방을 끄면 켜진 층만 1F부터 자동으로 이어져요.</span>
           <button class="btn btn-soft btn-sm" data-open-settings-floors="1" type="button">층·방 관리</button>
         </div>
       </div>
@@ -284,10 +294,10 @@ function renderLobby(ctx, dateStr) {
     : (store.config.gcalEnabled ? `<div class="row-sub" style="margin-bottom:8px;">🔄 구글 캘린더 인증이 만료되었어요. 오른쪽 <b>[다시 연결]</b>을 눌러주세요.</div>` : '');
 
   return `
-    ${dateBarHtml(dateStr)}
+    ${dateBarHtml(dateStr, true)}
     ${mailUnread ? `
       <div class="mail-alert-bar">
-        <span>💌 우편함에 새 소식·편지가 도착했어요!</span>
+        <span>💌 우편함에 확인할 분석·편지가 도착했어요!</span>
         <button class="btn btn-primary btn-sm sparkle-btn" data-open-report="7" type="button">열어보기</button>
       </div>` : ''}
     ${cheungFloatHtml(ctx, '1F')}
