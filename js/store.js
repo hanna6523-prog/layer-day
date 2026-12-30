@@ -225,4 +225,245 @@ export function rewardHabitAction({ floorId, kind, dateStr = getLocalDateStr() }
 
   let msg = '';
   if (floorId === '3F') { d.waterDrops = (d.waterDrops || 0) + 2; const c = grantCoins(10, dateStr); msg = `💧 +2 · ✦ +${c}`; }
-  else if (floorId === '2F' || floorId === 'B1') { d.waterDrops = (d.waterDrops || 0) + 1; const
+  else if (floorId === '2F' || floorId === 'B1') { d.waterDrops = (d.waterDrops || 0) + 1; const c = grantCoins(15, dateStr); msg = `✦ +${c} · 💧 +1`; }
+  else { d.seeds = (d.seeds || 0) + 1; const c = grantCoins(12, dateStr); msg = `✦ +${c} · 🌱 +1`; }
+  onToast(msg);
+  saveConfig();
+}
+
+export function claimBox(dateStr, tier) {
+  const d = store.decor;
+  const k = `${dateStr}:box${tier}`;
+  if (d.claimedBoxes[k]) return null;
+  const status = getHealthAxesStatus(dateStr);
+  const rec = getDayRec(dateStr);
+  const unlocked = (tier === 1 && (Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.oneThing || '').trim()) || status.count >= 1))
+    || (tier === 2 && status.count >= 2) || (tier === 3 && status.count >= 3);
+  if (!unlocked) return null;
+
+  d.claimedBoxes[k] = true;
+  const notOwned = DECOR_ITEMS.filter(it => !d.unlockedItems.includes(it.id));
+  playDing();
+  if ((tier === 3 || tier === 1) && notOwned.length > 0) {
+    const picked = notOwned[Math.floor(Math.random() * notOwned.length)];
+    d.unlockedItems.push(picked.id);
+    saveConfig({ immediate: true });
+    return { type: 'item', item: picked, coins: 0 };
+  }
+  const got = grantCoins(tier === 1 ? 15 : 25, dateStr);
+  d.waterDrops = (d.waterDrops || 0) + 1;
+  saveConfig({ immediate: true });
+  return { type: 'coins', coins: got, item: null };
+}
+
+export function waterPlant(floorId) {
+  const d = store.decor;
+  if ((d.waterDrops || 0) <= 0) return null;
+  d.waterDrops -= 1;
+  if (floorId === 'RF') {
+    d.rooftop.water = (d.rooftop.water || 0) + 1;
+    playDing(); saveConfig({ immediate: true });
+    onToast(`🌻 옥상 정원에 물을 줬어요! (누적 ${d.rooftop.water}회)`);
+    return d.rooftop.water;
+  }
+  if (!d.plants[floorId]) d.plants[floorId] = { type: 'monstera', water: 0 };
+  d.plants[floorId].water += 1;
+  const st = getPlantStage(d.plants[floorId].water);
+  playDing(); saveConfig({ immediate: true });
+  onToast(`💧 ${st.icon} ${st.ko} 단계로 자랐어요!`);
+  return st;
+}
+
+export function feedRoofBirds() {
+  const d = store.decor;
+  if ((d.seeds || 0) <= 0) return false;
+  d.seeds -= 1;
+  d.rooftop.birdVisits = (d.rooftop.birdVisits || 0) + 1;
+  grantCoins(10);
+  playDing(); saveConfig({ immediate: true });
+  onToast(`🐦 새 친구들이 놀러 왔어요! (+10✦ · 총 ${d.rooftop.birdVisits}회)`);
+  return true;
+}
+
+export function buyDecorItem(kind, id) {
+  const d = store.decor;
+  const stats = getUnlockStats();
+  if (kind === 'item') {
+    const it = itemObj(id);
+    if (!it || d.unlockedItems.includes(id)) return { ok: false, reason: 'owned' };
+    if (!getUnlockStatus(it, stats).unlocked) return { ok: false, reason: 'locked', req: it.unlock.label };
+    if (d.coins < it.price) return { ok: false, reason: 'coins' };
+    d.coins -= it.price; d.unlockedItems.push(id);
+  } else if (kind === 'roof') {
+    const it = roofItemObj(id);
+    if (!it || d.unlockedRoof.includes(id)) return { ok: false, reason: 'owned' };
+    if (!getUnlockStatus(it, stats).unlocked) return { ok: false, reason: 'locked', req: it.unlock.label };
+    if (d.coins < it.price) return { ok: false, reason: 'coins' };
+    d.coins -= it.price; d.unlockedRoof.push(id);
+  } else if (kind === 'pet') {
+    const p = PET_TYPES.find(x => x.id === id);
+    if (!p || d.unlockedPets.includes(id)) return { ok: false, reason: 'owned' };
+    if (!getUnlockStatus(p, stats).unlocked) return { ok: false, reason: 'locked', req: p.unlock.label };
+    if (d.coins < p.price) return { ok: false, reason: 'coins' };
+    d.coins -= p.price; d.unlockedPets.push(id);
+  }
+  playDing(); saveConfig({ immediate: true });
+  return { ok: true };
+}
+
+export function addHomeTip(cat, text) { if (!text.trim()) return; store.homeTips.unshift({ id: genId('ht'), cat, text: text.trim(), fav: false }); saveConfig({ immediate: true }); }
+export function toggleHomeTipFav(id) { const t = store.homeTips.find(x => x.id === id); if (t) { t.fav = !t.fav; saveConfig({ immediate: true }); } }
+export function deleteHomeTip(id) { store.homeTips = store.homeTips.filter(x => x.id !== id); saveConfig({ immediate: true }); }
+export function addCustomQuote(text, src) { if (!text.trim()) return; store.customQuotes.unshift({ id: genId('cq'), ko: text.trim(), src: (src || '나의 문장').trim() }); saveConfig({ immediate: true }); }
+export function deleteCustomQuote(id) { store.customQuotes = store.customQuotes.filter(x => x.id !== id); saveConfig({ immediate: true }); }
+export function addCustomHobby(name) { const v = (name || '').trim(); if (!v) return; if (!store.customHobbies.includes(v)) store.customHobbies.push(v); saveConfig({ immediate: true }); }
+
+export function clearRoomDecor(floorId) { if (store.decor.rooms[floorId]) store.decor.rooms[floorId].placed = []; saveConfig({ immediate: true }); }
+export async function resetAllData() {
+  try {
+    ['layer_day_v9', 'layer_day_v8', 'layer_day_v7', 'layer_day_v6', 'layer_day_v5'].forEach(k => localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k => k.startsWith('layer_day_gcal_ev_')).forEach(k => localStorage.removeItem(k));
+    sessionStorage.removeItem('layer_day_gcal_tok');
+  } catch {}
+  store = createEmptyStore();
+  store.updatedAt = Date.now();
+  persistLocal();
+  if (currentUser) {
+    try {
+      await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
+        schemaVersion: 9, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        digitalRules: store.digitalRules, prayers: [], homeTips: store.homeTips,
+        customQuotes: [], customHobbies: [], mailbox: [], expensesByMonth: {}, decor: store.decor
+      })));
+    } catch {}
+  }
+}
+
+export function addMailboxLetter({ date, stampId, text, mode }) {
+  const entry = { id: genId('ml'), date, stampId, text: text.trim(), mode: mode || 'keep', createdAt: Date.now() };
+  store.mailbox.unshift(entry);
+  if (store.mailbox.length > 200) store.mailbox = store.mailbox.slice(0, 200);
+  rewardHabitAction({ floorId: '2F', kind: 'mailbox', dateStr: date });
+  saveConfig({ immediate: true });
+  return entry;
+}
+
+export function addExpense({ date, catId, amount, memo, mood }) {
+  const ym = getYM(date);
+  if (!store.expensesByMonth[ym]) store.expensesByMonth[ym] = [];
+  store.expensesByMonth[ym].unshift({ id: genId('ex'), date, catId, amount: Math.max(0, Number(amount) || 0), memo: (memo || '').trim(), mood: mood || 'need' });
+  rewardHabitAction({ floorId: '7F', kind: 'expense', dateStr: date });
+  saveConfig({ immediate: true });
+}
+export function deleteExpense(date, exId) {
+  const ym = getYM(date);
+  if (!store.expensesByMonth[ym]) return;
+  store.expensesByMonth[ym] = store.expensesByMonth[ym].filter(x => x.id !== exId);
+  saveConfig({ immediate: true });
+}
+
+export function countOpenedDays(ym) {
+  const map = store.daysByMonth[ym] || {}; const notes = store.notesByMonth[ym] || {}; const set = new Set();
+  Object.entries(map).forEach(([ds, r]) => {
+    if ((r.wordOfDay || '').trim() || (r.oneThing || '').trim() || r.restDay || (r.walkTier || 0) > 0 || Object.values(r.checks || {}).some(Boolean)) set.add(ds);
+  });
+  Object.values(notes).forEach(n => { if (n?.date?.startsWith(ym)) set.add(n.date); });
+  (store.mailbox || []).forEach(m => { if (m?.date?.startsWith(ym)) set.add(m.date); });
+  return set.size;
+}
+
+export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
+  const dates = [];
+  for (let i = 0; i < daysCount; i++) dates.push(shiftDate(baseDate, -i));
+  const floorHits = {}; let litDays = 0, bodyDays = 0, mindDays = 0, restDays = 0;
+  const kidTotals = { health: 0, study: 0, art: 0, heart: 0 };
+  dates.forEach(ds => {
+    const rec = getDayRec(ds); const ax = getHealthAxesStatus(ds);
+    if (ax.body) bodyDays++; if (ax.mind) mindDays++; if (ax.rest) restDays++;
+    if (ax.count > 0 || (rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) litDays++;
+    Object.entries(rec.checks || {}).forEach(([rid, st]) => {
+      if (st === 'O' || st === 'T') { const rt = store.routines.find(x => x.id === rid); if (rt) floorHits[rt.floorId] = (floorHits[rt.floorId] || 0) + 1; }
+    });
+    if ((rec.walkTier || 0) > 0) floorHits['3F'] = (floorHits['3F'] || 0) + 1;
+    Object.entries(rec.kidPillars || {}).forEach(([k, v]) => { if (v) { const p = k.split(':')[1]; if (kidTotals[p] !== undefined) kidTotals[p]++; } });
+  });
+  const bestFloor = Object.entries(floorHits).sort((a, b) => b[1] - a[1])[0]?.[0] || '3F';
+  const yms = Array.from(new Set(dates.map(getYM)));
+  const exList = yms.flatMap(ym => store.expensesByMonth[ym] || []).filter(e => dates.includes(e.date));
+  const totalSpend = exList.reduce((s, e) => s + (e.amount || 0), 0);
+  const byCat = {}; exList.forEach(e => { byCat[e.catId] = (byCat[e.catId] || 0) + (e.amount || 0); });
+  const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const goodCnt = exList.filter(e => e.mood === 'good' || e.mood === 'need').length;
+  const goodSpendPct = exList.length ? Math.round((goodCnt / exList.length) * 100) : 100;
+  const warmLetters = (store.mailbox || []).filter(m => dates.includes(m.date) && m.mode === 'keep');
+  return { daysCount, litDays, bodyDays, mindDays, restDays, bestFloor, totalSpend, topCats, goodSpendPct, kidTotals, warmLetter: warmLetters[0] || null };
+}
+
+export function saveConfig({ immediate = false } = {}) {
+  store.updatedAt = Date.now(); persistLocal();
+  if (!currentUser) { onSyncBadge('localSave'); return; }
+  onSyncBadge('syncing', 'busy');
+  clearTimeout(cfgTimer);
+  cfgTimer = setTimeout(async () => {
+    try {
+      await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
+        schemaVersion: 9, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        digitalRules: store.digitalRules, prayers: store.prayers, homeTips: store.homeTips,
+        customQuotes: store.customQuotes, customHobbies: store.customHobbies,
+        mailbox: store.mailbox, expensesByMonth: store.expensesByMonth, decor: store.decor
+      })));
+      onSyncBadge('synced', 'ok');
+    } catch (e) { console.error(e); onSyncBadge('syncErr', 'busy'); }
+  }, immediate ? 40 : 450);
+}
+
+export async function saveDay(dateStr) {
+  const ym = getYM(dateStr); const rec = getDayRec(dateStr);
+  rec.updatedAt = Date.now(); store.updatedAt = Date.now(); persistLocal();
+  if (!currentUser) { onSyncBadge('localSave'); return; }
+  onSyncBadge('syncing', 'busy');
+  try { await setDoc(doc(db, 'users', currentUser.uid, 'days', ym), { items: { [dateStr]: JSON.parse(JSON.stringify(rec)) }, updatedAt: Date.now() }, { merge: true }); onSyncBadge('synced', 'ok'); } catch { onSyncBadge('syncErr', 'busy'); }
+}
+
+export async function saveNote(note, oldDate = null) {
+  const ym = getYM(note.date); note.updatedAt = Date.now();
+  if (oldDate && getYM(oldDate) !== ym) await deleteNote(note.id, oldDate);
+  if (!store.notesByMonth[ym]) store.notesByMonth[ym] = {};
+  store.notesByMonth[ym][note.id] = note;
+  rewardHabitAction({ floorId: '2F', kind: note.verseOrQuote ? 'reading_quote' : 'reading', dateStr: note.date });
+  saveConfig({ immediate: true });
+  if (!currentUser) return;
+  try { await setDoc(doc(db, 'users', currentUser.uid, 'mind_notes', ym), { items: { [note.id]: JSON.parse(JSON.stringify(note)) } }, { merge: true }); } catch {}
+}
+
+export async function deleteNote(noteId, dateStr) {
+  const ym = getYM(dateStr); if (store.notesByMonth[ym]) delete store.notesByMonth[ym][noteId]; persistLocal();
+  if (!currentUser) return;
+  try { await updateDoc(doc(db, 'users', currentUser.uid, 'mind_notes', ym), { [`items.${noteId}`]: deleteField() }); } catch {}
+}
+
+export async function saveBook(book) {
+  book.updatedAt = Date.now(); store.books[book.id] = book; persistLocal();
+  if (book.status === 'done') grantCoins(25, getLocalDateStr());
+  saveConfig({ immediate: true });
+  if (!currentUser) return;
+  try { await setDoc(doc(db, 'users', currentUser.uid, 'library', 'books'), { items: { [book.id]: JSON.parse(JSON.stringify(book)) } }, { merge: true }); } catch {}
+}
+
+export function initAuthListener(onAuthReady) {
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    if (!user) { onSyncBadge('localSave'); onAuthReady(null); return; }
+    onSyncBadge('loading', 'busy');
+    try {
+      const snap = await getDoc(doc(db, 'users', user.uid, 'core', 'config'));
+      if (snap.exists() && (snap.data().updatedAt || 0) >= store.updatedAt) store = hydrateStore({ ...store, ...snap.data() });
+      const bk = await getDoc(doc(db, 'users', user.uid, 'library', 'books'));
+      if (bk.exists()) store.books = { ...(store.books || {}), ...(bk.data().items || {}) };
+      persistLocal(); onSyncBadge('synced', 'ok'); onAuthReady(user);
+    } catch { onSyncBadge('syncErr', 'busy'); onAuthReady(user); }
+  });
+}
+
+export const isFloorEnabled = (id) => ['RF', '1F', '2F', '3F', 'B1'].includes(id) || (store.config.enabledFloors || []).includes(id);
+// === END OF store.js ===
