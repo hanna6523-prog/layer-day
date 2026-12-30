@@ -1,13 +1,13 @@
 import {
   ASSET_BASE, DECOR_CATS, DECOR_ITEMS, FLOOR_MAP, FLOOR_ORDER, HOUSE_MOODS, PET_TYPES,
-  PLANT_TYPES, ROOF_PLANTS, ROOF_PLOTS, SEASONS, floorLabel, getCurrentSeason,
+  PLANT_TYPES, ROOF_PLANTS, ROOF_PLOTS, SEASONS, assetUrl, floorLabel, getCurrentSeason,
   getPlantStage, itemObj, makeDefaultRoofPlots, makeDefaultRoom, petTypeObj,
   plantTypeObj, roofPlantObj
 } from './config.js';
 import {
   buyDecorItem, clearRoofPlot, clearRoomDecor, displayFloorNum, esc, feedRoofBirds,
   genId, getUnlockStats, getUnlockStatus, harvestRoofPlot, hasAffordableShopItem,
-  isFloorEnabled, plantRoofPlot, playDing, saveConfig, store, waterPlant
+  isFloorEnabled, plantRoofPlot, playDing, saveConfig, store, waterPlant, waterRoofPlot
 } from './store.js';
 
 const STRIP_PLANTS = new Set(['monstera']);
@@ -69,10 +69,10 @@ function ensureFxStyle() {
   st.textContent = `
     .stage-fx-layer { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:40; }
     .stage-fx-glow { position:absolute; inset:0; animation: fxGlowFade 0.9s ease-out forwards; }
-    .stage-fx-glow.water { background: radial-gradient(circle at 50% 55%, rgba(110,196,255,0.42), transparent 68%); }
-    .stage-fx-glow.bird { background: radial-gradient(circle at 55% 45%, rgba(255,214,102,0.42), transparent 68%); }
-    .stage-fx-glow.harvest { background: radial-gradient(circle at 50% 50%, rgba(255,222,120,0.48), transparent 68%); }
-    .fx-part { position:absolute; font-size:1.7rem; will-change:transform,opacity; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.18)); }
+    .stage-fx-glow.water { background: radial-gradient(circle at 50% 45%, rgba(110,196,255,0.42), transparent 68%); }
+    .stage-fx-glow.bird { background: radial-gradient(circle at 70% 28%, rgba(255,214,102,0.42), transparent 68%); }
+    .stage-fx-glow.harvest { background: radial-gradient(circle at 50% 45%, rgba(255,222,120,0.48), transparent 68%); }
+    .fx-part { position:absolute; font-size:1.75rem; will-change:transform,opacity; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.18)); }
     .fx-drop { animation: fxDropAnim 1.15s cubic-bezier(0.22,0.8,0.36,1) forwards; }
     .fx-rise { animation: fxRiseAnim 1.25s ease-out forwards; }
     .fx-bird { animation: fxBirdAnim 1.45s ease-out forwards; }
@@ -80,25 +80,25 @@ function ensureFxStyle() {
     @keyframes fxDropAnim {
       0% { opacity:0; transform: translate(-50%, -32px) scale(0.6); }
       20% { opacity:1; transform: translate(-50%, 0) scale(1.15); }
-      85% { opacity:1; transform: translate(-50%, 66px) scale(0.95); }
-      100% { opacity:0; transform: translate(-50%, 88px) scale(0.5); }
+      85% { opacity:1; transform: translate(-50%, 54px) scale(0.95); }
+      100% { opacity:0; transform: translate(-50%, 72px) scale(0.5); }
     }
     @keyframes fxRiseAnim {
-      0% { opacity:0; transform: translate(-50%, 16px) scale(0.5); }
+      0% { opacity:0; transform: translate(-50%, 14px) scale(0.5); }
       25% { opacity:1; transform: translate(-50%, -12px) scale(1.2); }
-      100% { opacity:0; transform: translate(-50%, -70px) scale(0.85); }
+      100% { opacity:0; transform: translate(-50%, -66px) scale(0.85); }
     }
     @keyframes fxBirdAnim {
-      0% { opacity:0; transform: translate(-40px, 24px) scale(0.7) rotate(-8deg); }
-      25% { opacity:1; transform: translate(0, -6px) scale(1.2) rotate(4deg); }
-      65% { opacity:1; transform: translate(38px, -30px) scale(1.1) rotate(-6deg); }
-      100% { opacity:0; transform: translate(78px, -62px) scale(0.85) rotate(6deg); }
+      0% { opacity:0; transform: translate(-44px, 24px) scale(0.7) rotate(-8deg); }
+      30% { opacity:1; transform: translate(0, -6px) scale(1.2) rotate(4deg); }
+      68% { opacity:1; transform: translate(34px, -24px) scale(1.1) rotate(-5deg); }
+      100% { opacity:0; transform: translate(66px, -48px) scale(0.85) rotate(6deg); }
     }
   `;
   document.head.appendChild(st);
 }
 
-export function spawnStageFx(kind) {
+export function spawnStageFx(kind, targetPos = null) {
   ensureFxStyle();
   const stage = document.querySelector('.roof-living-stage') || document.querySelector('.iso-stage') || document.querySelector('#appMain');
   if (!stage) return;
@@ -108,31 +108,42 @@ export function spawnStageFx(kind) {
   glow.className = `stage-fx-glow ${kind}`;
   layer.appendChild(glow);
 
+  const cx = targetPos?.x ?? 50;
+  const cy = targetPos?.y ?? 42;
+
   const items = kind === 'water'
-    ? [
-        { emo: '💧', cls: 'fx-drop', x: 24, y: 18, d: 0 },
-        { emo: '💧', cls: 'fx-drop', x: 42, y: 12, d: 0.08 },
-        { emo: '💧', cls: 'fx-drop', x: 58, y: 16, d: 0.14 },
-        { emo: '💧', cls: 'fx-drop', x: 74, y: 20, d: 0.2 },
-        { emo: '✨', cls: 'fx-rise', x: 34, y: 58, d: 0.12 },
-        { emo: '🌿', cls: 'fx-rise', x: 50, y: 62, d: 0.18 },
-        { emo: '✨', cls: 'fx-rise', x: 66, y: 56, d: 0.24 }
-      ]
-    : kind === 'harvest'
+    ? (targetPos
       ? [
-          { emo: '✨', cls: 'fx-rise', x: 32, y: 56, d: 0 },
-          { emo: '✦', cls: 'fx-rise', x: 50, y: 48, d: 0.08 },
-          { emo: '🌸', cls: 'fx-rise', x: 68, y: 54, d: 0.14 },
-          { emo: '💛', cls: 'fx-rise', x: 44, y: 60, d: 0.2 }
+          { emo: '💧', cls: 'fx-drop', x: cx - 5, y: Math.max(8, cy - 18), d: 0 },
+          { emo: '💧', cls: 'fx-drop', x: cx, y: Math.max(6, cy - 22), d: 0.08 },
+          { emo: '💧', cls: 'fx-drop', x: cx + 5, y: Math.max(8, cy - 18), d: 0.14 },
+          { emo: '✨', cls: 'fx-rise', x: cx, y: cy, d: 0.18 },
+          { emo: '🌱', cls: 'fx-rise', x: cx + 4, y: cy + 2, d: 0.24 }
         ]
       : [
-          { emo: '🌱', cls: 'fx-drop', x: 38, y: 34, d: 0 },
-          { emo: '🌱', cls: 'fx-drop', x: 56, y: 38, d: 0.08 },
-          { emo: '🐦', cls: 'fx-bird', x: 26, y: 46, d: 0.05 },
-          { emo: '🐦', cls: 'fx-bird', x: 52, y: 38, d: 0.16 },
-          { emo: '🎵', cls: 'fx-rise', x: 44, y: 42, d: 0.22 },
-          { emo: '✨', cls: 'fx-rise', x: 68, y: 36, d: 0.28 },
-          { emo: '💛', cls: 'fx-rise', x: 60, y: 50, d: 0.34 }
+          { emo: '💧', cls: 'fx-drop', x: 14, y: 24, d: 0 },
+          { emo: '💧', cls: 'fx-drop', x: 35, y: 18, d: 0.07 },
+          { emo: '💧', cls: 'fx-drop', x: 50, y: 16, d: 0.13 },
+          { emo: '💧', cls: 'fx-drop', x: 66, y: 18, d: 0.19 },
+          { emo: '💧', cls: 'fx-drop', x: 86, y: 24, d: 0.25 },
+          { emo: '✨', cls: 'fx-rise', x: 35, y: 46, d: 0.16 },
+          { emo: '🌿', cls: 'fx-rise', x: 50, y: 46, d: 0.22 },
+          { emo: '✨', cls: 'fx-rise', x: 66, y: 46, d: 0.28 }
+        ])
+    : kind === 'harvest'
+      ? [
+          { emo: '✨', cls: 'fx-rise', x: cx - 10, y: cy, d: 0 },
+          { emo: '✦', cls: 'fx-rise', x: cx, y: cy - 6, d: 0.08 },
+          { emo: '🌸', cls: 'fx-rise', x: cx + 10, y: cy, d: 0.14 },
+          { emo: '💛', cls: 'fx-rise', x: cx, y: cy + 4, d: 0.2 }
+        ]
+      : [
+          { emo: '🌱', cls: 'fx-drop', x: 68, y: 24, d: 0 },
+          { emo: '🌱', cls: 'fx-drop', x: 76, y: 28, d: 0.08 },
+          { emo: '🐦', cls: 'fx-bird', x: 46, y: 34, d: 0.05 },
+          { emo: '🕊️', cls: 'fx-bird', x: 64, y: 28, d: 0.16 },
+          { emo: '🎵', cls: 'fx-rise', x: 72, y: 24, d: 0.22 },
+          { emo: '✨', cls: 'fx-rise', x: 78, y: 20, d: 0.28 }
         ];
 
   items.forEach((p) => {
@@ -245,13 +256,13 @@ export function hydratePlantSprites(root = document) {
           const cropped = cropPlantStage(probe, idx, forceStrip);
           if (cropped) { plantCropCache.set(key, cropped); setImg(cropped); return; }
         } catch {}
-        setFallbackCss(ASSET_BASE + fname);
+        setFallbackCss(assetUrl(fname));
       };
       probe.onerror = () => {
         if (!isRetry && alt && alt !== fname) loadSrc(alt, true);
         else el.innerHTML = '<span style="font-size:2.1rem;">🪴</span>';
       };
-      probe.src = ASSET_BASE + fname;
+      probe.src = assetUrl(fname);
     };
     loadSrc(file, false);
   });
@@ -304,13 +315,12 @@ function renderItemCard(it, kind, fid, owned, placedCount, stats, inShop) {
   return `
     <div class="item-card ${owned ? 'owned' : ''} ${locked ? 'locked' : ''} ${inShop && canAfford ? 'buy-ready' : ''}">
       ${locked ? `<span class="lock-badge">🔒 잠김</span>` : ''}
-      <div class="item-thumb"><img src="${ASSET_BASE}${it.file}" alt="${esc(it.ko)}" loading="lazy" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.3rem>${it.icon}</span>';" /></div>
+      <div class="item-thumb"><img src="${assetUrl(it.file)}" alt="${esc(it.ko)}" loading="lazy" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.4rem>${it.icon}</span>';" /></div>
       <div class="row-title" style="font-size:0.86rem;">${esc(it.ko)}</div>
       ${btnHtml}
     </div>`;
 }
 
-// ===== 꾸미기 상점 (실내 아이템 + 반려동물 2탭 — 옥상 정원 탭 제거) =====
 export function openShopModal(ctx, mode, onRerender, toast) {
   const modal = document.getElementById('shopModal');
   const body = document.getElementById('shopBody');
@@ -416,12 +426,12 @@ export function openShopModal(ctx, mode, onRerender, toast) {
   modal.classList.add('open');
 }
 
-// ===== 살아 움직이는 옥상 정원(RF) — 5칸 화분 직접 심기·자동 성장·수확 & 오가는 새 =====
+// ===== 살아 움직이는 옥상 정원(RF) — 5칸 나무 텃밭 안 씨앗·물방울 드래그 & 개별/전체 물주기 & 새집 새 =====
 function renderLivingRooftopCard(ctx) {
   const rf = store.decor.rooftop || { water: 0, birdVisits: 0, plots: makeDefaultRoofPlots(), harvested: 0 };
   if (!Array.isArray(rf.plots) || rf.plots.length !== 5) rf.plots = makeDefaultRoofPlots();
-  const waterReady = (store.decor.waterDrops || 0) > 0;
-  const seedReady = (store.decor.seeds || 0) > 0;
+  const waterDrops = store.decor.waterDrops || 0;
+  const seeds = store.decor.seeds || 0;
   const anyFlower = rf.plots.some(p => p && p.growth >= 2);
   const anyReady = rf.plots.some(p => p && p.growth >= 3);
   const showBirdA = (rf.birdVisits || 0) > 0 || anyFlower;
@@ -429,6 +439,7 @@ function renderLivingRooftopCard(ctx) {
   const selSlot = typeof ctx.selectedRoofSlot === 'number' ? ctx.selectedRoofSlot : null;
   const selPlotData = selSlot !== null ? rf.plots[selSlot] : null;
   const selMeta = selSlot !== null ? ROOF_PLOTS[selSlot] : null;
+  const dragSeedObj = roofPlantObj(ctx.dragSeedId || 'tulip');
 
   const plotButtonsHtml = ROOF_PLOTS.map((p) => {
     const slot = rf.plots[p.idx];
@@ -455,31 +466,42 @@ function renderLivingRooftopCard(ctx) {
 
   return `
     <section class="card" style="padding:10px 11px;">
-      <div class="roof-living-stage">
-        <img class="room-bg-img" src="${ASSET_BASE}roof_bg.png" alt="옥상 정원"
-             onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${ASSET_BASE}room_rf_rooftop.png';}" />
+      <div class="roof-living-stage" id="roofLivingStage">
+        <img class="room-bg-img" src="${assetUrl('roof_bg.png')}" alt="옥상 정원"
+             onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${assetUrl('room_rf_rooftop.png')}';}" />
         ${plotButtonsHtml}
         ${showBirdA ? `<span class="roof-bird-roam bird-a" aria-hidden="true">🐦</span>` : ''}
         ${showBirdB ? `<span class="roof-bird-roam bird-b" aria-hidden="true">🕊️</span>` : ''}
       </div>
 
-      <div class="decor-action-bar" style="grid-template-columns:repeat(2,1fr);margin-top:8px;">
-        <button class="btn btn-primary ${waterReady ? 'sparkle-btn' : ''}" data-water-plant="RF" type="button">💧 전체 물 주기 (${store.decor.waterDrops || 0})</button>
-        <button class="btn btn-soft ${seedReady ? 'sparkle-btn' : ''}" data-feed-birds="1" type="button">🌱 새 모이 주기 (${store.decor.seeds || 0})</button>
+      <div class="roof-drag-tray">
+        <button class="roof-drag-pill" data-roof-drag="seed" data-seed-id="${dragSeedObj.id}" type="button" title="화분 안으로 끌어 심기">
+          ${dragSeedObj.icon} ${esc(dragSeedObj.ko)} 끌어 심기
+        </button>
+        <button class="roof-drag-pill water-pill" data-roof-drag="water" type="button" title="화분 위로 끌어 물 주기">
+          💧 물 끌어 주기 (${waterDrops})
+        </button>
+        <button class="btn btn-soft btn-sm" style="margin-left:auto;padding:3px 8px;font-size:0.74rem;" data-cycle-drag-seed="1" type="button">씨앗 바꾸기 ↻</button>
+      </div>
+
+      <div class="decor-action-bar" style="grid-template-columns:repeat(2,1fr);margin-top:7px;">
+        <button class="btn btn-primary ${waterDrops > 0 ? 'sparkle-btn' : ''}" data-water-plant="RF" type="button">💧 전체 물 주기 (${waterDrops})</button>
+        <button class="btn btn-soft ${seeds > 0 ? 'sparkle-btn' : ''}" data-feed-birds="1" type="button">🌱 새 모이 주기 (${seeds})</button>
       </div>
 
       <div class="row-sub" style="margin-top:6px;text-align:center;">
         💧 물 주기 <b>${rf.water || 0}회</b> · 🐦 새 방문 <b>${rf.birdVisits || 0}회</b> · 🧺 수확 <b>${rf.harvested || 0}회</b>
       </div>
       <div class="row-sub" style="margin-top:2px;text-align:center;font-size:0.74rem;">
-        💡 화분을 톡 눌러 꽃·채소를 심어보세요. 습관을 체크하거나 물을 주면 저절로 자라요!
+        💡 위 씨앗·물을 화분으로 끌어 놓거나, 화분을 톡 눌러 골라 심고 키워보세요!
       </div>
 
       ${selMeta ? `
         <div class="decor-panel-box" style="margin-top:8px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
             <span style="font-size:0.84rem;font-weight:900;">🪴 ${esc(selMeta.label)} ${selPlotData ? `(${esc(roofPlantObj(selPlotData.plantId).ko)} · ${selPlotData.growth + 1}/4단계)` : '· 무엇을 심을까요?'}</span>
             <div style="display:flex;gap:4px;">
+              ${selPlotData && selPlotData.growth < 3 ? `<button class="btn btn-primary btn-sm" style="padding:3px 8px;" data-water-roof-slot="${selSlot}" type="button">💧 물 주기</button>` : ''}
               ${selPlotData ? `<button class="btn btn-danger btn-sm" style="padding:3px 7px;" data-clear-roof-slot="${selSlot}" type="button">비우기</button>` : ''}
               <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-close-roof-picker="1" type="button">닫기</button>
             </div>
@@ -521,7 +543,7 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
     const animCls = meta.anim ? `anim-${meta.anim}` : '';
     const inner = obj.kind === 'plant'
       ? renderPlantSpriteHtml(meta.plant.type, meta.plant.water)
-      : `<img src="${ASSET_BASE}${meta.file}" alt="${esc(meta.name)}" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.2rem>${meta.icon}</span>';" />`;
+      : `<img src="${assetUrl(meta.file)}" alt="${esc(meta.name)}" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.3rem>${meta.icon}</span>';" />`;
     return `
       <div class="free-obj ${ctx.selectedObjId === obj.id ? 'selected' : ''} ${animCls}"
            data-obj-id="${obj.id}"
@@ -591,8 +613,8 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
       <div class="chip-bar" style="margin-bottom:8px;">${floorChips}</div>
 
       <div class="iso-stage ${darkWall ? 'dark-wall' : ''}" data-stage-floor="${fid}" style="background:${mood.wall};margin-bottom:0;">
-        <img class="room-bg-img" src="${ASSET_BASE}${stageBgSrc}" alt="와이드 방 배경"
-             onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${ASSET_BASE}room_bg_iso.png';}else if(s===1){this.dataset.fb='2';this.src='${ASSET_BASE}room_bg_luxury.png';}" />
+        <img class="room-bg-img" src="${assetUrl(stageBgSrc)}" alt="와이드 방 배경"
+             onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${assetUrl('Room_bg_wide.png')}';}else if(s===1){this.dataset.fb='2';this.src='${assetUrl('room_bg_iso.png')}';}else if(s===2){this.dataset.fb='3';this.src='${assetUrl('room_bg_luxury.png')}';}" />
         ${useHeroBg ? '' : `<div class="room-tint" style="background:${mood.tint};"></div>`}
         ${placedHtml}
         ${emptyCueHtml}
@@ -635,11 +657,11 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
     <section class="card">
       <div class="card-head" style="margin-bottom:8px;">
         <div class="card-title">
-          <img class="title-ico" src="${ASSET_BASE}icon_itembox.png" alt="" onerror="this.style.display='none';" />
+          <img class="title-ico" src="${assetUrl('icon_itembox.png')}" alt="" onerror="this.style.display='none';" />
           내 아이템함 (${store.decor.unlockedItems.length + ownedPets.length})
         </div>
         <button class="shop-launch-btn ${shopReady ? 'sparkle-btn' : ''}" data-open-shop="${selCat === 'pet' ? 'pet' : 'indoor'}" type="button">
-          <img src="${ASSET_BASE}icon_shop.png" alt="" onerror="this.style.display='none';" />
+          <img src="${assetUrl('icon_shop.png')}" alt="" onerror="this.style.display='none';" />
           <span>상점 열기</span>
         </button>
       </div>
@@ -669,7 +691,122 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   `;
 }
 
+// ===== 옥상 씨앗·물방울 손가락 드래그 → 5개 화분 중 닿은 곳으로 바로 심기 / 물 주기 =====
+export function bindRoofDrag(root, ctx, rerender, toast) {
+  const stage = root.querySelector('#roofLivingStage');
+  if (!stage) return;
+  const pills = root.querySelectorAll('.roof-drag-pill[data-roof-drag]');
+  if (!pills.length) return;
+
+  pills.forEach((pill) => {
+    pill.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const dragKind = pill.dataset.roofDrag;
+      const seedId = pill.dataset.seedId || ctx.dragSeedId || 'tulip';
+      const plObj = roofPlantObj(seedId);
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let moved = false;
+      let hoveredEl = null;
+
+      const ghost = document.createElement('div');
+      ghost.className = 'roof-drag-ghost';
+      ghost.textContent = dragKind === 'water' ? '💧' : plObj.icon;
+      ghost.style.left = `${startX}px`;
+      ghost.style.top = `${startY}px`;
+      ghost.style.opacity = '0';
+      document.body.appendChild(ghost);
+
+      try { pill.setPointerCapture(e.pointerId); } catch {}
+
+      const findPlotAt = (cx, cy) => {
+        const spots = stage.querySelectorAll('.roof-plot-spot[data-roof-slot]');
+        let best = null;
+        let bestDist = 54;
+        spots.forEach((sp) => {
+          const r = sp.getBoundingClientRect();
+          const mx = r.left + r.width / 2;
+          const my = r.top + r.height / 2;
+          const d = Math.hypot(cx - mx, cy - my);
+          if (d < bestDist) { bestDist = d; best = sp; }
+        });
+        return best;
+      };
+
+      const onMove = (ev) => {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+          moved = true;
+          ghost.style.opacity = '1';
+        }
+        if (!moved) return;
+        ghost.style.left = `${ev.clientX}px`;
+        ghost.style.top = `${ev.clientY}px`;
+        const hit = findPlotAt(ev.clientX, ev.clientY);
+        if (hoveredEl && hoveredEl !== hit) hoveredEl.classList.remove('drop-hover');
+        hoveredEl = hit;
+        if (hoveredEl) hoveredEl.classList.add('drop-hover');
+      };
+
+      const onEnd = (ev) => {
+        pill.removeEventListener('pointermove', onMove);
+        pill.removeEventListener('pointerup', onEnd);
+        pill.removeEventListener('pointercancel', onEnd);
+        try { pill.releasePointerCapture(ev.pointerId); } catch {}
+        if (hoveredEl) hoveredEl.classList.remove('drop-hover');
+        ghost.remove();
+
+        if (!moved) {
+          if (dragKind === 'seed') {
+            toast('👆 이 씨앗을 손가락으로 끌어 위 나무 화분 안에 놓아보세요!');
+          } else {
+            toast('👆 물방울을 끌어 화분 위에 놓거나 아래 [전체 물 주기]를 눌러보세요!');
+          }
+          return;
+        }
+
+        const hit = findPlotAt(ev.clientX, ev.clientY);
+        if (!hit) {
+          toast('나무 화분 흙 안으로 쏙 넣어주세요!');
+          return;
+        }
+        const slotIdx = Number(hit.dataset.roofSlot);
+        const plotMeta = ROOF_PLOTS[slotIdx];
+        const fxPos = plotMeta ? { x: plotMeta.left, y: 100 - plotMeta.bottom } : null;
+
+        if (dragKind === 'seed') {
+          const pl = plantRoofPlot(slotIdx, seedId);
+          if (pl) {
+            toast(`${pl.icon} ${plotMeta.label}에 ${pl.ko}을(를) 심었어요!`);
+            ctx.selectedRoofSlot = null;
+            rerender();
+            spawnStageFx('harvest', fxPos);
+          }
+        } else if (dragKind === 'water') {
+          const res = waterRoofPlot(slotIdx);
+          if (res.ok) {
+            playWaterSound();
+            rerender();
+            spawnStageFx('water', fxPos);
+          } else if (res.reason === 'no_water') {
+            toast('물방울이 없어요. 3F 건강방에서 틈새 운동·식단을 체크해 모아보세요!');
+          } else if (res.reason === 'empty') {
+            toast('빈 화분이에요! 먼저 씨앗을 끌어 심어보세요.');
+          } else if (res.reason === 'max') {
+            toast('이미 다 자랐어요! 화분을 톡 눌러 수확(+20✦)해 보세요!');
+          }
+        }
+      };
+
+      pill.addEventListener('pointermove', onMove);
+      pill.addEventListener('pointerup', onEnd);
+      pill.addEventListener('pointercancel', onEnd);
+    });
+  });
+}
+
 export function bindDecorDrag(root, ctx, rerender, toast) {
+  bindRoofDrag(root, ctx, rerender, toast);
+
   const stage = root.querySelector('.iso-stage[data-stage-floor]');
   if (!stage) return;
   const fid = stage.dataset.stageFloor;
@@ -728,18 +865,27 @@ export function bindDecorDrag(root, ctx, rerender, toast) {
 }
 
 export function handleDecorAction(e, ctx, rerender, toast) {
-  const t = e.target.closest('[data-roof-slot],[data-plant-roof],[data-clear-roof-slot],[data-close-roof-picker],[data-decor-floor],[data-toggle-decor-help],[data-toggle-plant-panel],[data-toggle-bag-expand],[data-open-shop],[data-decor-cat],[data-add-item],[data-add-plant],[data-obj-op],[data-water-plant],[data-feed-birds],[data-toggle-pet],[data-auto-decor],[data-clear-room],[data-toggle-bgmode]');
+  const t = e.target.closest('[data-roof-slot],[data-plant-roof],[data-water-roof-slot],[data-clear-roof-slot],[data-close-roof-picker],[data-cycle-drag-seed],[data-decor-floor],[data-toggle-decor-help],[data-toggle-plant-panel],[data-toggle-bag-expand],[data-open-shop],[data-decor-cat],[data-add-item],[data-add-plant],[data-obj-op],[data-water-plant],[data-feed-birds],[data-toggle-pet],[data-auto-decor],[data-clear-room],[data-toggle-bgmode]');
   if (!t) return false;
+
+  if (t.dataset.cycleDragSeed) {
+    const idx = ROOF_PLANTS.findIndex(p => p.id === (ctx.dragSeedId || 'tulip'));
+    const next = ROOF_PLANTS[(idx + 1) % ROOF_PLANTS.length];
+    ctx.dragSeedId = next.id;
+    toast(`${next.icon} ${next.ko} 씨앗을 들었어요! 화분으로 끌어 심어보세요.`);
+    rerender(); return true;
+  }
 
   if (t.dataset.roofSlot !== undefined) {
     const idx = Number(t.dataset.roofSlot);
     const rf = store.decor.rooftop || {};
     const slot = rf.plots?.[idx];
     if (slot && slot.growth >= 3) {
+      const pMeta = ROOF_PLOTS[idx];
       harvestRoofPlot(idx);
       ctx.selectedRoofSlot = null;
       rerender();
-      spawnStageFx('harvest');
+      spawnStageFx('harvest', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null);
       return true;
     }
     ctx.selectedRoofSlot = ctx.selectedRoofSlot === idx ? null : idx;
@@ -747,10 +893,30 @@ export function handleDecorAction(e, ctx, rerender, toast) {
   }
   if (t.dataset.plantRoof) {
     const [sIdx, plantId] = t.dataset.plantRoof.split(':');
-    const pl = plantRoofPlot(Number(sIdx), plantId);
+    const idx = Number(sIdx);
+    const pMeta = ROOF_PLOTS[idx];
+    const pl = plantRoofPlot(idx, plantId);
+    ctx.dragSeedId = plantId;
     if (pl) toast(`${pl.icon} ${pl.ko}을(를) 심었어요! 물을 주며 키워보세요.`);
     ctx.selectedRoofSlot = null;
-    rerender(); return true;
+    rerender();
+    spawnStageFx('harvest', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null);
+    return true;
+  }
+  if (t.dataset.waterRoofSlot !== undefined) {
+    const idx = Number(t.dataset.waterRoofSlot);
+    const pMeta = ROOF_PLOTS[idx];
+    const res = waterRoofPlot(idx);
+    if (res.ok) {
+      playWaterSound();
+      rerender();
+      spawnStageFx('water', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null);
+    } else if (res.reason === 'no_water') {
+      toast('물방울이 없어요. 3F 건강방에서 틈새 운동·식단을 체크해 모아보세요!');
+    } else if (res.reason === 'max') {
+      toast('이미 다 자랐어요! 화분을 톡 눌러 수확해 보세요!');
+    }
+    return true;
   }
   if (t.dataset.clearRoofSlot !== undefined) {
     clearRoofPlot(Number(t.dataset.clearRoofSlot));
@@ -848,7 +1014,7 @@ export function handleDecorAction(e, ctx, rerender, toast) {
   if (t.dataset.waterPlant) {
     const res = waterPlant(t.dataset.waterPlant);
     if (!res) toast('물방울이 없어요. 3F 건강방에서 틈새 운동·식단을 체크해 모아보세요!');
-    else { playWaterSound(); rerender(); spawnStageFx('water'); }
+    else if (res !== 'empty' && res !== 'ready') { playWaterSound(); rerender(); spawnStageFx('water'); }
     return true;
   }
 
