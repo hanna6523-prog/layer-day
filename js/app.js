@@ -1,7 +1,7 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  ASSET_BASE, FLOOR_MAP, HOBBY_LIST, MICRO_WORKOUTS, SELF_REFLECTION_PROMPTS,
-  STUDY_TOPIC_IDEAS, WEATHERS, detectLang, floorLabel, setLangPref
+  FLOOR_MAP, HOBBY_LIST, MICRO_WORKOUTS, SELF_REFLECTION_PROMPTS,
+  STUDY_TOPIC_IDEAS, WEATHERS, assetUrl, detectLang, floorLabel, setLangPref
 } from './config.js';
 import { bindDecorDrag, handleDecorAction, hydratePlantSprites } from './decor.js';
 import { hasUnreadMail, renderMainView } from './floors_core.js';
@@ -17,7 +17,7 @@ import {
 } from './modals.js';
 import {
   addCustomExpenseCat, addCustomHobby, addExpense, addGoalPlanner, addStudyCuriosity,
-  addStudyPlan, addStudyTask, auth, bindStoreCallbacks, countOpenedDays,
+  addStudyPlan, addStudyTask, auth, bindStoreCallbacks, countOpenedDays, deleteBook,
   deleteCustomExpenseCat, deleteExpense, deleteNote, deleteStudyCuriosity, deleteStudyPlan,
   deleteStudyTask, displayFloorNum, genId, getDayRec, getLocalDateStr, getYM,
   hasAffordableShopItem, hasClaimableBox, initAuthListener, isFloorEnabled, playDing,
@@ -40,8 +40,8 @@ function loadMascotPos() {
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
   decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false,
-  selectedObjId: '', selectedRoofSlot: null,
-  expandedLists: {}, openZoneGuides: {},
+  selectedObjId: '', selectedRoofSlot: null, dragSeedId: 'tulip',
+  expandedLists: {}, openZoneGuides: {}, openKidRooms: {},
   showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
   lobbyHubOpen: false, showTodoTime: false,
@@ -104,9 +104,9 @@ function updateHeaderAndNav() {
   const chip = document.getElementById('unifiedRewardChip');
   if (chip) {
     chip.innerHTML = `
-      <span class="u-seg"><img src="${ASSET_BASE}icon_coin.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;font-style:normal;">✦</em>${d.coins || 0}</span>
+      <span class="u-seg"><img src="${assetUrl('icon_coin.png')}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;font-style:normal;">✦</em>${d.coins || 0}</span>
       <span class="u-dot">·</span>
-      <span class="u-seg"><img src="${ASSET_BASE}icon_water.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;font-style:normal;">💧</em>${d.waterDrops || 0}</span>
+      <span class="u-seg"><img src="${assetUrl('icon_water.png')}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;font-style:normal;">💧</em>${d.waterDrops || 0}</span>
       <span class="u-dot">·</span>
       <span class="u-seg">🌱${d.seeds || 0}</span>`;
   }
@@ -136,8 +136,8 @@ function updateHeaderAndNav() {
     ind.innerHTML = `
       <div class="floor-badge">
         <span class="floor-num">꾸미기</span>
-        <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-        <span style="display:none;font-size:1.3rem;">${f.icon}</span>
+        <img src="${assetUrl(f.badge)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+        <span style="display:none;font-size:1.55rem;">${f.icon}</span>
         <span>${dNum} ${lbl.name}</span>
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
@@ -421,10 +421,28 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     return;
   }
 
-  const t = e.target.closest('[data-open-gratitude],[data-open-home-tips],[data-pick-micro],[data-toggle-micro],[data-pick-meal-rec],[data-toggle-meal-tag],[data-del-meal],[data-chore-cat],[data-toggle-chore],[data-toggle-declutter-zone],[data-toggle-zone-guide],[data-pick-study-idea],[data-study-field],[data-study-to-hobby],[data-del-curiosity],[data-roll-hobby],[data-hobby-drink],[data-pick-kid-q],[data-toggle-kid-teach],[data-close-mascot],[data-mascot-next],[data-toggle-list],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-del-book],[data-toggle-kid-room],[data-open-gratitude],[data-open-home-tips],[data-pick-micro],[data-toggle-micro],[data-pick-meal-rec],[data-toggle-meal-tag],[data-del-meal],[data-chore-cat],[data-toggle-chore],[data-toggle-declutter-zone],[data-toggle-zone-guide],[data-pick-study-idea],[data-study-field],[data-study-to-hobby],[data-del-curiosity],[data-roll-hobby],[data-hobby-drink],[data-pick-kid-q],[data-toggle-kid-teach],[data-close-mascot],[data-mascot-next],[data-toggle-list],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+
+  if (t.dataset.delBook) {
+    const bid = t.dataset.delBook;
+    if (confirm('이 책을 책장에서 뺄까요?')) {
+      await deleteBook(bid);
+      toast('책장에서 뺐어요.');
+      render();
+    }
+    return;
+  }
+
+  if (t.dataset.toggleKidRoom) {
+    const kidId = t.dataset.toggleKidRoom;
+    const firstId = (store.config.children?.[0]?.id) || 'k1';
+    const curOpen = ctx.openKidRooms[kidId] !== undefined ? Boolean(ctx.openKidRooms[kidId]) : (kidId === firstId);
+    ctx.openKidRooms[kidId] = !curOpen;
+    render(); return;
+  }
 
   if (t.dataset.openGratitude) { openGratitudeEditor(ctx.date, render, toast); return; }
   if (t.dataset.openHomeTips) { openHomeTipsModal(render, toast); return; }
