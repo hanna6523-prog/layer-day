@@ -70,27 +70,32 @@ function updateHeaderAndNav() {
   document.getElementById('loginBtn')?.addEventListener('click', () => signInWithPopup(auth, provider).catch(() => toast('로그인을 취소했어요.')));
   document.getElementById('logoutBtn')?.addEventListener('click', () => { if (confirm('로그아웃할까요?')) signOut(auth); });
 
-  const activeFid = ctx.view === 'decor' ? (ctx.decorFloor || '2F') : ctx.floor;
-  const f = FLOOR_MAP[activeFid] || FLOOR_MAP['1F'];
-  const lbl = floorLabel(activeFid, ctx.lang, store.config.devotionOn);
-  const dNum = displayFloorNum(activeFid);
+  // 1F 로비 첫 화면에서는 어색한 '1F 오늘 로비' 상단 바를 숨기고 날짜가 맨 위로 오게 함
   const ind = document.getElementById('floorIndicator');
-  ind.innerHTML = `
-    <div class="floor-badge">
-      <span class="floor-num">${ctx.view === 'decor' ? '꾸미기' : dNum}</span>
-      <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-      <span style="display:none;font-size:1.3rem;">${f.icon}</span>
-      <span>${ctx.view === 'decor' ? `${dNum} ${lbl.name}` : lbl.name}</span>
-    </div>
-    <div style="display:flex;gap:5px;">
-      ${ctx.view === 'decor'
-        ? `<button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>`
-        : `<button class="btn btn-primary btn-sm" id="indGuideBtn" type="button">🗺️ 층별 안내도</button>`}
-      <button class="btn btn-soft btn-sm" id="indElevBtn" type="button">🛗 층 이동</button>
-    </div>`;
-  document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
-  document.getElementById('indGuideBtn')?.addEventListener('click', () => openGuideModal(ctx, goFloor));
-  document.getElementById('indElevBtn').onclick = () => renderElevatorModal(ctx, goFloor);
+  const isLobbyHome = ctx.view === 'floor' && ctx.floor === '1F';
+  if (isLobbyHome) {
+    ind.style.display = 'none';
+    ind.innerHTML = '';
+  } else {
+    ind.style.display = 'flex';
+    const activeFid = ctx.view === 'decor' ? (ctx.decorFloor || '2F') : ctx.floor;
+    const f = FLOOR_MAP[activeFid] || FLOOR_MAP['1F'];
+    const lbl = floorLabel(activeFid, ctx.lang, store.config.devotionOn);
+    const dNum = displayFloorNum(activeFid);
+    ind.innerHTML = `
+      <div class="floor-badge">
+        <span class="floor-num">${ctx.view === 'decor' ? '꾸미기' : dNum}</span>
+        <img src="${ASSET_BASE}${f.badge}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+        <span style="display:none;font-size:1.3rem;">${f.icon}</span>
+        <span>${ctx.view === 'decor' ? `${dNum} ${lbl.name}` : lbl.name}</span>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>
+        <button class="btn btn-soft btn-sm" id="indElevBtn" type="button">🛗 층 이동</button>
+      </div>`;
+    document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
+    document.getElementById('indElevBtn')?.addEventListener('click', () => renderElevatorModal(ctx, goFloor));
+  }
 
   document.querySelectorAll('.bnav-btn').forEach(b => {
     const k = b.dataset.bnav;
@@ -98,12 +103,19 @@ function updateHeaderAndNav() {
       || (k === 'decor' && ctx.view === 'decor');
     b.classList.toggle('active', act);
   });
+
   const dotLobby = document.getElementById('dotLobby');
   const dotDecor = document.getElementById('dotDecor');
   const dotMail = document.getElementById('dotMail');
+  const unreadMail = hasUnreadMail(ctx.date);
   if (dotLobby) dotLobby.style.display = hasClaimableBox(ctx.date) ? 'block' : 'none';
   if (dotDecor) dotDecor.style.display = (hasAffordableShopItem() || (d.waterDrops || 0) > 0 || (d.seeds || 0) > 0) ? 'block' : 'none';
-  if (dotMail) dotMail.style.display = hasUnreadMail(ctx.date) ? 'block' : 'none';
+  if (dotMail) {
+    dotMail.style.display = unreadMail ? 'inline-flex' : 'none';
+    dotMail.textContent = 'N';
+  }
+  const mailNavBtn = document.querySelector('.bnav-btn[data-bnav="report"]');
+  if (mailNavBtn) mailNavBtn.classList.toggle('has-alert', unreadMail);
 }
 
 async function refreshGcal(silent = true) {
@@ -163,11 +175,11 @@ function bindMainInputs(main) {
   main.querySelector('#datePickerInput')?.addEventListener('change', (e) => { ctx.date = e.target.value || getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); });
   main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
   main.querySelector('#oneThingInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).oneThing = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
-  main.querySelector('#studyQInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).studyQuestion = e.target.value; saveDay(ctx.date); });
-  main.querySelector('#recallNoteInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).recallNote = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: '5F', kind: 'recall', dateStr: ctx.date }); });
-  main.querySelector('#dreamTicketInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).dreamTicket = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: 'B1', kind: 'dream', dateStr: ctx.date }); });
+  main.querySelector('#studyQInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).studyQuestion = e.target.value; saveDay(ctx.date); updateHeaderAndNav(); });
+  main.querySelector('#recallNoteInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).recallNote = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: '5F', kind: 'recall', dateStr: ctx.date }); updateHeaderAndNav(); });
+  main.querySelector('#dreamTicketInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).dreamTicket = e.target.value; saveDay(ctx.date); rewardHabitAction({ floorId: 'B1', kind: 'dream', dateStr: ctx.date }); updateHeaderAndNav(); });
   main.querySelector('#bedtimeStdSelect')?.addEventListener('change', (e) => { store.config.bedtimeStandard = e.target.value; saveConfig(); render(); });
-  main.querySelectorAll('[data-kid-q]').forEach(inp => inp.addEventListener('change', () => { getDayRec(ctx.date).kidQuestions[inp.dataset.kidQ] = inp.value; saveDay(ctx.date); }));
+  main.querySelectorAll('[data-kid-q]').forEach(inp => inp.addEventListener('change', () => { getDayRec(ctx.date).kidQuestions[inp.dataset.kidQ] = inp.value; saveDay(ctx.date); updateHeaderAndNav(); }));
   main.querySelectorAll('[data-plant-type]').forEach(sel => sel.addEventListener('change', () => {
     const fid = sel.dataset.plantType;
     if (!store.decor.plants[fid]) store.decor.plants[fid] = { type: sel.value, water: 0 };
