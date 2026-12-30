@@ -32,7 +32,7 @@ export function openResourceGuideModal() {
       <div class="card" style="margin:0;">
         <div class="card-title">✦ 별빛 코인 (보유 ${store.decor.coins || 0})</div>
         <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 모든 층 습관 체크, 선물 상자, 옥상 새 모이 주기(+10✦)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [내 아이템함 → 상점 열기]에서 새 꾸미기 아이템·반려동물·정원 아이템 열기</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [꾸미기 → 상점 열기]에서 새 꾸미기 아이템·반려동물·정원 아이템 열기</div>
       </div>
 
       <div class="card" style="margin:0;">
@@ -148,7 +148,7 @@ export function openFloorTutorial(floorId) {
   openModal('guideModal');
 }
 
-// ===== 우편함: 소비 성향 진단 + 층별 상세 분석 & 앞으로의 구체적 방향 =====
+// ===== 우편함: 진단 먼저 보기 → 아래쪽에 [다음 한 걸음 / 이렇게 시작해 봐요] 배치 =====
 export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
@@ -179,7 +179,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
       ? [...rep.floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks))
       : rep.floorStats;
 
-    document.getElementById('guideModalTitle').textContent = `💌 층층이의 ${daysCount === 7 ? '주간' : '월간'} 심층 우편함`;
+    document.getElementById('guideModalTitle').textContent = `💌 층층이의 ${daysCount === 7 ? '주간' : '월간'} 우편함`;
     body.innerHTML = `
       <div class="seg">
         <button class="seg-btn ${daysCount === 7 ? 'active' : ''}" data-rep-days="7" type="button">최근 7일 (주간)</button>
@@ -197,18 +197,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
         </div>
       </div>
 
-      <!-- 앞으로의 추천 방향 종합 -->
-      <div class="card soft-green" style="margin:0;">
-        <div class="card-title" style="margin-bottom:7px;">🧭 다음 ${daysCount === 7 ? '한 주' : '한 달'} 추천 방향</div>
-        <div class="list" style="gap:6px;">
-          ${rep.overallAdvice.map((tip, i) => `
-            <div style="font-size:0.86rem;line-height:1.48;background:var(--surface);padding:8px 10px;border-radius:10px;border:1px solid var(--leaf-border);">
-              <b>${i + 1}.</b> ${esc(tip)}
-            </div>`).join('')}
-        </div>
-      </div>
-
-      <!-- 3대 건강 축 -->
+      <!-- 1. 3대 건강 축 진단 -->
       <div class="card" style="margin:0;">
         <div class="card-title" style="margin-bottom:8px;">🌤️ 3대 건강 축 균형</div>
         <div class="list" style="font-size:0.88rem;">
@@ -230,7 +219,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
         </div>
       </div>
 
-      <!-- 7F 알뜰방 소비 성향 심층 분석 -->
+      <!-- 2. 7F 알뜰방 소비 성향 진단 -->
       ${isFloorEnabled('7F') ? `
         <div class="card" style="margin:0;">
           <div class="card-head" style="margin-bottom:6px;">
@@ -264,11 +253,11 @@ export function openReportModal(initialDays = 7, onRefresh) {
             </div>` : ''}
 
           <div class="list" style="gap:5px;">
-            ${sp.advice.map(a => `<div class="rep-advice-line" style="font-size:0.83rem;">💡 ${esc(a)}</div>`).join('')}
+            ${sp.advice.map(a => `<div class="rep-advice-line" style="font-size:0.83rem;">🌱 다음 한 걸음: ${esc(a)}</div>`).join('')}
           </div>
         </div>` : ''}
 
-      <!-- 층별 심층 분석 (각 층 눌러 상세 진단 & 향후 방향 펼치기) -->
+      <!-- 3. 층별 상세 분석 -->
       <div class="card" style="margin:0;">
         <div class="card-head" style="margin-bottom:6px;">
           <div class="card-title">📊 층별 상세 분석 (톡 눌러 펼치기)</div>
@@ -300,8 +289,8 @@ export function openReportModal(initialDays = 7, onRefresh) {
                 <div class="rep-floor-detail">${esc(s.detail)}</div>
                 ${isOpen ? `
                   <div class="rep-deep-box">
-                    <div><b>🔍 심층 진단:</b> ${esc(s.analysis)}</div>
-                    <div class="rep-advice-line">🧭 향후 방향: ${esc(s.nextStep)}</div>
+                    <div><b>🔍 층층이의 관찰:</b> ${esc(s.analysis)}</div>
+                    <div class="rep-advice-line">🌱 다음 한 걸음: ${esc(s.nextStep)}</div>
                   </div>` : ''}
               </div>`;
           }).join('')}
@@ -321,6 +310,18 @@ export function openReportModal(initialDays = 7, onRefresh) {
           <div class="card-title" style="margin-bottom:4px;">💌 다시 꺼내보는 따뜻한 편지</div>
           <div style="font-size:0.9rem;">${EMOTION_STAMPS.find(s => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
         </div>` : ''}
+
+      <!-- 4. 진단을 본 뒤 마지막에 읽는 따뜻한 실천 제안 -->
+      <div class="card soft-green" style="margin:0;">
+        <div class="card-title" style="margin-bottom:7px;">🌱 다음 ${daysCount === 7 ? '한 주' : '한 달'}, 이렇게 시작해 봐요</div>
+        <div class="list" style="gap:6px;">
+          ${rep.overallAdvice.map((tip, i) => `
+            <div style="font-size:0.86rem;line-height:1.48;background:var(--surface);padding:8px 10px;border-radius:10px;border:1px solid var(--leaf-border);">
+              <b>${i + 1}.</b> ${esc(tip)}
+            </div>`).join('')}
+        </div>
+      </div>
+
       <button class="btn btn-primary" id="closeRepBtn" type="button">확인했어요!</button>`;
 
     body.querySelectorAll('[data-rep-days]').forEach(b => { b.onclick = () => { daysCount = Number(b.dataset.repDays); draw(); }; });
@@ -475,7 +476,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
         const on = isFloorEnabled(f.id);
         const floorTag = on ? displayFloorNum(f.id) : '꺼짐';
         const rightCtrl = f.alwaysOn
-          ? `<span class="pill pill-accent">기본 ON</span>`
+          ? `<span class="pill pill-accent" style="padding:2px 8px;font-size:0.74rem;">기본 ON</span>`
           : `<button class="switch ${on ? 'on' : ''}" data-toggle-fl="${f.id}" type="button"></button>`;
         let sub = '';
         if (f.id === '2F') {
@@ -489,14 +490,14 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
             <div class="todo-row sub-setting-row" style="flex-wrap:wrap;">
               <div class="row-main"><div class="row-title">↳ 🧒 ${floorTag} 아이방 인원 수</div></div>
               <div style="display:flex;gap:5px;">
-                ${[1, 2, 3].map(n => `<button class="btn ${kidsCnt === n ? 'btn-primary' : 'btn-soft'} btn-sm" data-set-kids="${n}" type="button">${n}명</button>`).join('')}
+                ${[1, 2, 3].map(n => `<button class="btn ${kidsCnt === n ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:4px 9px;" data-set-kids="${n}" type="button">${n}명</button>`).join('')}
               </div>
             </div>`;
         }
         return `
-          <div class="todo-row">
-            ${badgeImgHtml(f, 32)}
-            <div class="row-main"><div class="row-title"><span class="pill ${on ? 'pill-accent' : ''}" style="margin-right:4px;">${floorTag}</span>${esc(f.ko)}</div><div class="row-sub">${esc(f.descKo)}</div></div>
+          <div class="todo-row settings-floor-row">
+            ${badgeImgHtml(f, 26)}
+            <div class="row-main"><div class="row-title"><span class="pill ${on ? 'pill-accent' : ''}" style="padding:1px 7px;font-size:0.74rem;margin-right:4px;">${floorTag}</span>${esc(f.ko)}</div><div class="row-sub">${esc(f.descKo)}</div></div>
             ${rightCtrl}
           </div>${sub}`;
       };
@@ -504,9 +505,9 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
       body.innerHTML = `${tabsHtml}
         <div class="row-sub">켜져 있는 방만 <b>1F부터 자동으로 층 번호</b>가 매겨져요.</div>
         <div class="settings-group-lbl">📌 기본 층 (항상 켜짐)</div>
-        <div class="list">${baseFloors.map(rowHtml).join('')}</div>
+        <div class="list settings-floor-list">${baseFloors.map(rowHtml).join('')}</div>
         <div class="settings-group-lbl">🧩 선택 층 (안 쓰는 방은 OFF로 숨기기)</div>
-        <div class="list">${optFloors.map(rowHtml).join('')}</div>
+        <div class="list settings-floor-list">${optFloors.map(rowHtml).join('')}</div>
         <button class="btn btn-soft" id="reopenObBtn" type="button">🏠 입주 안내 다시 보기</button>`;
     } else if (tab === 'view') {
       const fs = store.config.fontScale || 'md';
