@@ -71,7 +71,6 @@ function hydrateStore(rawObj) {
     .filter(f => f !== '6F' && FLOOR_ORDER.includes(f));
   const enabledFloors = Array.from(new Set(['RF', '1F', '2F', '3F', 'B1', ...rawFloors]));
 
-  // 구 4K→9F 정리, 삭제된 6F/1F 옛 일터 습관 자동 제거
   const rawRoutines = (rawObj.routines || base.routines)
     .filter(r => r.floorId !== '6F' && !(r.floorId === '1F' && (r.roomId === '101' || LEGACY_WORK_LABELS.has((r.label || '').trim()))))
     .map(r => (r.floorId === '4K' ? { ...r, floorId: '9F' } : r));
@@ -348,7 +347,6 @@ export function clearAllRoomsDecor() {
   saveConfig({ immediate: true });
 }
 
-// 선택한 하루의 기록만 깔끔하게 초기화 (체크·할 일·티켓·지출·편지·독서기록)
 export async function resetDayRecord(dateStr) {
   const ym = getYM(dateStr);
   if (store.daysByMonth[ym]) delete store.daysByMonth[ym][dateStr];
@@ -422,7 +420,6 @@ export function countOpenedDays(ym) {
   return set.size;
 }
 
-// ===== 우편함: 소비성향 심층 분석 + 층별 상세 진단 및 향후 방향 제시 =====
 export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const dates = [];
   const prevDates = [];
@@ -537,7 +534,6 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   allNotes.forEach(n => floorActiveSets['2F'].add(n.date));
   exList.forEach(e => floorActiveSets['7F'].add(e.date));
 
-  // ===== 7F 알뜰방 소비 성향 심층 분석 =====
   const totalSpend = exList.reduce((s, e) => s + (e.amount || 0), 0);
   const byCat = {};
   let goodAmt = 0, needAmt = 0, mehAmt = 0;
@@ -602,7 +598,6 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     topCatName: topExpObj?.ko || '', topCatPct, foodCafePct
   };
 
-  // 감정 우표 비율
   const posStamps = allMail.filter(m => ['joy', 'calm', 'grateful'].includes(m.stampId)).length;
   const heavyStamps = allMail.length - posStamps;
 
@@ -702,20 +697,20 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     .sort((a, b) => (a.activeDays - b.activeDays) || (a.checks - b.checks));
   const focusFloor = focusCandidates[0]?.fid || '3F';
 
-  // 종합 향후 방향 Top 3
+  // 진단을 본 뒤 마지막에 읽는 다정한 제안 3가지
   const overallAdvice = [];
   const weakestAxis = [
     { name: '몸(건강방)', d: bodyDays, tip: '아침 물 한 잔 + 계단 2~3층 오르기부터 매일 불을 켜보세요.' },
     { name: '마음(마음방)', d: mindDays, tip: '2층 생각거리 질문 1개에 한 줄만 남기며 마음을 정돈해 보세요.' },
     { name: '쉼(밤 쉼터)', d: restDays, tip: '잠들기 30분 전 충전기에 폰을 꽂아두는 루틴을 먼저 잡아보세요.' }
   ].sort((a, b) => a.d - b.d)[0];
-  overallAdvice.push(`균형 보완: 3대 축 중 '${weakestAxis.name}'(${weakestAxis.d}일)이 가장 비어 있어요. ${weakestAxis.tip}`);
+  overallAdvice.push(`건강 3축 중 '${weakestAxis.name}'(${weakestAxis.d}일)이 가장 쉬고 있었어요. ${weakestAxis.tip}`);
   if (isFloorEnabled('7F') && spendAdvice[0]) {
-    overallAdvice.push(`소비 방향(${spendType}): ${spendAdvice[0]}`);
+    overallAdvice.push(`알뜰방(${spendType}): ${spendAdvice[0]}`);
   }
   const focusStat = floorStats.find(s => s.fid === focusFloor);
   if (focusStat?.nextStep && focusFloor !== '7F') {
-    overallAdvice.push(`추천 집중 층(${displayFloorNum(focusFloor)}): ${focusStat.nextStep}`);
+    overallAdvice.push(`${displayFloorNum(focusFloor)} 한 걸음: ${focusStat.nextStep}`);
   }
 
   const prevLitDays = countLit(prevDates);
