@@ -40,18 +40,161 @@ export function getRoomPrefix(id, enabledFloors = FLOOR_ORDER) {
 }
 
 export const FLOORS = [
-  { id: 'RF', icon: '🌻', badge: 'badge_sunflower.png', roomImg: 'room_rf_rooftop.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '모은 물방울로 정원에 물을 주고, 씨앗으로 새 친구를 불러봐! 아래 아이템함에서 정원 아이템도 자유롭게 놓을 수 있어.', accent: '#6B8E4E', alwaysOn: true, ko: '옥상 정원', en: 'Rooftop Garden', descKo: '꽃·나무·채소 가꾸기 & 새 친구', descEn: 'Plants, veggies & birds', tipKo: '건강방 물방울로 꽃을 키우고, 씨앗으로 새 친구를 불러보세요!', actKo: '물 주기 또는 새 모이 주기', rewKo: '정원 성장 & 새 방문 (+10✦)' },
-  { id: '8F', icon: '🎈', badge: 'badge_balloon.png', roomImg: 'room_8f_hobby.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '카페 가서 책 읽기, 하고 싶은 거 하기처럼 부담 없는 취미도 좋아! 빠진 취미는 직접 추가해 봐.', accent: '#B86E79', alwaysOn: false, ko: '취미방', en: 'Hobby Room', descKo: '카페 독서·놀이·운동·음악·만들기', descEn: 'Fun hobbies', tipKo: '잘하려고 애쓰지 않고 온전히 즐거운 시간을 나에게 선물해요.', actKo: '좋아하는 취미 1개 즐기기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', roomImg: 'room_5f_study.png', altRoomImg: 'room_6f_work.png', mascot: 'mascot_cheung_elev.png', mascotMsg: '시험·자격증·회독 학습 플래너로 과목별 목표를 쪼개고, 책 덮고 3줄 적기로 진짜 내 지식을 만들어 봐!', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '학습 플래너·시험·천천히 생각하기', descEn: 'Study planner & growth', tipKo: '과목과 회독 목표를 세우고, 바로 검색하기 전에 질문을 품어보세요.', actKo: '학습 플래너 체크 또는 3줄 정리', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '분류를 누르고 금액만 3초 톡! 기록해 두면 우편함에서 소비 성향과 다음 한 걸음까지 분석해 줄게.', accent: '#5A7696', alwaysOn: false, ko: '알뜰방', en: 'Budget Room', descKo: '3초 가계부 & 소비 성향 분석', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 소비 흐름과 성향을 분석해줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '9F', icon: '🧒', badge: 'floor_icon_kids.png', roomImg: 'room_9f_kids.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '아이별 학습 플래너와 건강·공부·예체능·대화 4대 도장을 함께 챙겨 봐! 짧은 대화가 제일 큰 보물이야.', accent: '#C97B63', alwaysOn: false, ko: '아이방', en: 'Kids Room', descKo: '학습 플래너·건강·예체능·대화', descEn: 'Kids planner & care', tipKo: '아이마다 학습 계획과 건강·공부·예체능·대화를 함께 챙겨요.', actKo: '아이 학습 계획 또는 10분 대화', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '자기 전 눈에 보이는 물건 3개만 제자리에 둬 봐! 나만의 청소·수납·인테리어 팁도 모아둘 수 있어.', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '청소·정리·수납·인테리어 살림 팁', descEn: 'Home & tidy tips', tipKo: '매일 작게 정리하고, 나만의 청소·수납·인테리어 팁을 모아두세요.', actKo: '물건 3개 제자리 두기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '3F', icon: '🐻', badge: 'badge_bear.png', roomImg: 'room_3f_health.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '아침 물 한 잔이나 계단 2~3층 오르기만 체크해도 💧 물방울을 2개나 줘! 모은 물방울로 화분과 옥상을 키워봐.', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기 · 계단 · 물과 밥 · 휴식', descEn: 'Walk, food & rest', tipKo: '몸이 가벼워야 하루가 편안해요. 아침 물 한 잔과 계단 오르기부터!', actKo: '물 한 잔 또는 계단·걷기 체크', rewKo: '💧 물방울 + ✦ 코인' },
-  { id: '2F', icon: '🩷', badge: 'nav_mind.png', roomImg: 'room_2f_mind.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '기쁜 일도 속상한 마음도 우체통에 쏙 넣고, 목표·버킷리스트를 단계별 플래너로 키워봐!', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '우체통·생각정리·목표/버킷 플래너', descEn: 'Mailbox & goal planner', tipKo: '마음 우체통에 감정을 비우고, 목표·버킷리스트를 작은 단계로 쪼개보세요.', actKo: '편지 넣기 또는 목표 단계 체크', rewKo: '✦ 코인 + 💧 물방울' },
-  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '위에서 오늘 티켓·할 일·플래너를 가볍게 챙기고, 아래 우리 집 층을 눌러 들어가 봐!', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 일정 · 플래너 · 선물', descEn: 'Home, calendar & planners', tipKo: '우리 집 전체를 한눈에 보고, 오늘 일정과 목표 플래너를 가볍게 챙겨요.', actKo: '하루 티켓 적고 선물 열기', rewKo: '🎁 꾸미기 아이템 선물' },
+  { id: 'RF', icon: '🌻', badge: 'badge_sunflower.png', roomImg: 'room_rf_rooftop.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '나무 화분을 톡 눌러 꽃이나 채소를 심어봐! 습관을 채우고 물을 주면 저절로 자라고, 새 친구도 놀러 와!', accent: '#5E7A61', alwaysOn: true, ko: '옥상 정원', en: 'Rooftop Garden', descKo: '5칸 화분 키우기 & 새 친구 방문', descEn: 'Living garden & birds', tipKo: '빈 화분에 식물을 심고 물과 햇살로 키워 수확해 보세요!', actKo: '화분에 물 주기 또는 새 모이 주기', rewKo: '꽃·열매 수확(+20✦) & 새 방문(+10✦)' },
+  { id: '8F', icon: '🎈', badge: 'badge_balloon.png', roomImg: 'room_8f_hobby.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '취미 카페에 어서 와! 오늘 뭐 할지 고민되면 룰렛을 돌리고, 음료 한 잔과 가볍게 즐긴 기록을 남겨봐.', accent: '#B86E79', alwaysOn: false, ko: '취미방', en: 'Hobby Cafe', descKo: '취미 카페 · 룰렛 · 오늘의 취미 한 잔', descEn: 'Hobby cafe & log', tipKo: '잘하려고 애쓰지 않고 온전히 즐거운 시간을 카페처럼 즐겨요.', actKo: '취미 1개 체크 또는 오늘의 한 잔 기록', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', roomImg: 'room_5f_study.png', altRoomImg: 'room_6f_work.png', mascot: 'mascot_cheung_elev.png', mascotMsg: '독학 나침반에서 궁금한 주제를 고르고, 5분 생각→책 덮고 3줄 인출로 진짜 내 지식을 만들어 봐!', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '독학 나침반 · 진짜 공부 3단계 · 학습 플래너', descEn: 'Self-study & deep learning', tipKo: '일상 속 궁금증에서 배움을 시작하고, 즐거운 주제는 취미방으로 보내보세요.', actKo: '생각 품기 또는 백지 3줄 인출 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '분류를 누르고 금액만 3초 톡! 원하는 분류도 직접 추가할 수 있어. 우편함에서 소비 성향을 분석해 줄게.', accent: '#5A7696', alwaysOn: false, ko: '알뜰방', en: 'Budget Room', descKo: '3초 가계부 & 소비 성향 분석', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 소비 흐름과 성향을 분석해줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '9F', icon: '🧒', badge: 'floor_icon_kids.png', roomImg: 'room_9f_kids.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '함께 책 읽고, 열린 질문 하나 건네고, 아이가 선생님처럼 설명하게 해봐! 그게 제일 단단한 공부야.', accent: '#C97B63', alwaysOn: false, ko: '아이방', en: 'Kids Room', descKo: '4대 도장 · 읽기 독립 · 하브루타 대화', descEn: 'Kids reading & Havruta', tipKo: '읽기 독립·어휘·하브루타 질문·자기 말로 설명하기로 즐겁게 성장해요.', actKo: '책 읽기 또는 하브루타 질문 1줄', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '오늘 할 일반 가사만 가볍게 체크하고, 옷장이나 주방 서랍장 한 구역만 정리·비우기 가이드를 참고해 봐!', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '일반 가사 · 구역별 정리·비우기 · 수납 가이드', descEn: 'Chores & declutter guide', tipKo: '매일 하는 가사와 구역별 정리·비우기를 나누어 부담 없이 챙겨요.', actKo: '일반 가사 1개 또는 구역 정리 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '3F', icon: '🐻', badge: 'badge_bear.png', roomImg: 'room_3f_health.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '따로 운동 시간 내기 힘들 땐 실생활 틈새 운동 1분만 해봐! 먹은 음식을 적으면 식단 균형도 분석해 줄게.', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기·틈새 운동 · 식단 추천·분석 · 꿀잠', descEn: 'Micro-workout & meal log', tipKo: '생활 속 1분 틈새 운동과 균형 잡힌 한 끼로 몸을 가볍게 돌봐요.', actKo: '걷기·틈새 운동 또는 식단 기록', rewKo: '💧 물방울 + ✦ 코인' },
+  { id: '2F', icon: '🩷', badge: 'nav_mind.png', roomImg: 'room_2f_mind.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '감사 1줄과 마음 우체통으로 마음을 가볍게 비우고, 202호 책장에서 제목이나 작가 이름으로 책을 쉽게 찾아 꽂아봐!', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '마음 기록·감사 · 독서 서재 · 말씀', descEn: 'Mind, gratitude & books', tipKo: '감사 한 줄과 가벼운 일상 질문, 그리고 책 한 권으로 마음을 채워요.', actKo: '감사 1줄 남기기 또는 편지 넣기', rewKo: '✦ 코인 + 💧 물방울' },
+  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '오늘의 하루를 펼쳐 티켓과 고정 습관을 챙기고, 옆 층 버튼을 눌러 바로 이동해 봐!', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '우리 집 · 일정 · 플래너 · 선물', descEn: 'Home, calendar & planners', tipKo: '우리 집 전체를 한눈에 보고, 오늘 일정과 목표 플래너를 가볍게 챙겨요.', actKo: '하루 티켓 적고 선물 열기', rewKo: '🎁 꾸미기 아이템 선물' },
   { id: 'B1', icon: '🌙', badge: 'wx_night.png', roomImg: 'room_b1_night.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '오늘 하루도 참 애썼어. 따뜻한 한 줄 읽고 폰을 내려놓아 푹 쉬어가자!', accent: '#4F5D73', alwaysOn: true, ko: '밤 쉼터', en: 'Night Rest', descKo: '잠자기 전 쉼 · 폰 내려놓기 · 오늘의 한 줄', descEn: 'Bedtime & daily quote', tipKo: '조용한 밤, 좋은 글 한 줄 읽고 폰을 내려놓아 푹 쉬세요.', actKo: '정해둔 대로 폰 내려놓기', rewKo: '✦ 코인 + 💧 물방울' }
 ];
 export const FLOOR_MAP = Object.fromEntries(FLOORS.map(f => [f.id, f]));
+
+// ===== 옥상 정원(RF) 살아있는 5칸 화분 정의 =====
+export const ROOF_PLOTS = [
+  { idx: 0, label: '왼쪽 텃밭', left: 12, bottom: 20 },
+  { idx: 1, label: '가운데 왼쪽', left: 34, bottom: 32 },
+  { idx: 2, label: '중앙 화분', left: 50, bottom: 32 },
+  { idx: 3, label: '가운데 오른쪽', left: 66, bottom: 32 },
+  { idx: 4, label: '오른쪽 텃밭', left: 88, bottom: 20 }
+];
+
+export const ROOF_PLANTS = [
+  { id: 'tomato', ko: '방울토마토', icon: '🍅', stages: ['🫘', '🌱', '🌿', '🍅'], stageNames: ['씨앗', '새싹', '잎 무성', '빨간 열매!'], harvestCoins: 20, desc: '햇살 받고 달콤하게 익는 텃밭 토마토' },
+  { id: 'tulip', ko: '튤립 꽃밭', icon: '🌷', stages: ['🌰', '🌱', '🌿', '🌷'], stageNames: ['구근', '새싹', '꽃봉오리', '튤립 만개!'], harvestCoins: 20, desc: '알록달록 봄빛을 부르는 튤립' },
+  { id: 'basil', ko: '바질·허브', icon: '🌿', stages: ['🫘', '🌱', '🪴', '🌿'], stageNames: ['씨앗', '새싹', '어린 잎', '향긋한 허브!'], harvestCoins: 18, desc: '요리에 바로 따 쓰는 향긋한 바질' },
+  { id: 'sunflower', ko: '해바라기', icon: '🌻', stages: ['🫘', '🌱', '🌿', '🌻'], stageNames: ['씨앗', '새싹', '쑥쑥 성장', '해바라기 활짝!'], harvestCoins: 22, desc: '옥상에 햇살을 모아주는 해바라기' },
+  { id: 'hydrangea', ko: '수국 꽃화분', icon: '💐', stages: ['🌰', '🌱', '🌿', '💐'], stageNames: ['새 뿌리', '새싹', '꽃망울', '풍성한 수국!'], harvestCoins: 22, desc: '몽글몽글 탐스럽게 피는 수국' },
+  { id: 'lemon', ko: '미니 레몬나무', icon: '🍋', stages: ['🫘', '🌱', '🌳', '🍋'], stageNames: ['씨앗', '묘목', '초록 나무', '노란 레몬 주렁!'], harvestCoins: 25, desc: '상큼한 레몬이 열리는 미니 나무' },
+  { id: 'strawberry', ko: '달콤 딸기', icon: '🍓', stages: ['🫘', '🌱', '🌼', '🍓'], stageNames: ['씨앗', '새싹', '하얀 꽃', '딸기 수확!'], harvestCoins: 20, desc: '하얀 꽃 뒤로 빨간 딸기가 열려요' }
+];
+export const roofPlantObj = (id) => ROOF_PLANTS.find(p => p.id === id) || ROOF_PLANTS[0];
+
+// ===== 2F 마음방: 쉽고 따뜻한 일상 질문 =====
+export const REFLECTION_CATS = [
+  { id: 'all', ko: '전체' },
+  { id: 'smile', ko: '😊 소소한 기쁨' },
+  { id: 'me', ko: '🩷 다정한 나' },
+  { id: 'day', ko: '☕ 오늘의 장면' }
+];
+
+export const SELF_REFLECTION_PROMPTS = [
+  { id: 'rf_s1', cat: 'smile', q: '오늘 나를 살짝 웃게 만든 작은 순간은 무엇이었나요?' },
+  { id: 'rf_s2', cat: 'smile', q: '오늘 먹거나 마신 것 중 가장 맛있었던 것은 무엇인가요?' },
+  { id: 'rf_s3', cat: 'smile', q: '오늘 들은 말이나 본 풍경 중 기분 좋았던 한 장면은요?' },
+  { id: 'rf_s4', cat: 'smile', q: '요즘 사소하지만 자꾸 손이 가는 좋아하는 것이 있나요?' },
+  { id: 'rf_m1', cat: 'me', q: '오늘 하루 애쓴 나에게 건네고 싶은 칭찬 한 마디는?' },
+  { id: 'rf_m2', cat: 'me', q: '지금 딱 15분의 여유가 생긴다면 가장 하고 싶은 일은요?' },
+  { id: 'rf_m3', cat: 'me', q: '오늘 내 기분을 날씨나 음료에 비유한다면 어떤 느낌인가요?' },
+  { id: 'rf_m4', cat: 'me', q: '내일 아침 조금 더 기분 좋게 일어나기 위해 지금 내려놓을 한 가지는?' },
+  { id: 'rf_d1', cat: 'day', q: '오늘 가장 고마웠던 사람이나 순간을 하나만 떠올려 본다면요?' },
+  { id: 'rf_d2', cat: 'day', q: '오늘 하루를 사진 한 장으로 남긴다면 어떤 장면을 찍고 싶나요?' },
+  { id: 'rf_d3', cat: 'day', q: '오늘 예상보다 잘 넘겼거나 다행이었던 일이 있었나요?' },
+  { id: 'rf_d4', cat: 'day', q: '오늘 하루에 어울리는 귀여운 제목을 붙여 본다면?' }
+];
+
+// ===== 3F 건강방: 실생활 틈새 운동 & 식단 추천·분석 =====
+export const MICRO_WORKOUTS = [
+  { id: 'mw_stairs', icon: '🪜', ko: '계단 2~3층 오르기', cat: '이동' },
+  { id: 'mw_heel', icon: '🦶', ko: '양치하며 까치발 20회', cat: '집안' },
+  { id: 'mw_stretch', icon: '🙆', ko: '목·어깨 기지개 1분', cat: '집안' },
+  { id: 'mw_squat', icon: '🦵', ko: '물 끓는 동안 스쿼트 10회', cat: '집안' },
+  { id: 'mw_walk10', icon: '🚶', ko: '식후 10분 동네 산책', cat: '이동' },
+  { id: 'mw_stop', icon: '🚌', ko: '한 정거장 먼저 내려 걷기', cat: '이동' },
+  { id: 'mw_wall', icon: '💪', ko: '벽 짚고 팔굽혀펴기 10회', cat: '집안' },
+  { id: 'mw_march', icon: '🏃', ko: '제자리 걷기 5분', cat: '집안' }
+];
+
+export const MEAL_RECOMMENDATIONS = [
+  { id: 'light', icon: '🥗', ko: '가벼운 날', meals: ['아침: 그릭요거트·사과·견과류 한 줌', '점심: 닭가슴살·달걀 샐러드 + 현미주먹밥', '저녁: 두부구이·데친 브로콜리·미역국'] },
+  { id: 'hearty', icon: '🍚', ko: '든든한 날', meals: ['아침: 잡곡밥 + 달걀후라이 + 나물 반찬', '점심: 보쌈·불고기 쌈밥 (채소 듬뿍)', '저녁: 생선구이 + 된장찌개 + 시금치나물'] },
+  { id: 'lowsugar', icon: '🍵', ko: '저당·저염', meals: ['아침: 양배추·당근·사과 주스 + 삶은 달걀 2개', '점심: 현미밥 반 공기 + 버섯들깨탕 + 나물', '저녁: 샤브샤브(채소·소고기·두부) + 따뜻한 차'] }
+];
+
+export const MEAL_TAGS = [
+  { id: 'veg', icon: '🥦', ko: '채소·과일' },
+  { id: 'protein', icon: '🥚', ko: '단백질' },
+  { id: 'grain', icon: '🍚', ko: '통곡물·밥' },
+  { id: 'water', icon: '🍵', ko: '물·허브차' },
+  { id: 'carb', icon: '🍞', ko: '면·빵' },
+  { id: 'sweet', icon: '🍰', ko: '단 음식·야식' }
+];
+
+// ===== 4F 살림방: 일반 가사 & 구역별 정리·비우기 가이드 =====
+export const CHORE_CATS = [
+  { id: 'floor', icon: '🧹', ko: '바닥·먼지', items: ['청소기 돌리기', '물걸레질', '선반·가구 먼지 닦기'] },
+  { id: 'kitchen', icon: '🍽️', ko: '주방', items: ['설거지 끝내기', '싱크대 물기·거름망 정리', '식탁·조리대 닦기'] },
+  { id: 'laundry', icon: '🧺', ko: '빨래', items: ['세탁기 돌리기', '빨래 널기·건조기', '빨래 개서 제자리 두기'] },
+  { id: 'bath', icon: '🪟', ko: '욕실·환기', items: ['아침 10분 맞바람 환기', '분리수거·음식물 비우기', '화장실 세면대·거울 닦기'] }
+];
+
+export const DECLUTTER_ZONES = [
+  {
+    id: 'closet', icon: '👕', ko: '옷장 · 드레스룸',
+    method: '① 1년 안 입은 옷부터 비우기 → ② 계절·종류별 묶기 → ③ 한눈에 보이는 세로 수납',
+    tools: '논슬립 통일 옷걸이 · 리빙박스 · 서랍 칸막이 · 계절 압축팩'
+  },
+  {
+    id: 'kitchen_drawer', icon: '🍽️', ko: '주방 서랍 · 냉장고',
+    method: '① 유통기한 지난 소스·식품 비우기 → ② 조리 동선(싱크대·화구) 가까이에 자주 쓰는 도구 → ③ 임박 재료 앞쪽 바구니',
+    tools: '확장형 서랍 칸막이 · 투명 밀폐용기 · 회전 트레이 · 네임택 라벨'
+  },
+  {
+    id: 'living_drawer', icon: '🗄️', ko: '거실 · 서랍장',
+    method: '① 서랍 80%만 채워 여백 남기기 → ② 서류·약·충전기·문구류 끼리끼리 묶기 → ③ 안 쓰는 전선·영수증 버리기',
+    tools: '모듈형 서랍 오거나이저 · A4 파일박스 · 전선 정리함 · 투명 파우치'
+  },
+  {
+    id: 'entry', icon: '👟', ko: '현관 · 신발장',
+    method: '① 바닥에는 자주 신는 신발 1~2켤레만 → ② 계절 지난 신발은 상단 보관 → ③ 택배 칼·열쇠 제자리 고정',
+    tools: '2단 슈즈홀더 · 자석 우산/열쇠걸이 · 소품 트레이 · 제습제'
+  },
+  {
+    id: 'bath_laundry', icon: '🛁', ko: '욕실 · 세탁실',
+    method: '① 다 쓴 샘플·낡은 수건 비우기 → ② 바닥 물건 띄우기(공중부양)로 물때 방지 → ③ 세제·리필류 한 칸에 모으기',
+    tools: '무타공 벽 선반 · 실리콘 스퀴지 · 세제 소분통 · 틈새 트롤리'
+  },
+  {
+    id: 'kids_shelf', icon: '🧸', ko: '아이방 · 책장',
+    method: '① 아이 눈높이 칸에 자주 읽는 책·교구 배치 → ② 장난감은 종류별 한 바구니씩 → ③ 망가진 부품·안 보는 책 정리',
+    tools: '오픈형 수납 바구니 · 3단 트롤리 · 그림/글자 라벨 스티커 · 북엔드'
+  }
+];
+
+// ===== 5F 공부·배움방: 독학 나침반 (분야 → 취미 자연 연결) =====
+export const STUDY_FIELDS = [
+  { id: 'human', icon: '🏛️', ko: '인문·철학', hobbies: ['카페 가서 책 읽기', '필사·일기 쓰기'] },
+  { id: 'lang', icon: '✍️', ko: '언어·글쓰기', hobbies: ['필사·일기 쓰기', '노래·작곡'] },
+  { id: 'art', icon: '🎨', ko: '예술·음악', hobbies: ['피아노 연주', '그림·일러스트', '전시·공연'] },
+  { id: 'science', icon: '🌿', ko: '과학·자연', hobbies: ['식물 가꾸기', '산책·동네 마실'] },
+  { id: 'history', icon: '🗺️', ko: '역사·세계', hobbies: ['전시·공연', '사진 찍기'] },
+  { id: 'life', icon: '🍳', ko: '실용·생활', hobbies: ['요리·베이킹', '만들기·공예', '뜨개질'] },
+  { id: 'mind', icon: '🧠', ko: '심리·관계', hobbies: ['영화·드라마', '보드게임'] },
+  { id: 'econ', icon: '📊', ko: '경제·사회', hobbies: ['카페 가서 책 읽기', '산책·동네 마실'] }
+];
+
+export const STUDY_TOPIC_IDEAS = [
+  '뉴스에서 스쳐 지나간 낯선 용어 1개 파헤치기',
+  '내가 잘 안다고 착각한 개념을 초등학생 눈높이로 설명해 보기',
+  '관심 있는 분야와 정반대 관점의 글 1편 찾아 읽기',
+  '좋아하는 노래·영화·그림이 만들어진 시대 배경 찾아보기',
+  '평소 자주 쓰는 물건이나 제도가 왜 이렇게 생겼는지 궁금해하기',
+  '책 목차만 훑고 내가 궁금한 질문 3개 먼저 적어보기'
+];
+
+// ===== 9F 아이방: 하브루타 대화 질문 칩 =====
+export const KID_HAVRUTA_CHIPS = [
+  '주인공은 왜 그런 선택을 했을까?',
+  '네가 주인공이라면 어떻게 했을까?',
+  '오늘 제일 신기하거나 궁금했던 일은?',
+  '이 이야기를 친구에게 3문장으로 들려준다면?'
+];
+
+// ===== 8F 취미방: 취미 카페 음료 & 취미 목록 =====
+export const HOBBY_CAFE_DRINKS = ['☕ 따뜻한 커피', '🍵 허브차·녹차', '🍋 에이드·주스', '🥛 라떼·코코아', '💧 시원한 물'];
 
 export const HOBBY_LIST = [
   '카페 가서 책 읽기', '하고 싶은 거 하기', '산책·동네 마실', '필사·일기 쓰기', '음악 감상',
@@ -62,39 +205,11 @@ export const HOBBY_LIST = [
   '보드게임', '게임', '야구·스포츠'
 ];
 
-// 목표·버킷리스트 추천 씨앗 (여행 포함 4종)
 export const GOAL_BUCKET_TEMPLATES = [
   { id: 'gb_1', cat: '버킷리스트', title: '조용한 카페에서 책 한 권 완독하기', milestones: ['읽고 싶은 책 1권 고르기', '분위기 좋은 카페 2곳 저장', '주말 2시간 앉아 끝까지 읽기'] },
   { id: 'gb_2', cat: '여행', title: '1박 2일 힐링 여행 떠나기', milestones: ['여행지·날짜·예산 정하기', '숙소·교통 예약 완료', '맛집·동선 정리 & 짐 챙기기'] },
   { id: 'gb_3', cat: '성장 목표', title: '시험·자격증 1회독 완주하기', milestones: ['과목·목차별 분량 나누기', '주 4일 고정 공부 시간 확보', '오답·3줄 요약 노트 완성'] },
   { id: 'gb_4', cat: '프로젝트', title: '우리 집 가장 아늑한 휴식 코너 만들기', milestones: ['안 쓰는 물건 5개 비우기', '조명·러그·화분 조합 고르기', '저녁 15분 휴식 루틴 연결'] }
-];
-
-export const REFLECTION_CATS = [
-  { id: 'all', ko: '전체' },
-  { id: 'words', ko: '💬 말과 표정' },
-  { id: 'thoughts', ko: '💭 생각과 시선' },
-  { id: 'time', ko: '⏳ 시간과 에너지' },
-  { id: 'relation', ko: '🌱 관계와 방향' }
-];
-
-export const SELF_REFLECTION_PROMPTS = [
-  { id: 'rf_w1', cat: 'words', q: '오늘(최근) 내가 가장 많이 한 말은 무엇인가요?' },
-  { id: 'rf_w2', cat: 'words', q: '습관처럼 내뱉는 부정적인 말이나 핑계 한 마디가 있다면요?' },
-  { id: 'rf_w3', cat: 'words', q: '오늘 누군가에게, 혹은 나에게 건넨 가장 따뜻한 말은 무엇이었나요?' },
-  { id: 'rf_w4', cat: 'words', q: '지금 내 말투가 너무 급하거나 날카로워져 있지는 않나요?' },
-  { id: 'rf_t1', cat: 'thoughts', q: '요즘 내 머릿속을 가장 많이 차지하는 생각은 무엇인가요?' },
-  { id: 'rf_t2', cat: 'thoughts', q: '그 생각 중 내가 지금 바꿀 수 있는 것과, 내려놓아야 할 것은 무엇인가요?' },
-  { id: 'rf_t3', cat: 'thoughts', q: '남과 비교하느라 내 속도를 놓친 순간이 있었나요?' },
-  { id: 'rf_t4', cat: 'thoughts', q: '오늘 문득 “왜 그럴까?” 하고 호기심이 생겼던 것이 있나요?' },
-  { id: 'rf_e1', cat: 'time', q: '요즘 나는 무엇을 하며 가장 많은 시간을 보내고 있나요?' },
-  { id: 'rf_e2', cat: 'time', q: '그 시간 중에서 나를 채워주는 시간과, 나를 지치게 하는 시간은 무엇인가요?' },
-  { id: 'rf_e3', cat: 'time', q: '오늘 꼭 하지 않아도 됐는데 관성으로 붙잡고 있던 일이 있나요?' },
-  { id: 'rf_e4', cat: 'time', q: '아무 방해 없는 30분이 생긴다면 지금 가장 하고 싶은 일은 무엇인가요?' },
-  { id: 'rf_r1', cat: 'relation', q: '오늘 내가 가장 고마웠던 사람(또는 작은 순간)은 누구인가요?' },
-  { id: 'rf_r2', cat: 'relation', q: '한 달 뒤의 내가 오늘의 나에게 고마워할 행동 하나는 무엇일까요?' },
-  { id: 'rf_r3', cat: 'relation', q: '요즘 내가 가장 지키고 싶은 나만의 기준 한 가지는 무엇인가요?' },
-  { id: 'rf_r4', cat: 'relation', q: '오늘 하루를 한 문장의 제목으로 붙인다면 어떻게 짓고 싶나요?' }
 ];
 
 export const HOUSE_MOODS = [
@@ -182,9 +297,9 @@ export const EXPENSE_MOODS = [
 
 export const KID_PILLARS = [
   { id: 'health', icon: '🍎', ko: '건강', cls: 'pill-rose', ex: '일찍 자기 · 골고루 먹기 · 바깥놀이' },
-  { id: 'study', icon: '📖', ko: '공부·독서', cls: 'pill-blue', ex: '매일 책 읽기 15분 · 스스로 공부' },
-  { id: 'art', icon: '🎨', ko: '예체능', cls: 'pill-amber', ex: '피아노 · 그림 · 체육 · 노래 놀이' },
-  { id: 'heart', icon: '💛', ko: '함께 대화', cls: 'pill-accent', ex: '눈 맞추고 대화 · 꼭 안아주기 · 칭찬' }
+  { id: 'study', icon: '📖', ko: '읽기·생각', cls: 'pill-blue', ex: '매일 책 읽기 15분 · 어휘 나누기' },
+  { id: 'art', icon: '🎨', ko: '예체능·손놀이', cls: 'pill-amber', ex: '피아노 · 그림 · 체육 · 만들기' },
+  { id: 'heart', icon: '💛', ko: '마음 대화', cls: 'pill-accent', ex: '눈 맞추고 대화 · 꼭 안아주기 · 칭찬' }
 ];
 
 export const WISDOM_LOCATIONS = [
@@ -334,16 +449,7 @@ export const DECOR_ITEMS = [
   { id: 'sn_winter_star_lantern', zone: 'lamp', season: 'winter', price: 20, unlock: { type: 'habits', need: 10, label: '습관 체크 10회' }, icon: '🌟', file: 'sn_winter_star_lantern.png', ko: '별 종이 펜던트 조명', anim: 'glow', baseW: 16 }
 ];
 
-export const ROOF_ITEMS = [
-  { id: 'rf_planter_flower', price: 0, starter: true, icon: '💐', file: 'rf_planter_flower.png', ko: '수국·튤립 꽃 화분', baseW: 24 },
-  { id: 'rf_planter_veggie', price: 0, starter: true, icon: '🍅', file: 'rf_planter_veggie.png', ko: '방울토마토·바질 텃밭', baseW: 26 },
-  { id: 'rf_bird_feeder', price: 0, starter: true, icon: '🐦', file: 'rf_bird_feeder.png', ko: '새 모이통 & 새 친구들', baseW: 20 },
-  { id: 'rf_bench_wood', price: 20, icon: '🪑', file: 'rf_bench_wood.png', ko: '원목 정원 벤치', baseW: 28 },
-  { id: 'rf_tree_lemon', price: 20, unlock: { type: 'water', need: 4, label: '물 주기 4회' }, icon: '🍋', file: 'rf_tree_lemon.png', ko: '레몬나무 화분', baseW: 22 },
-  { id: 'rf_tree_olive', price: 20, unlock: { type: 'water', need: 6, label: '물 주기 6회' }, icon: '🫒', file: 'rf_tree_olive.png', ko: '올리브나무 화분', baseW: 22 },
-  { id: 'rf_parasol', price: 25, unlock: { type: 'birds', need: 3, label: '새 친구 방문 3회' }, icon: '⛱️', file: 'rf_parasol.png', ko: '스트라이프 파라솔', baseW: 30 },
-  { id: 'rf_fountain_birdbath', price: 30, unlock: { type: 'water', need: 10, label: '물 주기 10회' }, icon: '⛲', file: 'rf_fountain_birdbath.png', ko: '미니 정원 분수', baseW: 24 }
-];
+export const ROOF_ITEMS = [];
 
 export const PLANT_TYPES = [
   { id: 'monstera', file: 'monstera.png', altFile: 'plant_monstera.png', ko: '몬스테라' },
@@ -368,19 +474,18 @@ export const PET_TYPES = [
 
 export const DEFAULT_ROUTINES_BY_FLOOR = {
   '2F': [
-    { roomId: '201', label: '오늘 감사한 일 1줄 남기기', pinned: false },
-    { roomId: '202', label: '책 15분 읽기 & 마음에 남은 1문장', pinned: false }
+    { roomId: '201', label: '오늘 감사한 일 1줄 남기기', pinned: true },
+    { roomId: '202', label: '책 15분 읽기 & 마음에 남은 1문장', pinned: true }
   ],
   '2F_devotion': [{ roomId: '203', label: '오늘의 말씀 묵상 · 짧은 기도', pinned: false }],
   '3F': [
     { roomId: '301', label: '엘리베이터 대신 2~3층 계단 이용하기', pinned: true },
-    { roomId: '302', label: '아침 기상 직후 미지근한 물 한 잔 마시기', pinned: true },
+    { roomId: '302', label: '아침 기상 직후 미지근한 물 한 잔 마시기', pinned: false },
     { roomId: '303', label: '잠들기 전 5분 눈 감고 목·어깨 풀기', pinned: false }
   ],
   '4F': [
-    { roomId: '401', label: '자기 전 눈에 보이는 물건 3개 제자리 두기', pinned: true },
-    { roomId: '401', label: '아침 창문 열어 10분 환기하기', pinned: false },
-    { roomId: '401', label: '밤에 싱크대 비우고 물기 닦기', pinned: false }
+    { roomId: '401', label: '자기 전 눈에 보이는 물건 3개 제자리 두기', pinned: false },
+    { roomId: '401', label: '아침 창문 열어 10분 환기하기', pinned: false }
   ],
   '5F': [
     { roomId: '501', label: '검색 전 5분 스스로 생각해보기', pinned: false },
@@ -400,17 +505,17 @@ export const DEFAULT_ROUTINES_BY_FLOOR = {
 };
 
 export const ROUTINE_EXAMPLES = {
-  '201': ['오늘 감사한 일 1줄', '마음 우체통에 편지 넣기', '5분 조용히 숨 고르기'],
+  '201': ['오늘 감사한 일 1줄 남기기', '마음 우체통에 편지 넣기', '5분 조용히 숨 고르기'],
   '202': ['독서 15분', '기억할 문장 1줄 적기', '책 덮고 3줄 요약'],
   '203': ['오늘 말씀 1구절 필사', '감사 기도 1분', '기도 제목 돌아보기'],
   '301': ['엘리베이터 대신 2~3층 계단 이용하기', '식사 후 10분 산책하기', '스트레칭 10분'],
   '302': ['아침 기상 직후 미지근한 물 한 잔 마시기', '채소·과일 한 접시 챙기기', '유산균·비타민', '오후 카페인 대신 허브차'],
   '303': ['잠들기 전 5분 목·어깨 풀기', '제시간에 눕기', '눈 휴식 10분'],
-  '401': ['자기 전 눈에 보이는 물건 3개 제자리 두기', '아침 창문 10분 환기', '밤에 싱크대 물기 닦기', '안 쓰는 물건 1개 비우기', '세탁·분리수거'],
-  '501': ['검색 전 5분 생각하기', '질문 1개 스스로 품기', '외국어 단어·듣기 15분'],
-  '502': ['책 덮고 3줄 정리', '목차 훑고 구조 잡기', '자격증·강의 30분'],
+  '401': ['자기 전 물건 3개 제자리 두기', '아침 10분 환기', '밤에 싱크대 물기 닦기', '안 쓰는 물건 1개 비우기'],
+  '501': ['검색 전 5분 생각하기', '질문 1개 스스로 품기', '낯선 어휘 1개 찾아 정리'],
+  '502': ['책 덮고 3줄 정리', '목차 훑고 구조 잡기', '외국어·강의 20분'],
   '701': ['오늘 소비 기록', '무지출 데이', '고정비·구독 점검'],
-  '801': ['카페 가서 책 읽기', '하고 싶은 거 하기', '피아노·노래 15분', '산책·등산·러닝', '그림·공예·베이킹'],
+  '801': ['카페 가서 책 읽기', '하고 싶은 거 하기', '피아노·노래 15분', '산책·러닝', '그림·공예·베이킹'],
   '901': ['잠자리 책 읽기', '오늘 학교·유치원 이야기 나누기', '바깥놀이·그림 그리기'],
   'B101': ['숏폼·유튜브 줄이기', '식사 중 폰 내려놓기', '알림 정리하기'],
   'RF1': ['정원 물 주기', '새 모이 주기', '하늘 보며 기지개 켜기']
@@ -419,18 +524,28 @@ export const ROUTINE_EXAMPLES = {
 export const floorLabel = (id, lang = detectLang(), devotionOn = false) => {
   const f = FLOOR_MAP[id];
   if (!f) return { name: id, desc: '' };
-  if (id === '2F' && devotionOn) return { name: lang === 'en' ? 'Mind & Devotion' : '마음·말씀방', desc: lang === 'en' ? f.descEn : '마음 우체통 · 생각 정리 · 목표/버킷 · 말씀' };
+  if (id === '2F' && devotionOn) return { name: lang === 'en' ? 'Mind & Devotion' : '마음·말씀방', desc: lang === 'en' ? f.descEn : '마음 기록·감사 · 독서 서재 · 말씀' };
   return { name: lang === 'en' ? f.en : f.ko, desc: lang === 'en' ? f.descEn : f.descKo };
 };
 export const weatherObj = (id) => WEATHERS.find(w => w.id === id) || WEATHERS[0];
 export const itemObj = (id) => DECOR_ITEMS.find(d => d.id === id) || null;
-export const roofItemObj = (id) => ROOF_ITEMS.find(d => d.id === id) || null;
+export const roofItemObj = () => null;
 export const plantTypeObj = (id) => PLANT_TYPES.find(p => p.id === id) || PLANT_TYPES[0];
 export const petTypeObj = (id) => PET_TYPES.find(p => p.id === id) || PET_TYPES[0];
 export const getPlantStage = (water = 0) => { let cur = PLANT_STAGES[0]; for (const s of PLANT_STAGES) if (water >= s.need) cur = s; return cur; };
 
 export function makeDefaultRoom(floorId) {
   return { mood: floorId === 'B1' ? 'night_cottage' : null, bgMode: 'wide', placed: [] };
+}
+
+export function makeDefaultRoofPlots() {
+  return [
+    { plantId: 'tulip', growth: 1 },
+    null,
+    { plantId: 'tomato', growth: 1 },
+    null,
+    null
+  ];
 }
 
 export function buildPreset({
@@ -465,16 +580,19 @@ export function buildPreset({
     homeTips: [...DEFAULT_HOME_TIPS],
     customQuotes: [],
     customHobbies: [],
+    hobbyFromStudy: [],
+    customExpenseCats: [],
+    studyCompass: { activeField: 'human', focusTopic: '', curiosities: [] },
     studyPlans: [],
     goalPlanners: [],
     decor: {
       coins: 120, waterDrops: 4, seeds: 3, dailyEarnedCoins: 0, dailyCoinDate: '',
       claimedBoxes: {}, bonusClaims: {}, counts: {},
       unlockedItems: DECOR_ITEMS.filter(d => d.starter).map(d => d.id),
-      unlockedRoof: ROOF_ITEMS.filter(d => d.starter).map(d => d.id),
+      unlockedRoof: [],
       unlockedPets: ['calico_cat'],
       plants: { '2F': { type: 'monstera', water: 3 }, '3F': { type: 'olive', water: 1 } },
-      rooftop: { water: 2, birdVisits: 1 },
+      rooftop: { water: 2, birdVisits: 1, plots: makeDefaultRoofPlots(), sunTick: 0, harvested: 0 },
       rooms
     }
   };
