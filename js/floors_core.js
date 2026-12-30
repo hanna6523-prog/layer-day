@@ -2,7 +2,7 @@ import {
   ASSET_BASE, BEDTIME_STANDARDS, EMOTION_STAMPS, EXPENSE_CATS, EXPENSE_MOODS, FLOOR_MAP,
   FLOOR_ORDER, GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOME_TIP_CATS, KID_PILLARS,
   READING_GENRES, REFLECTION_CATS, SELF_REFLECTION_PROMPTS, SLOW_THINKING_CHIPS,
-  TICKET_SUGGESTIONS, WEATHERS, WISDOM_QUOTES, floorLabel, itemObj, weatherObj
+  TICKET_SUGGESTIONS, WISDOM_QUOTES, floorLabel, itemObj, weatherObj
 } from './config.js';
 import { getCachedEvents, hasGcalToken } from './gcal.js';
 import {
@@ -24,6 +24,8 @@ const LOBBY_GUIDES = [
   { file: 'mascot_cheung_elev.png', msg: '오른쪽 황동 엘리베이터나 아래 [층 이동]을 누르면 원하는 층으로 슝~ 이동해!' },
   { file: 'mascot_cheung_letter.png', msg: '새 기록이 쌓이면 아래 [우편함]에 N 알림이 떠! 층별 분석과 소비 성향을 확인해 봐!' }
 ];
+
+const roomTagHtml = (fid, suffix) => `<span class="room-code-pill">${displayRoomCode(fid, suffix)}</span>`;
 
 export function hasUnreadMail(today = getLocalDateStr()) {
   const seenAt = store.config.lastMailSeenAt || 0;
@@ -82,7 +84,6 @@ function cheungFloatHtml(ctx, floorId) {
     </div>`;
 }
 
-// 1줄 압축 날짜 바 + 날씨 순환 버튼 통합
 function dateBarHtml(dateStr, isLobby = false) {
   const d = new Date(dateStr + 'T00:00:00');
   const wk = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
@@ -168,7 +169,6 @@ function wisdomCardHtml(ctx, floorId) {
     </div>`;
 }
 
-// 각 방 상단: 방 이름 + 층층이 + 오늘의 한 줄 + 바로 아래 첫 핵심 카드까지 방 배경 그라데이션 통합
 function roomAtmosHeroHtml(ctx, floorId, firstCardHtml = '') {
   const f = FLOOR_MAP[floorId];
   const bgHtml = f?.roomImg
@@ -211,20 +211,29 @@ function routineRowsHtml(floorId, roomId, dateStr, title, hideAdd = false) {
     </section>`;
 }
 
-// 공통 학습 플래너 블록 (5F 내 공부방 + 9F 아이별 방 공용)
-function renderStudyPlannerBlock(ownerId, title, placeholderSub) {
+// 공통 학습 플래너 블록 (라벨이 보이는 2줄 입력 폼 + 일반 예시 + 다른 플래너 바로가기)
+function renderStudyPlannerBlock(ownerId, title, placeholderSub, showPlannerLink = false) {
   const plans = (store.studyPlans || []).filter(p => p.ownerId === ownerId);
   return `
     <section class="card">
       <div class="card-head">
-        <div class="card-title">${title}</div>
-        <span class="pill pill-blue">${plans.length}과목</span>
+        <div class="card-title">${title} <span class="pill pill-blue">${plans.length}과목</span></div>
+        ${showPlannerLink ? `<button class="btn btn-soft btn-sm" style="padding:4px 9px;font-size:0.78rem;" data-open-planner-hub="life" type="button">🧭 인생·목표 플래너</button>` : ''}
       </div>
-      <div class="inline-add" style="margin-bottom:8px;flex-wrap:wrap;">
-        <input class="input" data-sp-sub="${ownerId}" style="flex:2;min-width:130px;" placeholder="${esc(placeholderSub)}" />
-        <input class="input" data-sp-date="${ownerId}" type="date" style="width:132px;flex-shrink:0;" title="시험·목표일(선택)" />
-        <input class="input" data-sp-rounds="${ownerId}" type="number" min="1" max="20" value="3" style="width:66px;flex-shrink:0;" title="목표 회독" />
-        <button class="btn btn-primary btn-sm" data-add-study-plan="${ownerId}" type="button">+ 과목 추가</button>
+      <div class="sp-form">
+        <input class="input" data-sp-sub="${ownerId}" placeholder="${esc(placeholderSub)}" />
+        <div class="sp-form-row">
+          <label class="sp-mini-field">
+            <span>📅 목표일</span>
+            <input data-sp-date="${ownerId}" type="date" />
+          </label>
+          <label class="sp-mini-field">
+            <span>🔁 목표 회독</span>
+            <input data-sp-rounds="${ownerId}" type="number" min="1" max="20" value="3" />
+            <span>회</span>
+          </label>
+          <button class="btn btn-primary btn-sm" style="margin-left:auto;" data-add-study-plan="${ownerId}" type="button">+ 과목 추가</button>
+        </div>
       </div>
       <div class="list">
         ${plans.length ? plans.map(p => {
@@ -256,7 +265,7 @@ function renderStudyPlannerBlock(ownerId, title, placeholderSub) {
                 <button class="btn btn-soft btn-sm" data-add-study-task="${p.id}" type="button">+ 할 일</button>
               </div>
             </div>`;
-        }).join('') : `<div class="empty">시험·교재 과목을 추가하면 회독 진도와 오늘 분량을 체크할 수 있어요.</div>`}
+        }).join('') : `<div class="empty">시험·교재 과목을 추가하면 목표일 D-Day와 회독 진도를 체크할 수 있어요.</div>`}
       </div>
     </section>`;
 }
@@ -342,7 +351,6 @@ function fullTowerHtml(ctx, dateStr) {
     </section>`;
 }
 
-// ===== 1F 로비 (오늘의 하루 뒤 로비 배경 그라데이션 + 번잡함 정리) =====
 function renderLobby(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const axes = getHealthAxesStatus(dateStr);
@@ -374,8 +382,8 @@ function renderLobby(ctx, dateStr) {
           ${readyBoxCnt ? `<span class="pill pill-amber">🎁 ${readyBoxCnt}</span>` : ''}
         </div>
         <div style="display:flex;gap:4px;align-items:center;">
-          <button class="btn btn-soft btn-sm" style="padding:5px 9px;font-size:0.78rem;" data-open-planner-hub="life" type="button">🧭 플래너${totalPlanners ? ` (${totalPlanners})` : ''}</button>
-          <button class="btn btn-soft btn-sm" style="padding:5px 9px;font-size:0.78rem;" data-toggle-lobby-hub="1" type="button" title="오늘의 하루 카드를 접고 우리 집을 크게 봅니다">${hubOpen ? '▲ 집 보기' : '▼ 펼치기'}</button>
+          <button class="btn btn-primary btn-sm" style="padding:5px 9px;font-size:0.78rem;" data-open-planner-hub="life" type="button">🧭 인생·목표 플래너${totalPlanners ? ` (${totalPlanners})` : ''}</button>
+          <button class="btn btn-soft btn-sm" style="padding:5px 8px;font-size:0.78rem;" data-toggle-lobby-hub="1" type="button" title="오늘의 하루 카드를 접고 우리 집을 크게 봅니다">${hubOpen ? '▲ 집 보기' : '▼ 펼치기'}</button>
         </div>
       </div>
 
@@ -491,7 +499,6 @@ function renderLobby(ctx, dateStr) {
   `;
 }
 
-// ===== 2F 마음방 (마음 우체통까지 방 배경 그라데이션 적용) =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -513,7 +520,7 @@ function renderMindFloor(ctx, dateStr) {
       <div class="mailbox-card">
         <img class="mailbox-img" src="${ASSET_BASE}${todayMail.length ? 'mailbox_open.png' : 'mailbox_closed.png'}" alt="마음 우체통" onerror="this.style.display='none';" />
         <div class="row-main">
-          <div class="card-title">💌 ${displayRoomCode('2F', '01')} 마음 우체통</div>
+          <div class="card-title">💌 마음 우체통 ${roomTagHtml('2F', '01')}</div>
           <div class="row-sub" style="margin:3px 0 8px;">기쁜 일도 속상한 마음도 우표 하나 붙여 쏙 넣어두세요.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" data-open-mailbox="1" type="button">✉️ 편지 넣기</button>
@@ -613,7 +620,7 @@ function renderMindFloor(ctx, dateStr) {
     ${store.config.devotionOn ? `
       <section class="card soft-green">
         <div class="card-head">
-          <div class="card-title">🙏 ${displayRoomCode('2F', '03')} 말씀 · 기도</div>
+          <div class="card-title">🙏 말씀 · 기도 ${roomTagHtml('2F', '03')}</div>
           <button class="btn btn-soft btn-sm" data-add-prayer="1" type="button">+ 기도 제목</button>
         </div>
         <div class="list">
@@ -628,7 +635,7 @@ function renderMindFloor(ctx, dateStr) {
 
     <section class="card">
       <div class="card-head">
-        <div class="card-title">📚 ${displayRoomCode('2F', '02')} 내 책장 (${books.length})</div>
+        <div class="card-title">📚 내 책장 (${books.length}) ${roomTagHtml('2F', '02')}</div>
         <div style="display:flex;gap:6px;">
           <button class="btn btn-soft btn-sm" data-open-note-editor="1" type="button">+ 독서 3단 기록</button>
           <button class="btn btn-primary btn-sm" data-open-book-editor="1" type="button">+ 책 추가</button>
@@ -657,12 +664,11 @@ function renderMindFloor(ctx, dateStr) {
   `;
 }
 
-// ===== 3F 건강방 (걷기·움직임 카드까지 방 배경 그라데이션) =====
 function renderHealthFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const walkCard = `
     <section class="card">
-      <div class="card-head"><div class="card-title">🚶 ${displayRoomCode('3F', '01')} 오늘 걷기 · 움직임</div><span class="pill pill-blue">체크 시 💧 물방울 +2!</span></div>
+      <div class="card-head"><div class="card-title">🚶 오늘 걷기 · 움직임 ${roomTagHtml('3F', '01')}</div><span class="pill pill-blue">체크 시 💧 물방울 +2!</span></div>
       <div class="choice-grid-3">
         ${[{ t: 1, l: '가볍게 3천보' }, { t: 2, l: '활기차게 6천보' }, { t: 3, l: '만보 달성!' }].map(w => `
           <button class="choice-card compact ${rec.walkTier === w.t ? 'selected' : ''}" data-set-walk="${w.t}" type="button"><b>${w.l}</b></button>`).join('')}
@@ -673,12 +679,11 @@ function renderHealthFloor(ctx, dateStr) {
     ${dateBarHtml(dateStr)}
     ${roomAtmosHeroHtml(ctx, '3F', walkCard)}
     ${routineRowsHtml('3F', '301', dateStr, '🏃 움직임 습관')}
-    ${routineRowsHtml('3F', '302', dateStr, `🥗 ${displayRoomCode('3F', '02')} 먹고 마시기`)}
-    ${routineRowsHtml('3F', '303', dateStr, `😴 ${displayRoomCode('3F', '03')} 꿀잠 · 휴식`)}
+    ${routineRowsHtml('3F', '302', dateStr, `🥗 먹고 마시기 ${roomTagHtml('3F', '02')}`)}
+    ${routineRowsHtml('3F', '303', dateStr, `😴 꿀잠 · 휴식 ${roomTagHtml('3F', '03')}`)}
   `;
 }
 
-// ===== 4F 살림방 (매일 청소·정리 습관 카드까지 방 배경 그라데이션) =====
 function renderHomeFloor(ctx, dateStr) {
   const selCat = ctx.homeTipCat || 'all';
   const tips = (store.homeTips || []).filter(t => {
@@ -686,7 +691,7 @@ function renderHomeFloor(ctx, dateStr) {
     if (selCat === 'fav') return Boolean(t.fav);
     return t.cat === selCat;
   });
-  const homeRoutineCard = routineRowsHtml('4F', '401', dateStr, `🧹 ${displayRoomCode('4F', '01')} 매일 청소 · 정리 습관`);
+  const homeRoutineCard = routineRowsHtml('4F', '401', dateStr, `🧹 매일 청소 · 정리 습관 ${roomTagHtml('4F', '01')}`);
 
   return `
     ${dateBarHtml(dateStr)}
@@ -702,7 +707,7 @@ function renderHomeFloor(ctx, dateStr) {
 
     <section class="card">
       <div class="card-head">
-        <div class="card-title">💡 ${displayRoomCode('4F', '02')} 청소 · 정리 · 인테리어 살림 팁</div>
+        <div class="card-title">💡 청소 · 정리 · 인테리어 살림 팁 ${roomTagHtml('4F', '02')}</div>
         <span class="pill">${(store.homeTips || []).length}개 모아둠</span>
       </div>
       <div class="chip-bar" style="margin-bottom:8px;">
@@ -735,7 +740,6 @@ function renderHomeFloor(ctx, dateStr) {
   `;
 }
 
-// ===== 9F 아이방 (첫째 방 카드까지 방 배경 그라데이션) =====
 function renderKidsFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const kids = store.config.children?.length ? store.config.children : [{ id: 'k1', name: '첫째' }];
@@ -768,16 +772,20 @@ function renderKidsFloor(ctx, dateStr) {
   `;
 }
 
-// ===== 5F 공부·배움방 (학습 플래너 카드까지 방 배경 그라데이션) =====
 function renderStudyFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
-  const studyCard = renderStudyPlannerBlock('self', `📚 ${displayRoomCode('5F', '01')} 시험 · 학습 플래너`, '과목·교재명 (예: 세법개론, 영단어)');
+  const studyCard = renderStudyPlannerBlock(
+    'self',
+    `📚 시험 · 학습 플래너 ${roomTagHtml('5F', '01')}`,
+    '과목·교재명 (예: 영어 회화, 자격증, 수학)',
+    true
+  );
 
   return `
     ${dateBarHtml(dateStr)}
     ${roomAtmosHeroHtml(ctx, '5F', studyCard)}
     <section class="card">
-      <div class="card-head"><div class="card-title">💡 ${displayRoomCode('5F', '02')} 천천히 생각하기 · 3줄 정리</div></div>
+      <div class="card-head"><div class="card-title">💡 천천히 생각하기 · 3줄 정리 ${roomTagHtml('5F', '02')}</div></div>
       <div class="form-group" style="margin-bottom:8px;">
         <label>1. 바로 검색하지 않고 품어볼 질문 (예시 칩을 눌러 채워보세요)</label>
         <input class="input" id="studyQInput" value="${esc(rec.studyQuestion)}" placeholder="오늘 스스로 고민해 볼 질문 1개" />
@@ -793,11 +801,10 @@ function renderStudyFloor(ctx, dateStr) {
         ${['편안', '답답', '즐거움'].map(m => `<button class="chip ${rec.studyMood === m ? 'active' : ''}" data-study-mood="${m}" type="button">배움 기분: ${m}</button>`).join('')}
       </div>
     </section>
-    ${routineRowsHtml('5F', '', dateStr, `📖 ${displayRoomCode('5F', '03')} 공부 · 자기계발 습관`)}
+    ${routineRowsHtml('5F', '', dateStr, '📖 공부 · 자기계발 습관')}
   `;
 }
 
-// ===== 7F 알뜰방 (3초 가계부 카드까지 방 배경 그라데이션) =====
 function renderMoneyFloor(ctx, dateStr) {
   const ym = getYM(dateStr);
   const allMonth = store.expensesByMonth[ym] || [];
@@ -812,7 +819,7 @@ function renderMoneyFloor(ctx, dateStr) {
   const moneyCard = `
     <section class="card">
       <div class="card-head">
-        <div class="card-title">🪐 ${displayRoomCode('7F', '01')} 3초 가계부 적기</div>
+        <div class="card-title">🪐 3초 가계부 적기 ${roomTagHtml('7F', '01')}</div>
         <span class="pill pill-blue">이번 달 총 ${monthSum.toLocaleString()}원</span>
       </div>
       <div class="tag-pick" style="margin-bottom:8px;">
@@ -857,24 +864,34 @@ function renderMoneyFloor(ctx, dateStr) {
   `;
 }
 
-// ===== 8F 취미방 (오늘 즐긴 취미 카드까지 방 배경 그라데이션) =====
+// 8F 취미방: 기본 4개 노출 + 나머지는 더 보기로 확장
 function renderHobbyFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const allHobbies = Array.from(new Set([...(store.customHobbies || []), ...(store.config.hobbies || []), ...HOBBY_LIST]));
+  const doneSet = new Set(rec.hobbiesDone || []);
+  const base4 = allHobbies.slice(0, 4);
+  const extraDone = allHobbies.slice(4).filter(h => doneSet.has(h));
+  const visHobbies = ctx.hobbyExpanded ? allHobbies : [...base4, ...extraDone];
+  const hiddenCnt = Math.max(0, allHobbies.length - visHobbies.length);
+
   const hobbyCard = `
     <section class="card">
-      <div class="card-head"><div class="card-title">🎈 ${displayRoomCode('8F', '01')} 오늘 즐긴 취미 톡 눌러 체크</div></div>
+      <div class="card-head"><div class="card-title">🎈 오늘 즐긴 취미 톡 눌러 체크 ${roomTagHtml('8F', '01')}</div></div>
       <div class="inline-add" style="margin-bottom:10px;">
         <input class="input" id="newHobbyInput" placeholder="빠진 취미 직접 추가 (예: 카페 투어, 배드민턴)" />
         <button class="btn btn-primary btn-sm" id="addCustomHobbyBtn" type="button">+ 추가</button>
       </div>
       <div class="tag-pick">
-        ${allHobbies.map(h => {
-          const on = (rec.hobbiesDone || []).includes(h);
+        ${visHobbies.map(h => {
+          const on = doneSet.has(h);
           const isCustom = (store.customHobbies || []).includes(h);
           return `<button class="tag-btn ${on ? 'selected' : ''}" data-toggle-hobby="${esc(h)}" type="button">${esc(h)} ${on ? '✓' : ''}${isCustom ? ' ✨' : ''}</button>`;
         }).join('')}
       </div>
+      ${(ctx.hobbyExpanded || hiddenCnt > 0) ? `
+        <button class="expand-toggle-btn" data-toggle-hobby-expand="1" type="button">
+          ${ctx.hobbyExpanded ? '▲ 간단히 보기 (4개만)' : `▼ 취미 목록 더 보기 (+${hiddenCnt}개)`}
+        </button>` : ''}
     </section>`;
 
   return `
@@ -884,18 +901,17 @@ function renderHobbyFloor(ctx, dateStr) {
   `;
 }
 
-// ===== B1 밤 쉼터 (오늘의 한 줄 + B101호 카드까지 방 배경 그라데이션) =====
 function renderNightFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const std = BEDTIME_STANDARDS.find(s => s.id === store.config.bedtimeStandard) || BEDTIME_STANDARDS[0];
-  const nightFirstCard = routineRowsHtml('B1', 'B101', dateStr, '📵 B101호 앱 시간 줄이기');
+  const nightFirstCard = routineRowsHtml('B1', 'B101', dateStr, `📵 앱 시간 줄이기 ${roomTagHtml('B1', '01')}`);
 
   return `
     ${dateBarHtml(dateStr)}
     ${roomAtmosHeroHtml(ctx, 'B1', nightFirstCard)}
     <section class="card">
       <div class="card-head">
-        <div class="card-title">🌙 B102호 자기 전 폰 내려놓기</div>
+        <div class="card-title">🌙 자기 전 폰 내려놓기 ${roomTagHtml('B1', '02')}</div>
         <select class="input" id="bedtimeStdSelect" style="width:auto;padding:6px 9px;font-size:0.84rem;">
           ${BEDTIME_STANDARDS.map(s => `<option value="${s.id}" ${s.id === std.id ? 'selected' : ''}>${esc(s.ko)}</option>`).join('')}
         </select>
