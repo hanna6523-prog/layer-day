@@ -262,7 +262,7 @@ export function openOnboardingModal(onDone) {
     } else {
       const p = computePersonality({ enabledFloors: ob.enabledFloors });
       body.innerHTML = `
-        <div><b>4/4 · 좋아하는 집 분위기와 취미 · 책 분야</b><div class="row-sub">내 성향: <b>${p.code}</b> — ${p.desc}</div></div>
+        <div><b>4/4 · 좋아하는 집 분위기와 취미 · 책 분야</b><div class="row-sub">내 성향: <b>${p.code}</b> — 고른 분위기는 앱 전체 색감에도 바로 반영돼요.</div></div>
         <div class="choice-grid">
           ${HOUSE_MOODS.map(m => `<button class="choice-card ${ob.houseMood === m.id ? 'selected' : ''}" data-ob-mood="${m.id}" type="button"><b>${m.ko}</b><div class="row-sub">${m.desc}</div></button>`).join('')}
         </div>
@@ -289,7 +289,11 @@ export function openOnboardingModal(onDone) {
     });
     body.querySelector('[data-ob-dev]')?.addEventListener('click', () => { ob.devotionOn = !ob.devotionOn; draw(); });
     body.querySelectorAll('[data-ob-kids]').forEach(b => b.onclick = () => { ob.kidsCount = Number(b.dataset.obKids); draw(); });
-    body.querySelectorAll('[data-ob-mood]').forEach(b => b.onclick = () => { ob.houseMood = b.dataset.obMood; draw(); });
+    body.querySelectorAll('[data-ob-mood]').forEach(b => b.onclick = () => {
+      ob.houseMood = b.dataset.obMood;
+      document.documentElement.setAttribute('data-mood', ob.houseMood);
+      draw();
+    });
     body.querySelectorAll('[data-ob-hobby]').forEach(b => b.onclick = () => { const h = b.dataset.obHobby; ob.hobbies = ob.hobbies.includes(h) ? ob.hobbies.filter(x => x !== h) : [...ob.hobbies, h]; draw(); });
     body.querySelectorAll('[data-ob-genre]').forEach(b => b.onclick = () => { const g = b.dataset.obGenre; ob.readingGenres = ob.readingGenres.includes(g) ? ob.readingGenres.filter(x => x !== g) : [...ob.readingGenres, g]; draw(); });
     body.querySelector('#obPrev')?.addEventListener('click', () => { ob.step--; draw(); });
@@ -300,9 +304,14 @@ export function openOnboardingModal(onDone) {
       store.config = { ...store.config, ...preset.config, onboarded: true };
       if (!store.routines.length) store.routines = preset.routines;
       else store.config.enabledFloors.forEach(ensureDefaultRoutines);
-      try { localStorage.setItem('layer_day_fontscale', ob.fontScale); localStorage.setItem('layer_day_simple', ob.simpleMode ? '1' : '0'); } catch {}
+      try {
+        localStorage.setItem('layer_day_fontscale', ob.fontScale);
+        localStorage.setItem('layer_day_simple', ob.simpleMode ? '1' : '0');
+        localStorage.setItem('layer_day_mood', ob.houseMood);
+      } catch {}
       document.documentElement.setAttribute('data-fontscale', ob.fontScale);
       document.documentElement.setAttribute('data-simple', ob.simpleMode ? '1' : '0');
+      document.documentElement.setAttribute('data-mood', ob.houseMood);
       saveConfig({ immediate: true });
       closeModal('onboardingModal');
       onDone();
@@ -371,11 +380,20 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
     } else if (tab === 'view') {
       const fs = store.config.fontScale || 'md';
       const wLoc = store.config.wisdomLocation || 'B1';
+      const curMood = store.config.houseMood || 'french_wood';
       body.innerHTML = `${tabsHtml}
         <div class="form-group"><label>글자 크기</label>
           <div class="choice-grid-4">
             ${[{ id: 'sm', l: '작게' }, { id: 'md', l: '보통' }, { id: 'lg', l: '크게' }, { id: 'xl', l: '아주 크게' }].map(s => `
               <button class="choice-card compact ${fs === s.id ? 'selected' : ''}" data-set-fs="${s.id}" type="button"><b>${s.l}</b></button>`).join('')}
+          </div>
+        </div>
+        <div class="form-group"><label>🏠 우리 집 전체 분위기 (4종 테마)</label>
+          <div class="choice-grid">
+            ${HOUSE_MOODS.map(m => `
+              <button class="choice-card compact ${curMood === m.id ? 'selected' : ''}" data-set-mood="${m.id}" type="button">
+                <b>${esc(m.ko)}</b><div class="row-sub">${esc(m.desc)}</div>
+              </button>`).join('')}
           </div>
         </div>
         <div class="form-group"><label>✨ 오늘의 한 줄(명언) 보여줄 곳</label>
@@ -451,6 +469,12 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast) {
       try { localStorage.setItem('layer_day_fontscale', b.dataset.setFs); } catch {}
       document.documentElement.setAttribute('data-fontscale', b.dataset.setFs);
       saveConfig(); draw();
+    });
+    body.querySelectorAll('[data-set-mood]').forEach(b => b.onclick = () => {
+      store.config.houseMood = b.dataset.setMood;
+      try { localStorage.setItem('layer_day_mood', b.dataset.setMood); } catch {}
+      document.documentElement.setAttribute('data-mood', b.dataset.setMood);
+      saveConfig({ immediate: true }); onRerender(); draw();
     });
     body.querySelector('#wisdomLocSel')?.addEventListener('change', (e) => {
       store.config.wisdomLocation = e.target.value; saveConfig(); onRerender();
