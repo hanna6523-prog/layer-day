@@ -2208,5 +2208,310 @@ html[data-theme="dark"] .sub-setting-row {
   margin-top: 9px;
   border-top: 1px solid rgba(182, 158, 124, 0.25);
 }
-/* === END OF styles.css v33 === */
+/* ===== v34: 따뜻한 세이지 색감 통일 · 모달 스크롤 완전 복구 · 아이콘 꽉 채움 & 확대 · 가독성 투명도 · 드래그 층층이 ===== */
+
+/* 1. 남색 제거 → 따뜻한 세이지 올리브 & 우드 색감으로 전체 통일 */
+:root,
+html[data-theme="light"] {
+  --primary: #4F6B53 !important;
+  --primary-btn: #5E7A61 !important;
+  --primary-btn-hover: #4C6650 !important;
+  --primary-soft: #EBF2EB !important;
+}
+html[data-theme="dark"] {
+  --primary: #8EB092 !important;
+  --primary-btn: #5A765D !important;
+  --primary-btn-hover: #6B896E !important;
+}
+.btn-primary,
+.soft-pill-btn.active,
+.floor-num,
+.chip.active,
+.tag-btn.selected,
+.switch.on,
+.elev-cab-tag {
+  background: var(--primary-btn) !important;
+  border-color: var(--primary-btn) !important;
+  color: #FFFDF9 !important;
+}
+.choice-card.selected {
+  border-color: var(--primary-btn) !important;
+  background: rgba(235, 242, 235, 0.78) !important;
+}
+html[data-theme="dark"] .choice-card.selected {
+  background: rgba(90, 118, 93, 0.34) !important;
+}
+
+/* 2. 꾸미기 상점 및 모든 모달 스크롤 버그 완전 수정 (칩 찌그러짐 & 잠긴 아이템 안 보임 해결) */
+.modal-backdrop {
+  z-index: 9999 !important;
+}
+.modal {
+  max-height: 86dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.modal-header {
+  flex: 0 0 auto !important;
+}
+.modal-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: block !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain;
+  padding-bottom: 34px !important;
+}
+.modal-body > * + * {
+  margin-top: 10px !important;
+}
+.modal-body .chip-bar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  min-height: 36px !important;
+  height: auto !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 2px 0 4px !important;
+}
+.modal-body .chip-bar .chip {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+/* 3. 모든 층별 이모티콘 네모칸 꽉 채우기 & 곳곳 아이콘 대폭 확대 */
+.floor-badge img,
+.ft-pill img,
+.tower-roof-cap-label img,
+.settings-floor-row img,
+.elev-btn img,
+.rep-floor-row img,
+.todo-row > img {
+  object-fit: cover !important;
+  padding: 0 !important;
+  transform: scale(1.18);
+  border-radius: 9px !important;
+}
+.floor-badge img { width: 34px !important; height: 34px !important; }
+.ft-pill img { width: 28px !important; height: 28px !important; }
+.tower-roof-cap-label img { width: 28px !important; height: 28px !important; }
+.settings-floor-row img { width: 36px !important; height: 36px !important; }
+.elev-btn img { width: 36px !important; height: 36px !important; }
+.rep-floor-row img { width: 34px !important; height: 34px !important; }
+.bnav-ico { width: 34px !important; height: 34px !important; }
+.bnav-ico img { width: 34px !important; height: 34px !important; transform: scale(1.16); }
+.mailbox-img { width: 76px !important; height: 76px !important; transform: scale(1.12); }
+.item-thumb { padding: 3px !important; }
+.item-thumb img { width: 92% !important; height: 92% !important; object-fit: contain !important; }
+.mascot-pop { width: 126px !important; height: 126px !important; }
+.modal-hero-banner .mascot-pop { width: 128px !important; height: 128px !important; }
+
+/* 4. 날씨 알약 버튼 (누를 수 있는 버튼임이 바로 보이게) */
+.date-wx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(138, 106, 62, 0.34);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(47, 41, 35, 0.06);
+}
+.date-wx-pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  transform: scale(1.12);
+}
+.date-wx-pill .wx-caret {
+  font-size: 0.66rem;
+  opacity: 0.6;
+}
+
+/* 5. 우편함 알림 상자 슬림화 */
+.mail-alert-bar {
+  padding: 6px 10px !important;
+  margin-bottom: 8px !important;
+  border-radius: 13px !important;
+  font-size: 0.84rem !important;
+  gap: 6px !important;
+}
+.mail-alert-bar .btn {
+  padding: 5px 10px !important;
+  font-size: 0.78rem !important;
+}
+
+/* 6. 방 배경 앞 텍스트 상자 투명도 밸런스 (배경은 선명하게 + 글씨는 잘 보이게) */
+.room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 252, 246, 0.06) 0%,
+    rgba(255, 252, 246, 0.16) 55%,
+    rgba(255, 252, 246, 0.30) 100%
+  ) !important;
+}
+.room-atmos-content .room-floor-bar,
+.room-atmos-content .wisdom-card,
+.room-atmos-content > .card {
+  background: rgba(255, 253, 248, 0.56) !important;
+  backdrop-filter: blur(2.5px) !important;
+  -webkit-backdrop-filter: blur(2.5px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.74) !important;
+  box-shadow: 0 3px 12px rgba(47, 41, 35, 0.07) !important;
+}
+.room-atmos-content .compact-row:not(.status-O):not(.status-T),
+.room-atmos-content .todo-row,
+.room-atmos-content .routine-row:not(.status-O):not(.status-T),
+.room-atmos-content .mailbox-card,
+.room-atmos-content .choice-card:not(.selected),
+.room-atmos-content .study-plan-card,
+.room-atmos-content .milestone-row,
+.room-atmos-content .empty,
+.room-atmos-content .tag-btn:not(.selected),
+.room-atmos-content .chip:not(.active),
+.room-atmos-content .input,
+.room-atmos-content .ticket-input,
+.room-atmos-content .expand-toggle-btn,
+.room-atmos-content .sp-mini-field,
+.room-atmos-content .reflect-box {
+  background: rgba(255, 253, 249, 0.64) !important;
+  border: 1px solid rgba(138, 106, 62, 0.28) !important;
+}
+html[data-theme="dark"] .room-atmos-content .room-floor-bar,
+html[data-theme="dark"] .room-atmos-content .wisdom-card,
+html[data-theme="dark"] .room-atmos-content > .card {
+  background: rgba(28, 24, 20, 0.62) !important;
+  border-color: rgba(255, 248, 235, 0.18) !important;
+}
+html[data-theme="dark"] .room-atmos-content .compact-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .todo-row,
+html[data-theme="dark"] .room-atmos-content .routine-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .mailbox-card,
+html[data-theme="dark"] .room-atmos-content .choice-card:not(.selected),
+html[data-theme="dark"] .room-atmos-content .study-plan-card,
+html[data-theme="dark"] .room-atmos-content .milestone-row,
+html[data-theme="dark"] .room-atmos-content .empty,
+html[data-theme="dark"] .room-atmos-content .tag-btn:not(.selected),
+html[data-theme="dark"] .room-atmos-content .chip:not(.active),
+html[data-theme="dark"] .room-atmos-content .input,
+html[data-theme="dark"] .room-atmos-content .ticket-input,
+html[data-theme="dark"] .room-atmos-content .expand-toggle-btn,
+html[data-theme="dark"] .room-atmos-content .sp-mini-field,
+html[data-theme="dark"] .room-atmos-content .reflect-box {
+  background: rgba(36, 31, 26, 0.66) !important;
+}
+
+/* 7. 자유 드래그 플로팅 층층이 (크게 + 기본 접힘 + 톡 눌러 안내 펼치기) */
+.cheung-float-widget {
+  position: fixed;
+  z-index: 95;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: inline-flex;
+  align-items: center;
+}
+.cheung-drag-btn {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease;
+}
+.cheung-float-widget.dragging .cheung-drag-btn {
+  cursor: grabbing;
+  transform: scale(1.07);
+}
+.cheung-drag-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 10px rgba(47, 41, 35, 0.24));
+}
+.cheung-drag-btn .mascot-fb {
+  display: none;
+  font-size: 3.8rem;
+}
+.cheung-tip-dot {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #FFF9EC;
+  border: 1.5px solid #C99752;
+  color: #8A5D1F;
+  font-size: 0.68rem;
+  font-weight: 900;
+  box-shadow: 0 2px 5px rgba(47, 41, 35, 0.16);
+  pointer-events: none;
+}
+.cheung-pop-bubble {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(236px, calc(100vw - 142px));
+  padding: 9px 11px;
+  border-radius: 15px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1.5px solid rgba(196, 138, 61, 0.52);
+  box-shadow: 0 6px 20px rgba(47, 41, 35, 0.18);
+  z-index: 96;
+}
+html[data-theme="dark"] .cheung-pop-bubble {
+  background: rgba(34, 29, 25, 0.96);
+  border-color: rgba(218, 178, 114, 0.45);
+}
+.cheung-pop-bubble.open-right { left: 114px; }
+.cheung-pop-bubble.open-left { right: 114px; }
+.cheung-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--amber-text);
+  margin-bottom: 4px;
+}
+.cheung-pop-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  font-weight: 900;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.cheung-pop-msg {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--text);
+  cursor: pointer;
+}
+.cheung-pop-foot {
+  margin-top: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+}
+/* === END OF styles.css v34 === */
 
