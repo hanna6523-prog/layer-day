@@ -16,7 +16,7 @@
   <link rel="preload" as="image" href="./assets/items/tower_slice_roof.png" />
   <link rel="preload" as="image" href="./assets/items/tower_slice_floor.png" />
   <link rel="preload" as="image" href="./assets/items/room_bg_wide.png" />
-  <link rel="stylesheet" href="./styles.css?v=29" />
+  <link rel="stylesheet" href="./styles.css?v=30" />
   <script>
     (function () {
       try {
@@ -41,23 +41,16 @@
   <div class="container">
     <div class="inapp-banner" id="inappBanner"></div>
 
-    <header class="app-header">
-      <div class="header-title-row">
-        <button class="brand brand-home-btn" id="brandHomeBtn" type="button" title="1F 로비 첫 화면으로">
-          <h1 id="appTitle">층층일기</h1>
+    <header class="app-header minimal-header">
+      <button class="brand brand-home-btn" id="brandHomeBtn" type="button" title="1F 로비 첫 화면으로">
+        <h1 id="appTitle">층층일기</h1>
+        <p id="appSubtitle">건강한 하루가 쌓이는 우리 집</p>
+      </button>
+      <div class="header-right-clean">
+        <button class="unified-reward-pill" id="unifiedRewardChip" type="button" title="코인 · 물방울 · 씨앗 안내">
+          ✦ 0 · 💧 0 · 🌱 0
         </button>
-      </div>
-      <div class="header-sub-row">
-        <p id="appSubtitle" class="header-sub-txt">건강한 하루가 차곡차곡 쌓이는 우리 집</p>
-        <div class="header-actions">
-          <button class="reward-chip" id="coinBadge" type="button" title="별빛 코인 사용 안내">✦ 0</button>
-          <button class="reward-chip water" id="dropBadge" type="button" title="물방울 사용 안내">💧 0</button>
-          <button class="reward-chip seed" id="seedBadge" type="button" title="씨앗 사용 안내">🌱 0</button>
-          <span class="sync-pill" id="syncStatus">이 기기에 저장</span>
-          <div id="authArea"></div>
-          <button class="btn btn-icon-only" id="langToggleBtn" type="button">EN</button>
-          <button class="btn btn-icon-only" id="themeToggleBtn" type="button">🌙</button>
-        </div>
+        <button class="theme-circle-btn" id="themeToggleBtn" type="button" title="화면 테마 전환">🌙</button>
       </div>
     </header>
 
@@ -129,7 +122,7 @@
   </div></div>
 
   <div class="modal-backdrop" id="rewardModal"><div class="modal">
-    <div class="modal-header"><h2 id="rewardModalTitle">🎁 선물 상자</h2><button class="btn btn-soft btn-sm" id="closeRewardBtn" type="button">닫기</button></div>
+    <div class="modal-header"><h2 id="rewardModalTitle">🎁 오늘의 선물</h2><button class="btn btn-soft btn-sm" id="closeRewardBtn" type="button">닫기</button></div>
     <div class="modal-body" id="rewardBody"></div>
   </div></div>
 
@@ -143,12 +136,12 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/config.js": "./js/config.js?v=29",
-      "./js/store.js": "./js/store.js?v=29",
-      "./js/gcal.js": "./js/gcal.js?v=29",
-      "./js/decor.js": "./js/decor.js?v=29",
-      "./js/floors_core.js": "./js/floors_core.js?v=29",
-      "./js/modals.js": "./js/modals.js?v=29"
+      "./js/config.js": "./js/config.js?v=30",
+      "./js/store.js": "./js/store.js?v=30",
+      "./js/gcal.js": "./js/gcal.js?v=30",
+      "./js/decor.js": "./js/decor.js?v=30",
+      "./js/floors_core.js": "./js/floors_core.js?v=30",
+      "./js/modals.js": "./js/modals.js?v=30"
     }
   }
   </script>
@@ -162,7 +155,7 @@
       if (m) m.innerHTML = '<div style="padding:14px;background:#fff;border:2px solid #b45353;border-radius:12px;color:#2f2923;font-size:14px;white-space:pre-wrap;">비동기 에러: ' + (e.reason && (e.reason.message || e.reason)) + '</div>';
     });
   </script>
-  <script type="module" src="./js/app.js?v=29"></script>
+  <script type="module" src="./js/app.js?v=30"></script>
 </body>
 </html>
 <!-- === END OF index.html === -->
