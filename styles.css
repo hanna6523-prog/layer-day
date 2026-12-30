@@ -1321,5 +1321,177 @@ html[data-theme="dark"] .room-atmos-content .wisdom-card {
   text-decoration: line-through;
   opacity: 0.6;
 }
-/* === END OF styles.css v28 === */
+/* ===== v29: 새 감성폰트 4종 & 크기 정상화 · 1줄 날짜바 · 로비/방 확장 그라데이션 · 번잡함 정리 ===== */
+
+/* 1. 폰트 4종 (font-size 고정 제거 → 작게/보통/크게/아주 크게 모든 폰트 정상 작동) */
+html[data-fontscale="sm"] { font-size: 16px !important; }
+html[data-fontscale="md"], html:not([data-fontscale]) { font-size: 18px !important; }
+html[data-fontscale="lg"] { font-size: 20px !important; }
+html[data-fontscale="xl"] { font-size: 22px !important; }
+
+html[data-font="sunflower"] body,
+html[data-font="sunflower"] button,
+html[data-font="sunflower"] input,
+html[data-font="sunflower"] select,
+html[data-font="sunflower"] textarea {
+  font-family: "Sunflower", "Gowun Dodum", -apple-system, sans-serif !important;
+  letter-spacing: -0.01em;
+}
+html[data-font="poor"] body,
+html[data-font="poor"] button,
+html[data-font="poor"] input,
+html[data-font="poor"] select,
+html[data-font="poor"] textarea {
+  font-family: "Poor Story", "Gowun Dodum", -apple-system, sans-serif !important;
+  letter-spacing: 0.01em;
+}
+
+/* 2. 날짜 바: 입력칸/상태칩 여백 축소 → 날씨·쉬어가기·층별안내도 1줄 통합 */
+.date-card {
+  padding: 7px 10px !important;
+  margin-bottom: 10px !important;
+}
+.date-bar-balanced {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 5px !important;
+  flex-wrap: wrap;
+}
+.date-nav-grp {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  flex-shrink: 0;
+}
+.date-nav-grp .icon-btn {
+  width: 30px !important;
+  height: 32px !important;
+  font-size: 1.08rem !important;
+  border-radius: 9px !important;
+}
+.date-nav-grp .date-picker {
+  width: 126px !important;
+  max-width: 126px !important;
+  padding: 4px 5px !important;
+  font-size: 0.86rem !important;
+  border-radius: 9px !important;
+}
+.date-nav-grp .date-wk {
+  font-size: 0.86rem !important;
+}
+.date-wx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.date-wx-btn img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.date-status-pill {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  padding: 4px 8px !important;
+  gap: 5px !important;
+  font-size: 0.75rem !important;
+  white-space: nowrap;
+}
+.date-act-grp {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.date-act-grp .btn {
+  padding: 5px 8px !important;
+  font-size: 0.78rem !important;
+  border-radius: 9px !important;
+}
+
+/* 3. 로비 & 각 방 배경 그라데이션: 아래 첫 핵심 카드까지 부드럽게 감싸기 */
+.room-atmos-hero {
+  padding: 10px 10px 11px !important;
+  margin-bottom: 12px !important;
+}
+.room-atmos-bg img {
+  opacity: 0.68 !important;
+  object-position: center 36% !important;
+}
+.room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 249, 243, 0.16) 0%,
+    rgba(252, 249, 243, 0.46) 42%,
+    rgba(252, 249, 243, 0.84) 100%
+  ) !important;
+}
+html[data-theme="dark"] .room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(27, 24, 21, 0.28) 0%,
+    rgba(27, 24, 21, 0.62) 45%,
+    rgba(27, 24, 21, 0.90) 100%
+  ) !important;
+}
+.room-atmos-content > .card {
+  background: rgba(255, 253, 248, 0.82) !important;
+  backdrop-filter: blur(6px);
+  border-color: rgba(182, 158, 124, 0.36) !important;
+  box-shadow: 0 3px 12px rgba(47, 41, 35, 0.06) !important;
+  margin-bottom: 0 !important;
+  margin-top: 8px;
+}
+html[data-theme="dark"] .room-atmos-content > .card {
+  background: rgba(37, 33, 29, 0.84) !important;
+  border-color: rgba(120, 104, 86, 0.42) !important;
+}
+.room-atmos-content .mailbox-card {
+  background: rgba(255, 251, 246, 0.72) !important;
+}
+html[data-theme="dark"] .room-atmos-content .mailbox-card {
+  background: rgba(45, 39, 34, 0.78) !important;
+}
+
+/* 4. 로비 첫 화면 번잡함 정리 (부드러운 여백 & 얇은 구분선) */
+.lobby-hub-card {
+  padding: 11px 12px !important;
+}
+.hub-sec {
+  padding-top: 8px !important;
+  margin-top: 8px !important;
+  border-top: 1px solid rgba(182, 158, 124, 0.24) !important;
+}
+.lobby-hub-card .compact-row,
+.lobby-hub-card .gift-mini-btn {
+  background: rgba(255, 253, 249, 0.78) !important;
+}
+html[data-theme="dark"] .lobby-hub-card .compact-row,
+html[data-theme="dark"] .lobby-hub-card .gift-mini-btn {
+  background: rgba(46, 40, 35, 0.82) !important;
+}
+.lobby-hub-card .gift-mini-btn.claimed {
+  background: var(--leaf-soft) !important;
+}
+.lobby-hub-card .gift-mini-btn.ready {
+  background: linear-gradient(135deg, #FFFDF7, var(--amber-soft)) !important;
+}
+.lobby-hub-card .compact-row.status-O {
+  background: var(--leaf-soft) !important;
+}
+.lobby-hub-card .compact-row.status-T {
+  background: var(--amber-soft) !important;
+}
+/* === END OF styles.css v29 === */
 
