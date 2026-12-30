@@ -1,17 +1,17 @@
 import {
   ASSET_BASE, EMOTION_STAMPS, EXPENSE_CATS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
-  GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOUSE_MOODS, KID_PILLARS, LIFE_PLANNER_TEMPLATES,
-  READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS, buildPreset, computePersonality, floorLabel
+  GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOUSE_MOODS, KID_PILLARS, READING_GENRES,
+  ROUTINE_EXAMPLES, WISDOM_LOCATIONS, buildPreset, computePersonality, floorLabel
 } from './config.js';
 import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
 import {
-  addCustomQuote, addGoalPlanner, addGoalStep, addLifeStep, addMailboxLetter, addStudyPlan,
-  addStudyTask, calcDDay, claimBox, clearAllRoomsDecor, countOpenedDays, createLifePlanner,
-  currentUser, deleteCustomQuote, deleteGoalPlanner, deleteGoalStep, deleteLifePlanner,
-  deleteLifeStep, deleteStudyPlan, deleteStudyTask, displayFloorNum, ensureDefaultRoutines,
-  esc, genId, getDayRec, getHealthAxesStatus, getLocalDateStr, getPeriodReport, getUnlockStats,
-  getYM, isFloorEnabled, persistLocal, resetAllData, resetDayRecord, saveBook, saveConfig,
-  saveNote, stepStudyRound, store, toggleGoalStep, toggleLifeStep, toggleStudyTask
+  addCustomQuote, addGoalPlanner, addGoalStep, addMailboxLetter, addStudyPlan, addStudyTask,
+  calcDDay, claimBox, clearAllRoomsDecor, countOpenedDays, currentUser, deleteCustomQuote,
+  deleteGoalPlanner, deleteGoalStep, deleteStudyPlan, deleteStudyTask, displayFloorNum,
+  ensureDefaultRoutines, esc, genId, getDayRec, getHealthAxesStatus, getLocalDateStr,
+  getPeriodReport, getUnlockStats, getYM, isFloorEnabled, persistLocal, resetAllData,
+  resetDayRecord, saveBook, saveConfig, saveNote, stepStudyRound, store, toggleGoalStep,
+  toggleStudyTask
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -23,7 +23,7 @@ function badgeImgHtml(f, size = 34) {
     <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.65)}px;flex-shrink:0;">${f.icon}</span>`;
 }
 
-// ===== 오늘의 선물 1·2·3단계 팝업 (제목 옆 [🎁 선물] 배지에서 열림) =====
+// ===== 오늘의 선물 1·2·3단계 팝업 =====
 export function openGiftModal(dateStr, onRefresh, toast) {
   const titleEl = document.getElementById('rewardModalTitle');
   const body = document.getElementById('rewardBody');
@@ -183,7 +183,7 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
       <div class="hero-copy">건강한 습관은 <b>3F 건강방 → B1 밤 쉼터 → 2F 마음방</b> 순으로 불을 켜면 가장 오래 가요!</div>
     </div>
     <div class="grid-2">
-      <button class="btn btn-primary btn-sm" id="guideToPlannerBtn" type="button">🧭 인생·목표·학습 플래너</button>
+      <button class="btn btn-primary btn-sm" id="guideToPlannerBtn" type="button">🧭 목표 · 학습 플래너</button>
       <button class="btn btn-soft btn-sm" id="guideToResBtn" type="button">💡 코인·물·씨앗 안내</button>
     </div>
     <div class="list">
@@ -201,7 +201,7 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
     </div>`;
   document.getElementById('guideToPlannerBtn').onclick = () => {
     closeModal('guideModal');
-    if (typeof onOpenPlanners === 'function') onOpenPlanners('life');
+    if (typeof onOpenPlanners === 'function') onOpenPlanners('goal');
   };
   document.getElementById('guideToResBtn').onclick = () => openResourceGuideModal();
   body.querySelectorAll('[data-guide-go]').forEach(b => {
@@ -233,95 +233,42 @@ export function openFloorTutorial(floorId) {
   openModal('guideModal');
 }
 
-// ===== 확장 플래너 통합 센터 (인생 이벤트 · 목표/버킷리스트 · 학습 플래너) =====
-export function openPlannerHubModal(initialTab = 'life', onRefresh, toast) {
-  let tab = initialTab || 'life';
-  let selTpl = 'travel';
+// ===== 슬림 2탭 플래너 (🌟 목표·버킷·여행 / 📚 학습 플래너) =====
+export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
+  let tab = initialTab === 'study' ? 'study' : 'goal';
   const body = document.getElementById('editorBody');
 
   function draw() {
-    document.getElementById('editorModalTitle').textContent = '🧭 확장 플래너 센터';
+    document.getElementById('editorModalTitle').textContent = '🧭 목표 · 학습 플래너';
     const tabsHtml = `
       <div class="seg">
-        <button class="seg-btn ${tab === 'life' ? 'active' : ''}" data-ptab="life" type="button">✈️ 인생 이벤트</button>
-        <button class="seg-btn ${tab === 'goal' ? 'active' : ''}" data-ptab="goal" type="button">🌟 목표·버킷</button>
+        <button class="seg-btn ${tab === 'goal' ? 'active' : ''}" data-ptab="goal" type="button">🌟 목표 · 버킷</button>
         <button class="seg-btn ${tab === 'study' ? 'active' : ''}" data-ptab="study" type="button">📚 학습 플래너</button>
       </div>`;
 
-    if (tab === 'life') {
-      const tpls = Object.values(LIFE_PLANNER_TEMPLATES);
-      const list = store.lifePlanners || [];
-      body.innerHTML = `${tabsHtml}
-        <div class="card soft-green" style="margin:0;">
-          <div class="card-title" style="margin-bottom:6px;">✨ 굵직한 인생 준비 선택해 시작하기</div>
-          <div class="choice-grid" style="margin-bottom:8px;">
-            ${tpls.map(t => `
-              <button class="choice-card compact ${selTpl === t.id ? 'selected' : ''}" data-pick-ltpl="${t.id}" type="button">
-                <b>${t.icon} ${esc(t.ko)}</b>
-                <div class="row-sub" style="font-size:0.76rem;">${esc(t.desc)}</div>
-              </button>`).join('')}
-          </div>
-          <div class="sp-form" style="margin-bottom:0;">
-            <input class="input" id="lpTitleIn" placeholder="이름 (예: 가족 여행, 결혼 준비, 이사·인테리어, 창업)" />
-            <div class="sp-form-row">
-              <label class="sp-mini-field"><span>📅 목표일</span><input id="lpDateIn" type="date" /></label>
-              <input class="input" id="lpBudgetIn" style="flex:1;min-width:110px;padding:6px 9px;" placeholder="예산 메모 (선택)" />
-              <button class="btn btn-primary btn-sm" id="createLifeBtn" type="button">+ 만들기</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="list">
-          ${list.length ? list.map(pl => {
-            const tpl = LIFE_PLANNER_TEMPLATES[pl.templateId] || LIFE_PLANNER_TEMPLATES.travel;
-            const done = (pl.steps || []).filter(s => s.done).length;
-            const total = (pl.steps || []).length || 1;
-            const pct = Math.round((done / total) * 100);
-            const dd = calcDDay(pl.targetDate);
-            return `
-              <div class="study-plan-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <div style="font-weight:900;">${tpl.icon} ${esc(pl.title)} ${dd ? `<span class="dday-badge">${dd}</span>` : ''}</div>
-                  <div style="display:flex;gap:5px;align-items:center;">
-                    <span class="pill pill-accent">${done}/${total} (${pct}%)</span>
-                    <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-del-lp="${pl.id}" type="button">×</button>
-                  </div>
-                </div>
-                ${pl.budget ? `<div class="row-sub" style="margin:0;">💰 예산: ${esc(pl.budget)}</div>` : ''}
-                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
-                <div class="list" style="gap:4px;">
-                  ${(pl.steps || []).map(st => `
-                    <div class="milestone-row ${st.done ? 'done' : ''}">
-                      <button class="status-box" style="width:26px;height:26px;border-radius:7px;font-size:0.82rem;${st.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-lstep="${pl.id}:${st.id}" type="button">${st.done ? '✓' : ''}</button>
-                      <div class="row-main"><div class="row-title" style="font-size:0.86rem;">${esc(st.text)}</div></div>
-                      <button class="btn btn-soft btn-sm" style="padding:2px 6px;" data-del-lstep="${pl.id}:${st.id}" type="button">×</button>
-                    </div>`).join('')}
-                </div>
-                <div class="inline-add">
-                  <input class="input" data-lstep-in="${pl.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="세부 준비 단계 계속 추가하기" />
-                  <button class="btn btn-soft btn-sm" data-add-lstep="${pl.id}" type="button">+ 단계</button>
-                </div>
-              </div>`;
-          }).join('') : `<div class="empty">위에서 여행·결혼·이사·사업 중 하나를 골라 나만의 준비 플래너를 만들어 보세요.</div>`}
-        </div>`;
-    } else if (tab === 'goal') {
+    if (tab === 'goal') {
       const list = store.goalPlanners || [];
       body.innerHTML = `${tabsHtml}
         <div class="card soft-green" style="margin:0;">
-          <div class="card-title" style="margin-bottom:6px;">🌟 목표 · 버킷리스트를 실행 단계로 구체화하기</div>
+          <div class="card-title" style="margin-bottom:6px;">🌟 버킷리스트 · 여행 · 목표 단계별로 세우기</div>
           <div class="chip-bar" style="margin-bottom:8px;">
             ${GOAL_BUCKET_TEMPLATES.map(t => `<button class="chip" data-pick-gtpl="${esc(t.cat)}||${esc(t.title)}" type="button">+ ${esc(t.title)}</button>`).join('')}
           </div>
-          <div class="inline-add">
-            <select class="input" id="gpCatIn" style="width:116px;flex-shrink:0;">
-              <option value="버킷리스트">버킷리스트</option>
-              <option value="성장 목표">성장 목표</option>
-              <option value="여행 버킷">여행 버킷</option>
-              <option value="공간 목표">공간 목표</option>
-              <option value="경제 목표">경제 목표</option>
-            </select>
-            <input class="input" id="gpTitleIn" placeholder="이루고 싶은 목표·버킷리스트 적기" />
-            <button class="btn btn-primary btn-sm" id="addGoalBtn" type="button">추가</button>
+          <div class="sp-form" style="margin-bottom:0;">
+            <div class="inline-add">
+              <select class="input" id="gpCatIn" style="width:112px;flex-shrink:0;">
+                <option value="버킷리스트">버킷리스트</option>
+                <option value="여행">여행</option>
+                <option value="성장 목표">성장 목표</option>
+                <option value="프로젝트">프로젝트</option>
+                <option value="자유">자유</option>
+              </select>
+              <input class="input" id="gpTitleIn" placeholder="이루고 싶은 목표·여행·버킷리스트 적기" />
+            </div>
+            <div class="sp-form-row">
+              <label class="sp-mini-field"><span>📅 목표일</span><input id="gpDateIn" type="date" /></label>
+              <button class="btn btn-primary btn-sm" style="margin-left:auto;" id="addGoalBtn" type="button">+ 목표 추가</button>
+            </div>
           </div>
         </div>
 
@@ -330,10 +277,14 @@ export function openPlannerHubModal(initialTab = 'life', onRefresh, toast) {
             const done = (g.steps || []).filter(s => s.done).length;
             const total = (g.steps || []).length || 1;
             const pct = Math.round((done / total) * 100);
+            const dd = calcDDay(g.targetDate);
             return `
               <div class="study-plan-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <div style="font-weight:900;"><span class="pill pill-amber" style="margin-right:4px;">${esc(g.cat)}</span>${esc(g.title)}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div style="font-weight:900;">
+                    <span class="pill pill-amber" style="margin-right:4px;">${esc(g.cat)}</span>${esc(g.title)}
+                    ${dd ? `<span class="dday-badge" style="margin-left:4px;">${dd}</span>` : ''}
+                  </div>
                   <div style="display:flex;gap:5px;align-items:center;">
                     <span class="pill pill-accent">${done}/${total} (${pct}%)</span>
                     <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-del-gp="${g.id}" type="button">×</button>
@@ -349,11 +300,11 @@ export function openPlannerHubModal(initialTab = 'life', onRefresh, toast) {
                     </div>`).join('')}
                 </div>
                 <div class="inline-add">
-                  <input class="input" data-gstep-in="${g.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="다음 실행 단계를 계속 쪼개서 추가하기" />
+                  <input class="input" data-gstep-in="${g.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="세부 실행 단계를 계속 추가하기" />
                   <button class="btn btn-soft btn-sm" data-add-gstep="${g.id}" type="button">+ 단계</button>
                 </div>
               </div>`;
-          }).join('') : `<div class="empty">위 추천 칩을 누르거나 나만의 목표를 적어 단계별 플래너를 시작해 보세요.</div>`}
+          }).join('') : `<div class="empty">위 추천 칩을 누르거나 나만의 목표·여행 계획을 적어 단계별로 챙겨 보세요.</div>`}
         </div>`;
     } else {
       const owners = [{ id: 'self', name: '나 (공부·시험)' }, ...(store.config.children || []).map(c => ({ id: c.id, name: `아이 · ${c.name}` }))];
@@ -408,21 +359,6 @@ export function openPlannerHubModal(initialTab = 'life', onRefresh, toast) {
     }
 
     body.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { tab = b.dataset.ptab; draw(); });
-    body.querySelectorAll('[data-pick-ltpl]').forEach(b => b.onclick = () => { selTpl = b.dataset.pickLtpl; draw(); });
-    body.querySelector('#createLifeBtn')?.addEventListener('click', () => {
-      createLifePlanner(selTpl, body.querySelector('#lpTitleIn').value, body.querySelector('#lpDateIn').value, body.querySelector('#lpBudgetIn').value);
-      if (toast) toast('새 인생 플래너를 만들었어요!');
-      onRefresh(); draw();
-    });
-    body.querySelectorAll('[data-toggle-lstep]').forEach(b => b.onclick = () => { const [pid, sid] = b.dataset.toggleLstep.split(':'); toggleLifeStep(pid, sid); onRefresh(); draw(); });
-    body.querySelectorAll('[data-del-lstep]').forEach(b => b.onclick = () => { const [pid, sid] = b.dataset.delLstep.split(':'); deleteLifeStep(pid, sid); onRefresh(); draw(); });
-    body.querySelectorAll('[data-add-lstep]').forEach(b => b.onclick = () => {
-      const pid = b.dataset.addLstep;
-      const v = body.querySelector(`[data-lstep-in="${pid}"]`)?.value || '';
-      if (!v.trim()) return;
-      addLifeStep(pid, v); onRefresh(); draw();
-    });
-    body.querySelectorAll('[data-del-lp]').forEach(b => b.onclick = () => { if (confirm('이 플래너를 삭제할까요?')) { deleteLifePlanner(b.dataset.delLp); onRefresh(); draw(); } });
 
     body.querySelectorAll('[data-pick-gtpl]').forEach(b => b.onclick = () => {
       const [cat, title] = b.dataset.pickGtpl.split('||');
@@ -432,7 +368,12 @@ export function openPlannerHubModal(initialTab = 'life', onRefresh, toast) {
     });
     body.querySelector('#addGoalBtn')?.addEventListener('click', () => {
       const title = body.querySelector('#gpTitleIn').value.trim(); if (!title) return;
-      addGoalPlanner({ cat: body.querySelector('#gpCatIn').value, title });
+      addGoalPlanner({
+        cat: body.querySelector('#gpCatIn').value,
+        title,
+        targetDate: body.querySelector('#gpDateIn')?.value || ''
+      });
+      if (toast) toast('새 목표를 추가했어요!');
       onRefresh(); draw();
     });
     body.querySelectorAll('[data-toggle-gstep]').forEach(b => b.onclick = () => { const [gid, sid] = b.dataset.toggleGstep.split(':'); toggleGoalStep(gid, sid); onRefresh(); draw(); });
@@ -722,7 +663,7 @@ export function openOnboardingModal(onDone) {
           <div class="todo-row"><span style="font-size:1.5rem;">✦</span><div class="row-main"><div class="row-title">별빛 코인</div><div class="row-sub">습관 체크·오늘의 선물로 모아 [상점]에서 새 아이템을 열어요.</div></div></div>
           <div class="todo-row"><span style="font-size:1.5rem;">💧</span><div class="row-main"><div class="row-title">물방울</div><div class="row-sub">건강방·마음방 체크로 모아 화분과 옥상 정원에 물을 줘요.</div></div></div>
           <div class="todo-row"><span style="font-size:1.5rem;">🌱</span><div class="row-main"><div class="row-title">씨앗</div><div class="row-sub">살림·아이·알뜰·공부·취미방 체크로 모아 옥상 새 친구에게 모이를 줘요.</div></div></div>
-          <div class="todo-row"><span style="font-size:1.5rem;">🧭</span><div class="row-main"><div class="row-title">확장 플래너</div><div class="row-sub">여행·결혼·이사·사업, 목표/버킷리스트, 학습 플래너까지 함께 관리해요.</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">🧭</span><div class="row-main"><div class="row-title">목표 · 학습 플래너</div><div class="row-sub">목표·버킷리스트·여행 계획과 시험·아이 학습 플래너까지 함께 관리해요.</div></div></div>
         </div>
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else {
