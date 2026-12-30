@@ -1973,5 +1973,149 @@ html[data-theme="dark"] .room-atmos-content .ticket-input {
   word-break: keep-all !important;
   line-height: 1.38;
 }
-/* === END OF styles.css v30 === */
+/* ===== v32: 층층이 밀착 · 방 배경 앞 완전 투명화 · 엘베 중앙-우측 보정 · 살림 팁 아코디언 ===== */
+
+/* 1. 층층이와 아래 상자 간격 축소 */
+.room-scenic-gap {
+  display: none !important;
+  height: 0 !important;
+}
+.cheung-float-row.slim-cheung {
+  margin: 0 0 2px !important;
+  min-height: 44px !important;
+}
+.room-atmos-content > .card {
+  margin-top: 2px !important;
+}
+
+/* 2. 방 배경 앞 상자 완전 투명화 (일러스트 그대로 노출 + 글자 가독성 유지) */
+.room-atmos-bg img {
+  opacity: 0.96 !important;
+}
+.room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 252, 246, 0.14) 0%,
+    rgba(255, 252, 246, 0.26) 55%,
+    rgba(255, 252, 246, 0.40) 100%
+  ) !important;
+}
+html[data-theme="dark"] .room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 17, 14, 0.34) 0%,
+    rgba(20, 17, 14, 0.50) 55%,
+    rgba(20, 17, 14, 0.66) 100%
+  ) !important;
+}
+
+.room-atmos-content .room-floor-bar,
+.room-atmos-content .cheung-speech,
+.room-atmos-content .wisdom-card,
+.room-atmos-content > .card {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(138, 106, 62, 0.28) !important;
+  box-shadow: none !important;
+}
+.room-atmos-content .compact-row:not(.status-O):not(.status-T),
+.room-atmos-content .todo-row,
+.room-atmos-content .routine-row:not(.status-O):not(.status-T),
+.room-atmos-content .mailbox-card,
+.room-atmos-content .choice-card:not(.selected),
+.room-atmos-content .study-plan-card,
+.room-atmos-content .milestone-row,
+.room-atmos-content .empty,
+.room-atmos-content .tag-btn:not(.selected),
+.room-atmos-content .chip:not(.active),
+.room-atmos-content .input,
+.room-atmos-content .ticket-input,
+.room-atmos-content .expand-toggle-btn,
+.room-atmos-content .sp-mini-field {
+  background: rgba(255, 253, 249, 0.14) !important;
+  border: 1px solid rgba(138, 106, 62, 0.34) !important;
+}
+.room-atmos-content .compact-row.status-O,
+.room-atmos-content .routine-row.status-O {
+  background: rgba(232, 244, 234, 0.52) !important;
+}
+.room-atmos-content .compact-row.status-T,
+.room-atmos-content .routine-row.status-T {
+  background: rgba(252, 242, 226, 0.56) !important;
+}
+html[data-theme="dark"] .room-atmos-content .compact-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .todo-row,
+html[data-theme="dark"] .room-atmos-content .routine-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .mailbox-card,
+html[data-theme="dark"] .room-atmos-content .choice-card:not(.selected),
+html[data-theme="dark"] .room-atmos-content .study-plan-card,
+html[data-theme="dark"] .room-atmos-content .milestone-row,
+html[data-theme="dark"] .room-atmos-content .empty,
+html[data-theme="dark"] .room-atmos-content .tag-btn:not(.selected),
+html[data-theme="dark"] .room-atmos-content .chip:not(.active),
+html[data-theme="dark"] .room-atmos-content .input,
+html[data-theme="dark"] .room-atmos-content .ticket-input,
+html[data-theme="dark"] .room-atmos-content .expand-toggle-btn,
+html[data-theme="dark"] .room-atmos-content .sp-mini-field {
+  background: rgba(24, 20, 16, 0.24) !important;
+  border-color: rgba(255, 248, 235, 0.24) !important;
+}
+html[data-theme="light"] .room-atmos-content {
+  text-shadow: 0 1px 4px rgba(255, 253, 248, 0.94), 0 0 8px rgba(255, 253, 248, 0.78);
+}
+html[data-theme="light"] .room-atmos-content .btn-primary,
+html[data-theme="light"] .room-atmos-content .floor-num,
+html[data-theme="light"] .room-atmos-content .tag-btn.selected,
+html[data-theme="light"] .room-atmos-content .chip.active,
+html[data-theme="light"] .room-atmos-content .status-box {
+  text-shadow: none;
+}
+
+/* 3. 엘리베이터 왼쪽 치우침 해소 (통로 중앙 + 우측 살짝 돌출) */
+.elev-rail-btn.active-cab {
+  position: relative !important;
+  left: auto !important;
+  transform: translateX(6px) !important;
+  width: 108px !important;
+  height: 118px !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  z-index: 14 !important;
+}
+
+/* 4. 살림 팁 분류별 접기/펼치기 아코디언 */
+.tip-acc-group {
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+.tip-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+.tip-acc-body {
+  padding: 0 9px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.custom-cat-del {
+  margin-left: 3px;
+  opacity: 0.75;
+  font-weight: 900;
+}
+/* === END OF styles.css v32 === */
 
