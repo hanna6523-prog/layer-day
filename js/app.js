@@ -16,23 +16,24 @@ import {
   openSettingsModal, renderElevatorModal
 } from './modals.js';
 import {
-  addCustomHobby, addExpense, addGoalPlanner, addHomeTip, addStudyPlan, addStudyTask,
-  auth, bindStoreCallbacks, deleteExpense, deleteHomeTip, deleteNote, deleteStudyPlan,
-  deleteStudyTask, displayFloorNum, genId, getDayRec, getLocalDateStr, hasAffordableShopItem,
-  hasClaimableBox, initAuthListener, isFloorEnabled, playDing, provider, rewardHabitAction,
-  saveBook, saveConfig, saveDay, shiftDate, stepStudyRound, store, toggleGoalStep,
-  toggleHomeTipFav, toggleStudyTask
+  addCustomExpenseCat, addCustomHobby, addExpense, addGoalPlanner, addHomeTip, addStudyPlan,
+  addStudyTask, auth, bindStoreCallbacks, deleteCustomExpenseCat, deleteExpense, deleteHomeTip,
+  deleteNote, deleteStudyPlan, deleteStudyTask, displayFloorNum, genId, getDayRec,
+  getLocalDateStr, hasAffordableShopItem, hasClaimableBox, initAuthListener, isFloorEnabled,
+  playDing, provider, rewardHabitAction, saveBook, saveConfig, saveDay, shiftDate,
+  stepStudyRound, store, toggleGoalStep, toggleHomeTipFav, toggleStudyTask
 } from './store.js';
 
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
   decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false, selectedObjId: '',
+  expandedLists: {}, openTipCats: {},
   showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
   lobbyHubOpen: true, showTodoTime: false,
   syncText: '이 기기에 저장', syncCls: '',
   mascotTipIdx: 0, quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
-  expCat: 'food', expMood: 'need', homeTipCat: 'all', settingsTab: 'floors'
+  expCat: 'food', expMood: 'need', settingsTab: 'floors'
 };
 
 let toastTimer = null;
@@ -238,6 +239,16 @@ function bindMainInputs(main) {
     rewardHabitAction({ floorId: '2F', kind: 'thought', dateStr: ctx.date });
     render();
   });
+  main.querySelector('#addExpCatBtn')?.addEventListener('click', () => {
+    const name = main.querySelector('#newExpCatInput')?.value.trim();
+    if (!name) { toast('추가할 분류 이름을 입력해 주세요.'); return; }
+    const added = addCustomExpenseCat(name);
+    if (added) {
+      ctx.expCat = added.id;
+      toast(`'${added.ko}' 분류를 추가했어요!`);
+      render();
+    }
+  });
   main.querySelector('#addExpenseBtn')?.addEventListener('click', () => {
     const amt = Number(main.querySelector('#expAmountInput').value); if (!amt) { toast('금액을 입력해 주세요.'); return; }
     addExpense({ date: ctx.date, catId: ctx.expCat, amount: amt, memo: main.querySelector('#expMemoInput').value, mood: ctx.expMood });
@@ -245,7 +256,9 @@ function bindMainInputs(main) {
   });
   main.querySelector('#addHomeTipBtn')?.addEventListener('click', () => {
     const txt = main.querySelector('#newTipText').value.trim(); if (!txt) return;
-    addHomeTip(main.querySelector('#newTipCat').value, txt);
+    const cat = main.querySelector('#newTipCat').value;
+    addHomeTip(cat, txt);
+    ctx.openTipCats[cat] = true;
     rewardHabitAction({ floorId: '4F', kind: 'hometip', dateStr: ctx.date });
     render();
   });
@@ -257,10 +270,34 @@ function bindMainInputs(main) {
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+
+  const delCatBtn = e.target.closest('[data-del-exp-cat]');
+  if (delCatBtn) {
+    e.stopPropagation();
+    const cid = delCatBtn.dataset.delExpCat;
+    if (confirm('이 사용자 분류를 삭제할까요?')) {
+      deleteCustomExpenseCat(cid);
+      if (ctx.expCat === cid) ctx.expCat = 'food';
+      render();
+    }
+    return;
+  }
+
+  const t = e.target.closest('[data-toggle-list],[data-toggle-tip-acc],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+
+  if (t.dataset.toggleList) {
+    const k = t.dataset.toggleList;
+    ctx.expandedLists[k] = !ctx.expandedLists[k];
+    render(); return;
+  }
+  if (t.dataset.toggleTipAcc) {
+    const id = t.dataset.toggleTipAcc;
+    ctx.openTipCats[id] = !ctx.openTipCats[id];
+    render(); return;
+  }
 
   if (t.dataset.openGiftModal) { openGiftModal(ctx.date, render, toast); return; }
   if (t.dataset.toggleHobbyExpand) { ctx.hobbyExpanded = !ctx.hobbyExpanded; render(); return; }
@@ -393,7 +430,6 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.cycleBook) { const b = store.books[t.dataset.cycleBook]; if (b) { b.status = b.status === 'done' ? 'reading' : 'done'; saveBook(b); render(); } return; }
   if (t.dataset.delNote) { const [nid, ds] = t.dataset.delNote.split(':'); await deleteNote(nid, ds); render(); return; }
   if (t.dataset.setWalk) { const w = Number(t.dataset.setWalk); rec.walkTier = rec.walkTier === w ? 0 : w; saveDay(ctx.date); if (rec.walkTier > 0) rewardHabitAction({ floorId: '3F', kind: 'walk', dateStr: ctx.date }); render(); return; }
-  if (t.dataset.homeTipCat) { ctx.homeTipCat = t.dataset.homeTipCat; render(); return; }
   if (t.dataset.favTip) { toggleHomeTipFav(t.dataset.favTip); render(); return; }
   if (t.dataset.delTip) { deleteHomeTip(t.dataset.delTip); render(); return; }
   if (t.dataset.toggleKidPillar) { const k = t.dataset.toggleKidPillar; rec.kidPillars[k] = !rec.kidPillars[k]; saveDay(ctx.date); if (rec.kidPillars[k]) rewardHabitAction({ floorId: '9F', kind: `kp_${k}`, dateStr: ctx.date }); render(); return; }
