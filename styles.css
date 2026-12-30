@@ -912,5 +912,89 @@ html[data-theme="light"] .gift-mini-btn img { mix-blend-mode: multiply; }
   padding: 4px 10px !important;
   min-height: 36px !important;
 }
-/* === END OF styles.css v26 === */
+/* ===== v27: 제목 왼쪽 여백 · 겹쳐 튀어나오는 층층이 · 돌출 엘베 · 슬림 층이동 카드 ===== */
+.brand-home-btn {
+  padding-left: 10px !important;
+}
+
+/* 층층이가 위아래 공간을 차지하지 않고 앞쪽으로 겹쳐 튀어나오도록 배치 */
+.cheung-float-row {
+  position: relative !important;
+  display: block !important;
+  padding-left: 96px !important;
+  margin: -4px 0 8px !important;
+  min-height: 58px;
+  z-index: 15;
+  overflow: visible !important;
+}
+.cheung-floater {
+  position: absolute !important;
+  left: -10px !important;
+  top: 50% !important;
+  margin-top: -66px !important;
+  width: 132px !important;
+  height: 132px !important;
+  z-index: 18 !important;
+  pointer-events: auto;
+}
+.cheung-speech {
+  padding: 8px 12px 8px 14px !important;
+  z-index: 14;
+}
+.cheung-speech::before {
+  top: 50% !important;
+  transform: translateY(-50%);
+}
+
+/* 로비 엘리베이터 더 크게 & 통로 바깥으로 시원하게 돌출 */
+.tower-outer-frame,
+.tower-house-wrap,
+.full-tower-body,
+.ft-shaft {
+  overflow: visible !important;
+}
+.elev-rail-btn.active-cab {
+  width: 124px !important;
+  height: 136px !important;
+  margin-left: -14px !important;
+  z-index: 12 !important;
+}
+.elev-rail-btn.active-cab img {
+  opacity: 0.94 !important;
+  filter: drop-shadow(0 6px 14px rgba(47, 41, 35, 0.36)) !important;
+}
+.elev-cab-tag {
+  bottom: 2px !important;
+  font-size: 0.76rem !important;
+  padding: 2px 10px !important;
+}
+
+/* 층 이동 모달 각 층 카드 안쪽 여백 축소 */
+.elev-grid {
+  gap: 6px !important;
+}
+.elev-btn {
+  padding: 7px 9px !important;
+  gap: 3px !important;
+  border-radius: 12px !important;
+}
+.elev-btn .row-sub {
+  margin-top: 0 !important;
+  font-size: 0.78rem !important;
+  line-height: 1.3 !important;
+}
+
+/* 설정 > 날짜 지정 하루 기록 초기화 줄 */
+.reset-day-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reset-day-row .input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 9px;
+  font-weight: 800;
+}
+/* === END OF styles.css v27 === */
 
