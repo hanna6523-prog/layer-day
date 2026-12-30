@@ -1,9 +1,8 @@
 import {
   ASSET_BASE, BEDTIME_STANDARDS, EMOTION_STAMPS, EXPENSE_CATS, EXPENSE_MOODS, FLOOR_MAP,
   FLOOR_ORDER, GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOME_TIP_CATS, KID_PILLARS,
-  LIFE_PLANNER_TEMPLATES, READING_GENRES, REFLECTION_CATS, SELF_REFLECTION_PROMPTS,
-  SLOW_THINKING_CHIPS, TICKET_SUGGESTIONS, WEATHERS, WISDOM_QUOTES, floorLabel, itemObj,
-  weatherObj
+  READING_GENRES, REFLECTION_CATS, SELF_REFLECTION_PROMPTS, SLOW_THINKING_CHIPS,
+  TICKET_SUGGESTIONS, WEATHERS, WISDOM_QUOTES, floorLabel, itemObj, weatherObj
 } from './config.js';
 import { getCachedEvents, hasGcalToken } from './gcal.js';
 import {
@@ -60,7 +59,7 @@ function cheungFloatHtml(ctx, floorId) {
         { file: f.mascot || MASCOTS_4[0], msg: f.mascotMsg || f.tipKo },
         { file: MASCOTS_4[1], msg: `오늘 딱 한 가지: ${f.actKo}` },
         { file: MASCOTS_4[2], msg: `체크하면 받는 선물: ${f.rewKo}` },
-        { file: MASCOTS_4[3], msg: '오른쪽 위 [🛋️ 꾸미기] 버튼으로 이 방을 나만의 공간으로 꾸며봐!' }
+        { file: MASCOTS_4[3], msg: '오른쪽 위 [🛋️ 이 방 꾸미기] 버튼으로 나만의 공간으로 꾸며봐!' }
       ];
   const headTitle = floorId === '1F' ? '✨ 층층이의 로비 안내' : `✨ 층층이의 ${dNum} 안내`;
   const idx = (ctx.mascotTipIdx || 0) % slides.length;
@@ -83,13 +82,14 @@ function cheungFloatHtml(ctx, floorId) {
     </div>`;
 }
 
-// 빈 공간 없이 균형 잡힌 1줄 날짜 바
+// 1줄 압축 날짜 바 + 날씨 순환 버튼 통합
 function dateBarHtml(dateStr, isLobby = false) {
   const d = new Date(dateStr + 'T00:00:00');
   const wk = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
   const rec = getDayRec(dateStr);
   const opened = countOpenedDays(getYM(dateStr));
   const axes = getHealthAxesStatus(dateStr);
+  const wx = weatherObj(rec.weather);
 
   return `
     <section class="card date-card">
@@ -99,11 +99,17 @@ function dateBarHtml(dateStr, isLobby = false) {
           <input class="date-picker" id="datePickerInput" type="date" value="${dateStr}" />
           <span class="date-wk">(${wk})</span>
           <button class="icon-btn" data-shift-date="1" type="button">›</button>
-          <button class="btn btn-soft btn-sm" style="padding:6px 9px;" data-go-today="1" type="button">오늘</button>
+          <button class="btn btn-soft btn-sm" style="padding:5px 7px;font-size:0.78rem;" data-go-today="1" type="button">오늘</button>
         </div>
 
+        <button class="date-wx-btn" data-cycle-weather="1" type="button" title="톡 눌러 오늘 날씨 바꾸기">
+          <img src="${ASSET_BASE}${wx.file}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+          <span style="display:none;">${wx.icon}</span>
+          <span>${wx.ko}</span>
+        </button>
+
         <div class="date-status-pill" title="이번 달 불 켜진 날과 오늘의 건강 3축">
-          <span>🪟 ${opened}일</span>
+          <span>🪟${opened}일</span>
           <span class="sep">|</span>
           <span class="${axes.body ? 'ax-on' : 'ax-off'}">🏃몸${axes.body ? '✓' : ''}</span>
           <span class="${axes.mind ? 'ax-on' : 'ax-off'}">🩷마음${axes.mind ? '✓' : ''}</span>
@@ -111,8 +117,8 @@ function dateBarHtml(dateStr, isLobby = false) {
         </div>
 
         <div class="date-act-grp">
-          <button class="btn ${rec.restDay ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:6px 9px;" data-toggle-rest="1" type="button">🌿 쉬어가기</button>
-          ${isLobby ? `<button class="btn btn-primary btn-sm" style="padding:6px 10px;" data-open-guide="1" type="button">🗺️ 층별 안내도</button>` : ''}
+          <button class="btn ${rec.restDay ? 'btn-primary' : 'btn-soft'} btn-sm" data-toggle-rest="1" type="button">🌿 쉬어가기</button>
+          ${isLobby ? `<button class="btn btn-primary btn-sm" data-open-guide="1" type="button">🗺️ 안내도</button>` : ''}
         </div>
       </div>
     </section>`;
@@ -162,8 +168,8 @@ function wisdomCardHtml(ctx, floorId) {
     </div>`;
 }
 
-// 각 방 상단: 방 이름 바 + 층층이 + 오늘의 한 줄 뒤로 방 이미지를 은은한 그라데이션으로 깔아 한 공간에 통합
-function roomAtmosHeroHtml(ctx, floorId) {
+// 각 방 상단: 방 이름 + 층층이 + 오늘의 한 줄 + 바로 아래 첫 핵심 카드까지 방 배경 그라데이션 통합
+function roomAtmosHeroHtml(ctx, floorId, firstCardHtml = '') {
   const f = FLOOR_MAP[floorId];
   const bgHtml = f?.roomImg
     ? `<div class="room-atmos-bg"><img src="${ASSET_BASE}${f.roomImg}" alt="${esc(f.ko)}" onerror="this.parentElement.style.display='none';" /></div>`
@@ -175,6 +181,7 @@ function roomAtmosHeroHtml(ctx, floorId) {
         ${roomFloorBarHtml(ctx, floorId)}
         ${cheungFloatHtml(ctx, floorId)}
         ${wisdomCardHtml(ctx, floorId)}
+        ${firstCardHtml}
       </div>
     </section>`;
 }
@@ -204,7 +211,7 @@ function routineRowsHtml(floorId, roomId, dateStr, title, hideAdd = false) {
     </section>`;
 }
 
-// ===== 공통 학습 플래너 블록 (5F 내 공부방 + 9F 아이별 방 공용) =====
+// 공통 학습 플래너 블록 (5F 내 공부방 + 9F 아이별 방 공용)
 function renderStudyPlannerBlock(ownerId, title, placeholderSub) {
   const plans = (store.studyPlans || []).filter(p => p.ownerId === ownerId);
   return `
@@ -335,6 +342,7 @@ function fullTowerHtml(ctx, dateStr) {
     </section>`;
 }
 
+// ===== 1F 로비 (오늘의 하루 뒤 로비 배경 그라데이션 + 번잡함 정리) =====
 function renderLobby(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const axes = getHealthAxesStatus(dateStr);
@@ -342,14 +350,13 @@ function renderLobby(ctx, dateStr) {
   const gcalEvents = ctx.gcalEvents !== null ? ctx.gcalEvents : getCachedEvents(dateStr);
   const gcalConnected = store.config.gcalEnabled && hasGcalToken();
   const pinned = store.routines.filter(r => r.pinned && isFloorEnabled(r.floorId));
-  const wx = weatherObj(rec.weather);
   const mailUnread = hasUnreadMail(dateStr);
   const hubOpen = ctx.lobbyHubOpen !== false;
+  const hasWord = Boolean((rec.wordOfDay || '').trim());
 
-  // 직관적인 1·2·3단계 선물 표현
   const boxes = [
-    { tier: 1, title: '1단계 선물', cond: '티켓·1개 기록', ok: Boolean((rec.wordOfDay || '').trim()) || axes.count >= 1 },
-    { tier: 2, title: '2단계 선물', cond: '몸·마음·쉼 2축', ok: axes.count >= 2 },
+    { tier: 1, title: '1단계 선물', cond: '티켓·1개 기록', ok: hasWord || axes.count >= 1 },
+    { tier: 2, title: '2단계 선물', cond: '건강 2축 완료', ok: axes.count >= 2 },
     { tier: 3, title: '3단계 선물', cond: '3축 모두 완료', ok: axes.count >= 3 }
   ];
   const readyBoxCnt = boxes.filter(b => b.ok && !d.claimedBoxes[`${dateStr}:box${b.tier}`]).length;
@@ -357,49 +364,35 @@ function renderLobby(ctx, dateStr) {
   const pinDoneCnt = pinned.filter(r => rec.checks[r.id] === 'O' || rec.checks[r.id] === 'T').length;
   const totalPlanners = (store.lifePlanners || []).length + (store.goalPlanners || []).length + (store.studyPlans || []).length;
 
-  return `
-    ${dateBarHtml(dateStr, true)}
-    ${mailUnread ? `
-      <div class="mail-alert-bar">
-        <span>💌 우편함에 확인할 분석·편지가 도착했어요!</span>
-        <button class="btn btn-primary btn-sm sparkle-btn" data-open-report="7" type="button">열어보기</button>
-      </div>` : ''}
-    ${cheungFloatHtml(ctx, '1F')}
-
+  const lobbyHubCard = `
     <section class="card lobby-hub-card">
-      <div class="card-head" style="margin-bottom:${hubOpen ? '8px' : '0'};">
+      <div class="card-head" style="margin-bottom:${hubOpen ? '7px' : '0'};">
         <div class="card-title">
-          <img class="wx-ico" src="${ASSET_BASE}${wx.file}" alt="" onerror="this.style.display='none';" />
           오늘의 하루
           <span class="pill ${pinDoneCnt === pinned.length && pinned.length ? 'pill-accent' : ''}">습관 ${pinDoneCnt}/${pinned.length}</span>
           ${rec.todos.length ? `<span class="pill pill-blue">할 일 ${todoDoneCnt}/${rec.todos.length}</span>` : ''}
           ${readyBoxCnt ? `<span class="pill pill-amber">🎁 ${readyBoxCnt}</span>` : ''}
         </div>
-        <button class="btn btn-soft btn-sm" data-toggle-lobby-hub="1" type="button" title="오늘의 하루 카드를 접고 우리 집을 크게 봅니다">${hubOpen ? '▲ 집만 크게 보기' : '▼ 오늘의 하루 펼치기'}</button>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button class="btn btn-soft btn-sm" style="padding:5px 9px;font-size:0.78rem;" data-open-planner-hub="life" type="button">🧭 플래너${totalPlanners ? ` (${totalPlanners})` : ''}</button>
+          <button class="btn btn-soft btn-sm" style="padding:5px 9px;font-size:0.78rem;" data-toggle-lobby-hub="1" type="button" title="오늘의 하루 카드를 접고 우리 집을 크게 봅니다">${hubOpen ? '▲ 집 보기' : '▼ 펼치기'}</button>
+        </div>
       </div>
 
       ${hubOpen ? `
         <div class="hub-sec">
           <div class="hub-ticket-row">
-            <span style="font-size:0.9rem;font-weight:900;white-space:nowrap;">오늘은</span>
+            <span style="font-size:0.88rem;font-weight:900;white-space:nowrap;">오늘은</span>
             <input class="ticket-input" id="wordOfDayInput" value="${esc(rec.wordOfDay)}" placeholder="예: 내 속도대로 가는" />
-            <span style="font-size:0.9rem;font-weight:900;white-space:nowrap;">날</span>
+            <span style="font-size:0.88rem;font-weight:900;white-space:nowrap;">날</span>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;flex-wrap:wrap;">
-            <div class="chip-bar" style="padding:0;">
-              ${TICKET_SUGGESTIONS.ko.map(w => `<button class="chip" style="padding:4px 9px;font-size:0.78rem;" data-pick-ticket="${esc(w)}" type="button">${esc(w)}</button>`).join('')}
-            </div>
-            <div style="display:flex;gap:3px;">
-              ${WEATHERS.map(w => `<button class="chip ${rec.weather === w.id ? 'active' : ''}" data-set-weather="${w.id}" type="button" style="padding:3px 7px;font-size:0.82rem;">${w.icon}</button>`).join('')}
-            </div>
-          </div>
+          ${!hasWord ? `
+            <div class="chip-bar" style="margin-top:6px;padding:0;">
+              ${TICKET_SUGGESTIONS.ko.map(w => `<button class="chip" style="padding:3px 9px;font-size:0.76rem;" data-pick-ticket="${esc(w)}" type="button">${esc(w)}</button>`).join('')}
+            </div>` : ''}
         </div>
 
         <div class="hub-sec">
-          <div class="hub-sub-head" style="margin-bottom:5px;">
-            <span>🎁 오늘의 단계별 선물</span>
-            <span style="font-size:0.74rem;color:var(--text-muted);font-weight:700;">조건 달성 시 불이 반짝여요</span>
-          </div>
           <div class="gift-mini-bar">
             ${boxes.map(b => {
               const claimed = Boolean(d.claimedBoxes[`${dateStr}:box${b.tier}`]);
@@ -408,7 +401,7 @@ function renderLobby(ctx, dateStr) {
               return `
                 <button class="gift-mini-btn ${claimed ? 'claimed' : (ready ? 'ready' : '')}" data-claim-box="${b.tier}" ${claimed || !b.ok ? 'disabled' : ''} type="button">
                   <span class="gift-mini-top"><img src="${ASSET_BASE}${file}" alt="" onerror="this.style.display='none';" /> ${b.title}</span>
-                  <span class="gift-mini-sub">${claimed ? '선물 받음 ✓' : (ready ? '눌러 받기!' : b.cond)}</span>
+                  <span class="gift-mini-sub">${claimed ? '받음 ✓' : (ready ? '눌러 받기!' : b.cond)}</span>
                 </button>`;
             }).join('')}
           </div>
@@ -416,51 +409,50 @@ function renderLobby(ctx, dateStr) {
 
         <div class="hub-sec">
           <div class="hub-sub-head">
-            <span>📅 오늘 일정 · 할 일${gcalEvents.length ? ` (일정 ${gcalEvents.length})` : ''}</span>
+            <span>📅 일정 · 할 일${gcalEvents.length ? ` (${gcalEvents.length})` : ''}</span>
             <div style="display:flex;gap:4px;">
               ${gcalConnected
-                ? `<button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.78rem;" data-gcal-refresh="1" type="button">↻ 일정</button>`
-                : `<button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.78rem;" data-gcal-connect="1" type="button">📅 캘린더 연동</button>`}
-              ${gcalEvents.length ? `<button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.78rem;" data-toggle-cal-blur="1" type="button">${ctx.calBlur ? '보이기' : '가리기'}</button>` : ''}
+                ? `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.76rem;" data-gcal-refresh="1" type="button">↻ 일정</button>`
+                : `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.76rem;" data-gcal-connect="1" type="button">📅 캘린더</button>`}
+              ${gcalEvents.length ? `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.76rem;" data-toggle-cal-blur="1" type="button">${ctx.calBlur ? '보이기' : '가리기'}</button>` : ''}
             </div>
           </div>
 
           ${gcalEvents.length ? `
-            <div class="list" style="gap:5px;margin-bottom:6px;">
+            <div class="list" style="gap:4px;margin-bottom:6px;">
               ${gcalEvents.map(ev => `
                 <div class="compact-cal-row ${ev.allDay ? 'allday' : ''}">
-                  <b style="font-size:0.78rem;white-space:nowrap;color:${ev.allDay ? 'var(--primary)' : 'var(--blue-text)'};">${ev.allDay ? '종일' : ev.startTime}</b>
+                  <b style="font-size:0.76rem;white-space:nowrap;color:${ev.allDay ? 'var(--primary)' : 'var(--blue-text)'};">${ev.allDay ? '종일' : ev.startTime}</b>
                   <span class="row-main ${ctx.calBlur ? 'blur-privacy' : ''}" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-reveal-blur="1">${esc(ev.title)}</span>
                 </div>`).join('')}
             </div>` : ''}
 
           <div class="inline-add" style="margin-bottom:${rec.todos.length ? '6px' : '0'};">
-            <input class="input" id="newTodoText" style="padding:7px 10px;font-size:0.88rem;" placeholder="오늘 할 일 빠르게 적기" />
-            ${ctx.showTodoTime ? `<input class="input" id="newTodoTime" type="time" style="width:112px;padding:6px 7px;flex-shrink:0;" />` : ''}
-            <button class="btn ${ctx.showTodoTime ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:7px 9px;" data-toggle-todo-time="1" type="button" title="시간 추가">🕒</button>
-            <button class="btn btn-primary btn-sm" style="padding:7px 11px;" id="addTodoBtn" type="button">추가</button>
+            <input class="input" id="newTodoText" style="padding:6px 10px;font-size:0.86rem;" placeholder="오늘 할 일 적기" />
+            ${ctx.showTodoTime ? `<input class="input" id="newTodoTime" type="time" style="width:110px;padding:5px 6px;flex-shrink:0;" />` : ''}
+            <button class="btn ${ctx.showTodoTime ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:6px 8px;" data-toggle-todo-time="1" type="button" title="시간 추가">🕒</button>
+            <button class="btn btn-primary btn-sm" style="padding:6px 10px;" id="addTodoBtn" type="button">추가</button>
           </div>
 
           ${rec.todos.length ? `
-            <div class="list" style="gap:5px;">
+            <div class="list" style="gap:4px;">
               ${rec.todos.map(td => `
                 <div class="compact-row ${td.done ? 'done' : ''}">
                   <button class="status-box" style="${td.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-todo="${td.id}" type="button">${td.done ? '✓' : ''}</button>
                   <div class="row-main">
                     <div class="row-title">${td.time ? `<span class="pill pill-blue" style="padding:1px 6px;font-size:0.74rem;margin-right:4px;">${esc(td.time)}</span>` : ''}${esc(td.text)}</div>
                   </div>
-                  ${!td.gcalEventId && gcalConnected ? `<button class="btn btn-soft btn-sm" style="padding:3px 7px;font-size:0.76rem;" data-push-todo-gcal="${td.id}" type="button" title="캘린더 등록">📅+</button>` : ''}
-                  <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-del-todo="${td.id}" type="button">×</button>
+                  ${!td.gcalEventId && gcalConnected ? `<button class="btn btn-soft btn-sm" style="padding:3px 7px;font-size:0.74rem;" data-push-todo-gcal="${td.id}" type="button" title="캘린더 등록">📅+</button>` : ''}
+                  <button class="btn btn-soft btn-sm" style="padding:2px 7px;" data-del-todo="${td.id}" type="button">×</button>
                 </div>`).join('')}
             </div>` : ''}
         </div>
 
         <div class="hub-sec">
-          <div class="hub-sub-head">
+          <div class="hub-sub-head" style="margin-bottom:5px;">
             <span>★ 자주 하는 고정 습관</span>
-            <span style="font-size:0.76rem;color:var(--text-muted);font-weight:700;">각 방 ☆로 고정</span>
           </div>
-          <div class="list" style="gap:5px;">
+          <div class="list" style="gap:4px;">
             ${pinned.length ? pinned.map(r => {
               const st = rec.checks[r.id] || '';
               return `
@@ -468,21 +460,30 @@ function renderLobby(ctx, dateStr) {
                   <button class="status-box" data-toggle-routine="${r.id}" type="button">${st === 'O' ? '✓' : st === 'T' ? '△' : ''}</button>
                   <div class="row-main"><div class="row-title">${esc(r.label)}</div></div>
                   <span class="hub-floor-tag">${displayFloorNum(r.floorId)}</span>
-                  <button class="btn btn-soft btn-sm" style="padding:3px 7px;" data-pin-routine="${r.id}" type="button" title="고정 해제">★</button>
+                  <button class="btn btn-soft btn-sm" style="padding:2px 7px;" data-pin-routine="${r.id}" type="button" title="고정 해제">★</button>
                 </div>`;
-            }).join('') : `<div class="row-sub" style="text-align:center;padding:4px 0;">각 방 습관 옆 ☆를 누르면 여기에 모여요.</div>`}
-          </div>
-
-          <!-- 확장 플래너 통합 진입 바 (여행·결혼·이사·사업 / 목표·버킷 / 학습) -->
-          <div class="planner-launch-bar" data-open-planner-hub="life">
-            <div>
-              <div style="font-size:0.88rem;font-weight:900;color:var(--primary);">🧭 인생 · 목표 · 학습 확장 플래너</div>
-              <div class="row-sub" style="margin:1px 0 0;font-size:0.78rem;">여행·결혼·이사·사업 · 버킷리스트 · 시험 계획 (${totalPlanners}개 진행 중)</div>
-            </div>
-            <span class="pill pill-accent">열기 →</span>
+            }).join('') : `<div class="row-sub" style="text-align:center;padding:3px 0;">각 방 습관 옆 ☆를 누르면 여기에 모여요.</div>`}
           </div>
         </div>
       ` : ''}
+    </section>`;
+
+  return `
+    ${dateBarHtml(dateStr, true)}
+    ${mailUnread ? `
+      <div class="mail-alert-bar">
+        <span>💌 우편함에 확인할 분석·편지가 도착했어요!</span>
+        <button class="btn btn-primary btn-sm sparkle-btn" data-open-report="7" type="button">열어보기</button>
+      </div>` : ''}
+
+    <section class="room-atmos-hero">
+      <div class="room-atmos-bg">
+        <img src="${ASSET_BASE}room_1f_lobby.png" alt="오늘 로비" onerror="this.parentElement.style.display='none';" />
+      </div>
+      <div class="room-atmos-content">
+        ${cheungFloatHtml(ctx, '1F')}
+        ${lobbyHubCard}
+      </div>
     </section>
 
     ${fullTowerHtml(ctx, dateStr)}
@@ -490,7 +491,7 @@ function renderLobby(ctx, dateStr) {
   `;
 }
 
-// ===== 2F 마음방 (상단 방 이미지 그라데이션 히어로 + 우체통 + 생각정리 + 목표/버킷 플래너 + 책장) =====
+// ===== 2F 마음방 (마음 우체통까지 방 배경 그라데이션 적용) =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -507,10 +508,7 @@ function renderMindFloor(ctx, dateStr) {
   const curCatMeta = REFLECTION_CATS.find(c => c.id === curPrompt.cat) || REFLECTION_CATS[1];
   const goals = store.goalPlanners || [];
 
-  return `
-    ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, '2F')}
-
+  const mailboxCard = `
     <section class="card">
       <div class="mailbox-card">
         <img class="mailbox-img" src="${ASSET_BASE}${todayMail.length ? 'mailbox_open.png' : 'mailbox_closed.png'}" alt="마음 우체통" onerror="this.style.display='none';" />
@@ -524,7 +522,11 @@ function renderMindFloor(ctx, dateStr) {
         </div>
       </div>
       ${todayMail.length ? `<div class="row-sub" style="margin-top:8px;">오늘 넣은 편지: ${todayMail.map(m => EMOTION_STAMPS.find(s => s.id === m.stampId)?.icon || '💌').join(' ')}</div>` : ''}
-    </section>
+    </section>`;
+
+  return `
+    ${dateBarHtml(dateStr)}
+    ${roomAtmosHeroHtml(ctx, '2F', mailboxCard)}
 
     <section class="card">
       <div class="card-head">
@@ -655,24 +657,28 @@ function renderMindFloor(ctx, dateStr) {
   `;
 }
 
+// ===== 3F 건강방 (걷기·움직임 카드까지 방 배경 그라데이션) =====
 function renderHealthFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
-  return `
-    ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, '3F')}
+  const walkCard = `
     <section class="card">
       <div class="card-head"><div class="card-title">🚶 ${displayRoomCode('3F', '01')} 오늘 걷기 · 움직임</div><span class="pill pill-blue">체크 시 💧 물방울 +2!</span></div>
       <div class="choice-grid-3">
         ${[{ t: 1, l: '가볍게 3천보' }, { t: 2, l: '활기차게 6천보' }, { t: 3, l: '만보 달성!' }].map(w => `
           <button class="choice-card compact ${rec.walkTier === w.t ? 'selected' : ''}" data-set-walk="${w.t}" type="button"><b>${w.l}</b></button>`).join('')}
       </div>
-    </section>
+    </section>`;
+
+  return `
+    ${dateBarHtml(dateStr)}
+    ${roomAtmosHeroHtml(ctx, '3F', walkCard)}
     ${routineRowsHtml('3F', '301', dateStr, '🏃 움직임 습관')}
     ${routineRowsHtml('3F', '302', dateStr, `🥗 ${displayRoomCode('3F', '02')} 먹고 마시기`)}
     ${routineRowsHtml('3F', '303', dateStr, `😴 ${displayRoomCode('3F', '03')} 꿀잠 · 휴식`)}
   `;
 }
 
+// ===== 4F 살림방 (매일 청소·정리 습관 카드까지 방 배경 그라데이션) =====
 function renderHomeFloor(ctx, dateStr) {
   const selCat = ctx.homeTipCat || 'all';
   const tips = (store.homeTips || []).filter(t => {
@@ -680,10 +686,11 @@ function renderHomeFloor(ctx, dateStr) {
     if (selCat === 'fav') return Boolean(t.fav);
     return t.cat === selCat;
   });
+  const homeRoutineCard = routineRowsHtml('4F', '401', dateStr, `🧹 ${displayRoomCode('4F', '01')} 매일 청소 · 정리 습관`);
 
   return `
     ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, '4F')}
+    ${roomAtmosHeroHtml(ctx, '4F', homeRoutineCard)}
 
     <div class="planner-launch-bar" style="margin:0 0 12px;" data-open-planner-hub="life">
       <div>
@@ -692,8 +699,6 @@ function renderHomeFloor(ctx, dateStr) {
       </div>
       <span class="pill pill-accent">열기 →</span>
     </div>
-
-    ${routineRowsHtml('4F', '401', dateStr, `🧹 ${displayRoomCode('4F', '01')} 매일 청소 · 정리 습관`)}
 
     <section class="card">
       <div class="card-head">
@@ -730,44 +735,47 @@ function renderHomeFloor(ctx, dateStr) {
   `;
 }
 
-// ===== 9F 아이방 (최대 4명 + 아이별 학습 플래너 내장) =====
+// ===== 9F 아이방 (첫째 방 카드까지 방 배경 그라데이션) =====
 function renderKidsFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const kids = store.config.children?.length ? store.config.children : [{ id: 'k1', name: '첫째' }];
+  const kidCards = kids.map(k => `
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">🧒 ${esc(k.name)}의 방</div>
+        <span class="pill pill-accent">건강 · 공부 · 예체능 · 대화</span>
+      </div>
+      <div class="choice-grid" style="margin-bottom:10px;">
+        ${KID_PILLARS.map(p => {
+          const key = `${k.id}:${p.id}`;
+          const on = Boolean(rec.kidPillars[key]);
+          return `
+            <button class="choice-card ${on ? 'selected' : ''}" data-toggle-kid-pillar="${key}" type="button">
+              <div style="font-weight:800;">${p.icon} ${p.ko} ${on ? '✓' : ''}</div>
+              <div class="row-sub">${p.ex}</div>
+            </button>`;
+        }).join('')}
+      </div>
+      <input class="input" style="margin-bottom:10px;" data-kid-q="${k.id}" value="${esc(rec.kidQuestions[k.id] || '')}" placeholder="💬 오늘 ${esc(k.name)}가 던진 멋진 '왜?' 질문이나 한마디" />
+      ${renderStudyPlannerBlock(k.id, `📖 ${esc(k.name)} 학습 플래너`, '예: 영어 읽기, 연산 문제집, 피아노')}
+    </section>`);
+
   return `
     ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, '9F')}
-    ${kids.map(k => `
-      <section class="card">
-        <div class="card-head">
-          <div class="card-title">🧒 ${esc(k.name)}의 방</div>
-          <span class="pill pill-accent">건강 · 공부 · 예체능 · 대화</span>
-        </div>
-        <div class="choice-grid" style="margin-bottom:10px;">
-          ${KID_PILLARS.map(p => {
-            const key = `${k.id}:${p.id}`;
-            const on = Boolean(rec.kidPillars[key]);
-            return `
-              <button class="choice-card ${on ? 'selected' : ''}" data-toggle-kid-pillar="${key}" type="button">
-                <div style="font-weight:800;">${p.icon} ${p.ko} ${on ? '✓' : ''}</div>
-                <div class="row-sub">${p.ex}</div>
-              </button>`;
-          }).join('')}
-        </div>
-        <input class="input" style="margin-bottom:10px;" data-kid-q="${k.id}" value="${esc(rec.kidQuestions[k.id] || '')}" placeholder="💬 오늘 ${esc(k.name)}가 던진 멋진 '왜?' 질문이나 한마디" />
-        ${renderStudyPlannerBlock(k.id, `📖 ${esc(k.name)} 학습 플래너`, '예: 영어 읽기, 연산 문제집, 피아노')}
-      </section>`).join('')}
+    ${roomAtmosHeroHtml(ctx, '9F', kidCards[0] || '')}
+    ${kidCards.slice(1).join('')}
     ${routineRowsHtml('9F', '', dateStr, '💛 아이와 함께 습관')}
   `;
 }
 
-// ===== 5F 공부·배움방 (시험·학생용 학습 플래너 + 천천히 생각하기) =====
+// ===== 5F 공부·배움방 (학습 플래너 카드까지 방 배경 그라데이션) =====
 function renderStudyFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
+  const studyCard = renderStudyPlannerBlock('self', `📚 ${displayRoomCode('5F', '01')} 시험 · 학습 플래너`, '과목·교재명 (예: 세법개론, 영단어)');
+
   return `
     ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, '5F')}
-    ${renderStudyPlannerBlock('self', `📚 ${displayRoomCode('5F', '01')} 시험 · 학습 플래너`, '과목·교재명 (예: 세법개론, 영단어)')}
+    ${roomAtmosHeroHtml(ctx, '5F', studyCard)}
     <section class="card">
       <div class="card-head"><div class="card-title">💡 ${displayRoomCode('5F', '02')} 천천히 생각하기 · 3줄 정리</div></div>
       <div class="form-group" style="margin-bottom:8px;">
@@ -789,6 +797,7 @@ function renderStudyFloor(ctx, dateStr) {
   `;
 }
 
+// ===== 7F 알뜰방 (3초 가계부 카드까지 방 배경 그라데이션) =====
 function renderMoneyFloor(ctx, dateStr) {
   const ym = getYM(dateStr);
   const allMonth = store.expensesByMonth[ym] || [];
@@ -800,9 +809,7 @@ function renderMoneyFloor(ctx, dateStr) {
   allMonth.forEach(e => { byCat[e.catId] = (byCat[e.catId] || 0) + (e.amount || 0); });
   const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 4);
 
-  return `
-    ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, '7F')}
+  const moneyCard = `
     <section class="card">
       <div class="card-head">
         <div class="card-title">🪐 ${displayRoomCode('7F', '01')} 3초 가계부 적기</div>
@@ -821,7 +828,11 @@ function renderMoneyFloor(ctx, dateStr) {
         </div>
         <button class="btn btn-primary btn-sm" id="addExpenseBtn" type="button">기록하기</button>
       </div>
-    </section>
+    </section>`;
+
+  return `
+    ${dateBarHtml(dateStr)}
+    ${roomAtmosHeroHtml(ctx, '7F', moneyCard)}
 
     <section class="card">
       <div class="card-head"><div class="card-title">📊 오늘 기록 (${todayList.length}건) & 이번 달 흐름</div></div>
@@ -846,12 +857,11 @@ function renderMoneyFloor(ctx, dateStr) {
   `;
 }
 
+// ===== 8F 취미방 (오늘 즐긴 취미 카드까지 방 배경 그라데이션) =====
 function renderHobbyFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const allHobbies = Array.from(new Set([...(store.customHobbies || []), ...(store.config.hobbies || []), ...HOBBY_LIST]));
-  return `
-    ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, '8F')}
+  const hobbyCard = `
     <section class="card">
       <div class="card-head"><div class="card-title">🎈 ${displayRoomCode('8F', '01')} 오늘 즐긴 취미 톡 눌러 체크</div></div>
       <div class="inline-add" style="margin-bottom:10px;">
@@ -865,18 +875,24 @@ function renderHobbyFloor(ctx, dateStr) {
           return `<button class="tag-btn ${on ? 'selected' : ''}" data-toggle-hobby="${esc(h)}" type="button">${esc(h)} ${on ? '✓' : ''}${isCustom ? ' ✨' : ''}</button>`;
         }).join('')}
       </div>
-    </section>
+    </section>`;
+
+  return `
+    ${dateBarHtml(dateStr)}
+    ${roomAtmosHeroHtml(ctx, '8F', hobbyCard)}
     ${routineRowsHtml('8F', '', dateStr, '🎨 나만의 즐거움 습관')}
   `;
 }
 
+// ===== B1 밤 쉼터 (오늘의 한 줄 + B101호 카드까지 방 배경 그라데이션) =====
 function renderNightFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const std = BEDTIME_STANDARDS.find(s => s.id === store.config.bedtimeStandard) || BEDTIME_STANDARDS[0];
+  const nightFirstCard = routineRowsHtml('B1', 'B101', dateStr, '📵 B101호 앱 시간 줄이기');
+
   return `
     ${dateBarHtml(dateStr)}
-    ${roomAtmosHeroHtml(ctx, 'B1')}
-    ${routineRowsHtml('B1', 'B101', dateStr, '📵 B101호 앱 시간 줄이기')}
+    ${roomAtmosHeroHtml(ctx, 'B1', nightFirstCard)}
     <section class="card">
       <div class="card-head">
         <div class="card-title">🌙 B102호 자기 전 폰 내려놓기</div>
