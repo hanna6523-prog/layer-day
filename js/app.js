@@ -10,26 +10,27 @@ import {
   syncTodoToGcal, updateSyncedTodoStatus
 } from './gcal.js';
 import {
-  closeModal, openBookEditor, openFloorTutorial, openGuideModal, openMailboxEditor,
-  openMailboxList, openModal, openNoteEditor, openOnboardingModal, openPlannerHubModal,
+  closeModal, openBookEditor, openFloorTutorial, openGiftModal, openGuideModal,
+  openMailboxEditor, openMailboxList, openNoteEditor, openOnboardingModal, openPlannerHubModal,
   openQuoteEditor, openReportModal, openResourceGuideModal, openRoutineEditor,
   openSettingsModal, renderElevatorModal
 } from './modals.js';
 import {
   addCustomHobby, addExpense, addGoalPlanner, addHomeTip, addStudyPlan, addStudyTask,
-  auth, bindStoreCallbacks, claimBox, currentUser, deleteExpense, deleteHomeTip, deleteNote,
-  deleteStudyPlan, deleteStudyTask, displayFloorNum, genId, getDayRec, getLocalDateStr,
-  hasAffordableShopItem, hasClaimableBox, initAuthListener, isFloorEnabled, playDing, provider,
-  rewardHabitAction, saveBook, saveConfig, saveDay, shiftDate, stepStudyRound, store,
-  toggleGoalStep, toggleHomeTipFav, toggleStudyTask
+  auth, bindStoreCallbacks, deleteExpense, deleteHomeTip, deleteNote, deleteStudyPlan,
+  deleteStudyTask, displayFloorNum, genId, getDayRec, getLocalDateStr, hasAffordableShopItem,
+  hasClaimableBox, initAuthListener, isFloorEnabled, playDing, provider, rewardHabitAction,
+  saveBook, saveConfig, saveDay, shiftDate, stepStudyRound, store, toggleGoalStep,
+  toggleHomeTipFav, toggleStudyTask
 } from './store.js';
 
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
-  decorFloor: '2F', decorCat: 'all', bagExpanded: false, selectedObjId: '',
+  decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false, selectedObjId: '',
   showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
   lobbyHubOpen: true, showTodoTime: false,
+  syncText: '이 기기에 저장', syncCls: '',
   mascotTipIdx: 0, quoteOffset: 0, calBlur: false, gcalEvents: null, gcalMeta: null,
   expCat: 'food', expMood: 'need', homeTipCat: 'all', settingsTab: 'floors'
 };
@@ -42,11 +43,21 @@ function toast(msg) {
 }
 
 function setSyncBadge(state, cls = '') {
-  const el = document.getElementById('syncStatus'); if (!el) return;
   const map = { localSave: '이 기기에 저장', syncing: '저장 중…', synced: '저장됨 ✓', loading: '불러오는 중…', syncErr: '오프라인 저장' };
-  el.textContent = map[state] || state;
-  el.className = `sync-pill ${cls}`;
+  ctx.syncText = map[state] || state;
+  ctx.syncCls = cls;
+  const el = document.getElementById('settingsSyncBadge');
+  if (el) {
+    el.textContent = ctx.syncText;
+    el.className = `sync-pill ${cls}`;
+  }
 }
+
+const authControls = {
+  onLogin: () => signInWithPopup(auth, provider).catch(() => toast('로그인을 취소했어요.')),
+  onLogout: async () => { if (confirm('로그아웃할까요?')) await signOut(auth); },
+  onToggleLang: () => { ctx.lang = setLangPref(ctx.lang === 'ko' ? 'en' : 'ko'); render(); }
+};
 
 function goLobbyInstant() {
   ctx.view = 'floor';
@@ -71,16 +82,21 @@ function updateHeaderAndNav() {
   } catch {}
 
   const d = store.decor;
-  document.getElementById('coinBadge').innerHTML = `<img class="chip-ico" src="${ASSET_BASE}icon_coin.png" alt="" onerror="this.style.display='none';" /> ${d.coins || 0}`;
-  document.getElementById('dropBadge').innerHTML = `<img class="chip-ico" src="${ASSET_BASE}icon_water.png" alt="" onerror="this.style.display='none';" /> ${d.waterDrops || 0}`;
-  document.getElementById('seedBadge').textContent = `🌱 ${d.seeds || 0}`;
+  const chip = document.getElementById('unifiedRewardChip');
+  if (chip) {
+    chip.innerHTML = `
+      <span class="u-seg"><img src="${ASSET_BASE}icon_coin.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;font-style:normal;">✦</em>${d.coins || 0}</span>
+      <span class="u-dot">·</span>
+      <span class="u-seg"><img src="${ASSET_BASE}icon_water.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;font-style:normal;">💧</em>${d.waterDrops || 0}</span>
+      <span class="u-dot">·</span>
+      <span class="u-seg">🌱${d.seeds || 0}</span>`;
+  }
 
-  const authEl = document.getElementById('authArea');
-  authEl.innerHTML = currentUser
-    ? `<button class="user-chip" id="logoutBtn" type="button">${(currentUser.displayName || '계정').slice(0, 6)}</button>`
-    : `<button class="btn btn-soft btn-sm" id="loginBtn" type="button">로그인</button>`;
-  document.getElementById('loginBtn')?.addEventListener('click', () => signInWithPopup(auth, provider).catch(() => toast('로그인을 취소했어요.')));
-  document.getElementById('logoutBtn')?.addEventListener('click', () => { if (confirm('로그아웃할까요?')) signOut(auth); });
+  const themeBtn = document.getElementById('themeToggleBtn');
+  if (themeBtn) {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    themeBtn.textContent = isDark ? '☀️' : '🌙';
+  }
 
   const ind = document.getElementById('floorIndicator');
   if (ctx.view !== 'decor') {
@@ -166,7 +182,7 @@ function goFloor(rawTarget) {
   ov.classList.add('open'); ov.classList.remove('open-doors');
   playDing();
   setTimeout(() => {
-    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = ''; ctx.mascotTipIdx = 0;
+    ctx.view = 'floor'; ctx.floor = targetFloor; ctx.selectedObjId = ''; ctx.mascotTipIdx = 0; ctx.hobbyExpanded = false;
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     ov.classList.add('open-doors');
@@ -241,10 +257,13 @@ function bindMainInputs(main) {
 
 document.getElementById('appMain').addEventListener('click', async (e) => {
   if (handleDecorAction(e, ctx, render, toast)) return;
-  const t = e.target.closest('[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-claim-box],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-mascot-tap],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-home-tip-cat],[data-fav-tip],[data-del-tip],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
+
+  if (t.dataset.openGiftModal) { openGiftModal(ctx.date, render, toast); return; }
+  if (t.dataset.toggleHobbyExpand) { ctx.hobbyExpanded = !ctx.hobbyExpanded; render(); return; }
 
   if (t.dataset.cycleWeather) {
     const idx = WEATHERS.findIndex(w => w.id === rec.weather);
@@ -291,7 +310,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.toggleRest) { rec.restDay = !rec.restDay; saveDay(ctx.date); render(); return; }
   if (t.dataset.openReport) { openReportModal(Number(t.dataset.openReport), render); return; }
   if (t.dataset.openResourceGuide) { openResourceGuideModal(); return; }
-  if (t.dataset.openSettingsFloors) { ctx.settingsTab = 'floors'; openSettingsModal(ctx, render, () => refreshGcal(false), toast); return; }
+  if (t.dataset.openSettingsFloors) { ctx.settingsTab = 'floors'; openSettingsModal(ctx, render, () => refreshGcal(false), toast, authControls); return; }
   if (t.dataset.nextQuote) { ctx.quoteOffset++; render(); return; }
   if (t.dataset.openQuoteEditor) { openQuoteEditor(render); return; }
   if (t.dataset.quickDecor) {
@@ -302,21 +321,10 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
-  if (t.dataset.openGuide) { e.stopPropagation(); openGuideModal(ctx, goFloor); return; }
+  if (t.dataset.openGuide) { e.stopPropagation(); openGuideModal(ctx, goFloor, (tab) => openPlannerHubModal(tab, render, toast)); return; }
   if (t.dataset.goFloor) { goFloor(t.dataset.goFloor); return; }
   if (t.dataset.setWeather) { rec.weather = t.dataset.setWeather; saveDay(ctx.date); render(); return; }
   if (t.dataset.pickTicket) { rec.wordOfDay = t.dataset.pickTicket; saveDay(ctx.date); render(); return; }
-  if (t.dataset.claimBox) {
-    const res = claimBox(ctx.date, Number(t.dataset.claimBox));
-    if (res) {
-      document.getElementById('rewardModalTitle').textContent = '🎁 선물 상자가 열렸어요!';
-      document.getElementById('rewardBody').innerHTML = res.type === 'item'
-        ? `<div style="text-align:center;"><img style="width:130px;height:130px;object-fit:contain;" src="${ASSET_BASE}${res.item.file}" onerror="this.style.display='none';" /><h3>${res.item.ko} 획득!</h3><div class="row-sub">[꾸미기 → 내 아이템함]에서 방에 자유롭게 배치해 보세요.</div></div>`
-        : `<div style="text-align:center;"><h3>✦ +${res.coins} 코인 · 💧 +1 물방울!</h3></div>`;
-      openModal('rewardModal'); render();
-    }
-    return;
-  }
   if (t.dataset.gcalConnect) {
     try {
       await connectGcal();
@@ -408,10 +416,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
 });
 
 document.getElementById('brandHomeBtn')?.addEventListener('click', goLobbyInstant);
-
-['coinBadge', 'dropBadge', 'seedBadge'].forEach(id => {
-  document.getElementById(id)?.addEventListener('click', () => openResourceGuideModal());
-});
+document.getElementById('unifiedRewardChip')?.addEventListener('click', () => openResourceGuideModal());
 
 document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('click', () => {
   const k = btn.dataset.bnav;
@@ -426,15 +431,16 @@ document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('clic
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   else if (k === 'report') openReportModal(7, render);
-  else if (k === 'settings') openSettingsModal(ctx, render, () => refreshGcal(false), toast);
+  else if (k === 'settings') openSettingsModal(ctx, render, () => refreshGcal(false), toast, authControls);
 }));
 
-document.getElementById('themeToggleBtn').onclick = () => {
+document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
   const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', cur);
   try { localStorage.setItem('layer_day_theme', cur); } catch {}
-};
-document.getElementById('langToggleBtn').onclick = () => { ctx.lang = setLangPref(ctx.lang === 'ko' ? 'en' : 'ko'); render(); };
+  updateHeaderAndNav();
+});
+
 ['Elevator', 'Shop', 'Settings', 'Editor', 'Reward', 'Guide'].forEach(name => {
   document.getElementById(`close${name}Btn`)?.addEventListener('click', () => closeModal(`${name.toLowerCase()}Modal`));
   document.getElementById(`${name.toLowerCase()}Modal`)?.addEventListener('click', (e) => {
