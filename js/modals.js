@@ -17,10 +17,10 @@ import {
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
 export function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
 
-function badgeImgHtml(f, size = 34) {
+function badgeImgHtml(f, size = 36) {
   return `
-    <img src="${ASSET_BASE}${f.badge}" style="width:${size}px;height:${size}px;border-radius:8px;object-fit:contain;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
-    <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.65)}px;flex-shrink:0;">${f.icon}</span>`;
+    <img src="${ASSET_BASE}${f.badge}" style="width:${size}px;height:${size}px;border-radius:9px;object-fit:cover;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+    <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.72)}px;flex-shrink:0;">${f.icon}</span>`;
 }
 
 export function openGiftModal(dateStr, onRefresh, toast) {
@@ -61,7 +61,7 @@ export function openGiftModal(dateStr, onRefresh, toast) {
           const file = claimed ? 'icon_gift_open.png' : 'icon_gift.png';
           return `
             <div class="todo-row" style="${ready ? 'border:1.5px solid var(--amber);background:var(--amber-soft);' : (claimed ? 'background:var(--leaf-soft);border-color:var(--leaf-border);' : '')}">
-              <img src="${ASSET_BASE}${file}" style="width:36px;height:36px;object-fit:contain;" alt="" onerror="this.style.display='none';" />
+              <img src="${ASSET_BASE}${file}" style="width:40px;height:40px;object-fit:contain;" alt="" onerror="this.style.display='none';" />
               <div class="row-main">
                 <div class="row-title">${b.title}</div>
                 <div class="row-sub">${b.cond}</div>
@@ -81,7 +81,7 @@ export function openGiftModal(dateStr, onRefresh, toast) {
         if (res) {
           lastResultHtml = res.type === 'item'
             ? `<div class="card soft-green" style="margin:0;text-align:center;">
-                 <img style="width:96px;height:96px;object-fit:contain;margin:0 auto;" src="${ASSET_BASE}${res.item.file}" onerror="this.style.display='none';" />
+                 <img style="width:104px;height:104px;object-fit:contain;margin:0 auto;" src="${ASSET_BASE}${res.item.file}" onerror="this.style.display='none';" />
                  <div style="font-weight:900;font-size:1rem;margin-top:4px;">🎉 ${esc(res.item.ko)} 획득!</div>
                  <div class="row-sub">[꾸미기 → 내 아이템함]에서 방에 놓아보세요.</div>
                </div>`
@@ -158,8 +158,8 @@ export function renderElevatorModal(ctx, onGoFloor) {
         const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
         return `
           <button class="elev-btn ${ctx.floor === id ? 'active' : ''}" data-elev-go="${id}" type="button">
-            <div style="display:flex;align-items:center;gap:6px;font-weight:900;font-size:0.9rem;">
-              ${badgeImgHtml(f, 28)}
+            <div style="display:flex;align-items:center;gap:7px;font-weight:900;font-size:0.9rem;">
+              ${badgeImgHtml(f, 36)}
               <span>${dNum} ${esc(lbl.name)}</span>
             </div>
             <div class="row-sub">${esc(lbl.desc)}</div>
@@ -173,7 +173,8 @@ export function renderElevatorModal(ctx, onGoFloor) {
 }
 
 export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
-  const enabled = FLOOR_ORDER.filter(isFloorEnabled);
+  const guideOrder = { '1F': 1, '2F': 2, '3F': 3, '4F': 4, '9F': 5, '7F': 6, '5F': 7, '8F': 8, 'B1': 9, 'RF': 10 };
+  const enabled = FLOOR_ORDER.filter(isFloorEnabled).sort((a, b) => (guideOrder[a] || 99) - (guideOrder[b] || 99));
   let showAllGuide = false;
   document.getElementById('guideModalTitle').textContent = '🗺️ 우리 집 층별 안내도';
   const body = document.getElementById('guideBody');
@@ -197,7 +198,7 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
           const lbl = floorLabel(id, ctx.lang, store.config.devotionOn);
           return `
             <div class="todo-row">
-              ${badgeImgHtml(f, 36)}
+              ${badgeImgHtml(f, 38)}
               <div class="row-main"><div class="row-title">${dNum} ${esc(lbl.name)}</div><div class="row-sub">${esc(f.tipKo)}</div></div>
               <button class="btn btn-soft btn-sm" data-guide-go="${id}" type="button">이동</button>
             </div>`;
@@ -205,7 +206,7 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
       </div>
       ${enabled.length > 3 ? `
         <button class="expand-toggle-btn" id="guideToggleAllBtn" type="button">
-          ${showAllGuide ? '▲ 3개만 간단히 보기' : `▼ 나머지 층 안내 더 보기 (+${hideCnt}개)`}
+          ${showAllGuide ? '▲ 1·2·3층만 간단히 보기' : `▼ 나머지 층 안내 더 보기 (+${hideCnt}개)`}
         </button>` : ''}`;
 
     document.getElementById('guideToPlannerBtn').onclick = () => {
@@ -246,7 +247,6 @@ export function openFloorTutorial(floorId) {
   openModal('guideModal');
 }
 
-// ===== 슬림 2탭 플래너 (목록 기본 2개 노출 + 더 보기) =====
 export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   let tab = initialTab === 'study' ? 'study' : 'goal';
   let showAllGoals = false;
@@ -436,7 +436,7 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   openModal('editorModal');
 }
 
-// ===== 우편함: 층별 맞춤 분석 기본 3개 노출 + 더 보기 =====
+// 우편함: 층별 맞춤 분석 기본 1F·2F·3F 먼저 노출
 export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
@@ -515,9 +515,10 @@ export function openReportModal(initialDays = 7, onRefresh) {
         : `<span class="pill">직전 기간과 동일</span>`;
 
     const weatherTxt = (n) => n >= Math.ceil(daysCount * 0.6) ? '☀️ 아주 맑음' : n >= Math.ceil(daysCount * 0.3) ? '⛅ 잘 가고 있어요' : '🌧️ 쉬어가는 중';
+    const floorRankOrder = { '1F': 1, '2F': 2, '3F': 3, '4F': 4, '9F': 5, '7F': 6, '5F': 7, '8F': 8, 'B1': 9, 'RF': 10 };
     const sortedStats = sortMode === 'rank'
       ? [...rep.floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks))
-      : rep.floorStats;
+      : [...rep.floorStats].sort((a, b) => (floorRankOrder[a.fid] || 99) - (floorRankOrder[b.fid] || 99));
     const visStats = showAllFloorRows ? sortedStats : sortedStats.slice(0, 3);
     const hiddenFloorCnt = Math.max(0, sortedStats.length - visStats.length);
 
@@ -579,7 +580,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
               <div class="rep-floor-row clickable" data-rep-toggle-floor="${s.fid}">
                 <div class="rep-floor-head">
                   <div style="display:flex;align-items:center;gap:6px;font-weight:900;font-size:0.9rem;">
-                    ${badgeImgHtml(f, 26)}
+                    ${badgeImgHtml(f, 34)}
                     <span>${dNum} ${esc(lbl.name)}</span>
                     ${rep.bestFloor && s.fid === rep.bestFloor && s.activeDays > 0 ? '<span class="pill pill-amber">👑 최고</span>' : ''}
                   </div>
@@ -601,7 +602,7 @@ export function openReportModal(initialDays = 7, onRefresh) {
         </div>
         ${sortedStats.length > 3 ? `
           <button class="expand-toggle-btn" id="repToggleMoreFloorsBtn" type="button">
-            ${showAllFloorRows ? '▲ 3개 층만 간단히 보기' : `▼ 나머지 층 분석 더 보기 (+${hiddenFloorCnt}개)`}
+            ${showAllFloorRows ? '▲ 1·2·3층만 간단히 보기' : `▼ 나머지 층 분석 더 보기 (+${hiddenFloorCnt}개)`}
           </button>` : ''}
       </div>
 
@@ -774,7 +775,7 @@ export function openOnboardingModal(onDone) {
   openModal('onboardingModal');
 }
 
-// ===== 설정 모달 (기본 층·선택 층 각각 기본 3개만 표시 + 더 보기) =====
+// 설정 모달: 기본 층 1F·2F·3F 우선 노출 + 간편 모드 1줄화
 export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authControls = {}) {
   let tab = ctx.settingsTab || 'floors';
   let showAllBase = false;
@@ -805,7 +806,8 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
       </div>`;
 
     if (tab === 'floors') {
-      const baseFloors = FLOORS.filter(f => f.alwaysOn);
+      const baseOrder = ['1F', '2F', '3F', 'B1', 'RF'];
+      const baseFloors = FLOORS.filter(f => f.alwaysOn).sort((a, b) => baseOrder.indexOf(a.id) - baseOrder.indexOf(b.id));
       const optFloors = FLOORS.filter(f => !f.alwaysOn);
       const visBase = showAllBase ? baseFloors : baseFloors.slice(0, 3);
       const visOpt = showAllOpt ? optFloors : optFloors.slice(0, 3);
@@ -830,16 +832,16 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
             <div class="todo-row sub-setting-row" style="flex-wrap:wrap;">
               <div class="row-main"><div class="row-title">↳ 🧒 ${floorTag} 아이방 인원 수 (최대 4명)</div></div>
               <div style="display:flex;gap:4px;">
-                ${[1, 2, 3, 4].map(n => `<button class="btn ${kidsCnt === n ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:4px 8px;" data-set-kids="${n}" type="button">${n}명</button>`).join('')}
+                ${[1, 2, 3, 4].map(n => `<button class="btn ${kidsCnt === n ? 'btn-primary' : 'btn-soft'} btn-sm" data-set-kids="${n}" type="button">${n}명</button>`).join('')}
               </div>
-              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:100%;margin-top:4px;">
-                ${kids.map((k, idx) => `<input class="input" style="padding:5px 8px;font-size:0.82rem;" data-kid-name-idx="${idx}" value="${esc(k.name)}" placeholder="아이 ${idx + 1} 이름" />`).join('')}
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:100%;margin-top:3px;">
+                ${kids.map((k, idx) => `<input class="input" data-kid-name-idx="${idx}" value="${esc(k.name)}" placeholder="아이 ${idx + 1} 이름" />`).join('')}
               </div>
             </div>`;
         }
         return `
           <div class="todo-row settings-floor-row">
-            ${badgeImgHtml(f, 26)}
+            ${badgeImgHtml(f, 36)}
             <div class="row-main"><div class="row-title"><span class="pill ${on ? 'pill-accent' : ''}" style="padding:1px 7px;font-size:0.74rem;margin-right:4px;">${floorTag}</span>${esc(f.ko)}</div><div class="row-sub">${esc(f.descKo)}</div></div>
             ${rightCtrl}
           </div>${sub}`;
@@ -851,7 +853,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
         <div class="list settings-floor-list">${visBase.map(rowHtml).join('')}</div>
         ${baseFloors.length > 3 ? `
           <button class="expand-toggle-btn" id="toggleBaseFloorsBtn" type="button">
-            ${showAllBase ? '▲ 3개만 보기' : `▼ 기본 층 더 보기 (+${baseFloors.length - 3}개)`}
+            ${showAllBase ? '▲ 1·2·3층만 보기' : `▼ 기본 층 더 보기 (+${baseFloors.length - 3}개)`}
           </button>` : ''}
 
         <div class="settings-group-lbl">🧩 선택 층 (안 쓰는 방은 OFF로 숨기기)</div>
@@ -895,7 +897,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
             ${WISDOM_LOCATIONS.map(w => `<option value="${w.id}" ${wLoc === w.id ? 'selected' : ''}>${esc(w.ko)}</option>`).join('')}
           </select>
         </div>
-        <div class="todo-row"><div class="row-main"><div class="row-title">간편 모드 (체크 위주)</div><div class="row-sub">긴 글쓰기 칸을 접어 더 쉽게 사용</div></div><button class="switch ${store.config.simpleMode ? 'on' : ''}" data-toggle-simple="1" type="button"></button></div>
+        <div class="todo-row"><div class="row-main"><div class="row-title">간편 모드 (체크 위주 · 간단 화면)</div></div><button class="switch ${store.config.simpleMode ? 'on' : ''}" data-toggle-simple="1" type="button"></button></div>
         <div class="todo-row"><div class="row-main"><div class="row-title">효과음 (엘리베이터·물 주기·새 소리)</div></div><button class="switch ${store.config.soundOn ? 'on' : ''}" data-toggle-sound="1" type="button"></button></div>`;
     } else if (tab === 'gcal') {
       const connected = hasGcalToken();
@@ -1117,7 +1119,7 @@ export function openMailboxEditor(dateStr, onDone) {
       document.getElementById('rewardModalTitle').textContent = '💌 층층이의 답장';
       document.getElementById('rewardBody').innerHTML = `
         <div style="text-align:center;">
-          <img class="mascot-pop" style="width:120px;height:120px;margin:0 auto 8px;" src="${ASSET_BASE}mascot_cheung_letter.png" alt="층층이" onerror="this.style.display='none';" />
+          <img class="mascot-pop" style="width:128px;height:128px;margin:0 auto 8px;" src="${ASSET_BASE}mascot_cheung_letter.png" alt="층층이" onerror="this.style.display='none';" />
           <div style="font-size:1rem;font-weight:800;margin-bottom:6px;">${st.icon} 편지를 잘 받았어!</div>
           <div style="font-size:0.92rem;color:var(--text-muted);">${esc(st.reply)}</div>
         </div>`;
