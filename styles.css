@@ -570,4 +570,200 @@ html[data-theme="light"] .bnav-ico img { mix-blend-mode: multiply; }
   84% { transform: rotate(10deg) scale(1.07); }
   92% { transform: rotate(-6deg) scale(1.03); }
 }
-/* === END OF styles.css v23 === */
+/* ===== v24: 날짜 바 좌중우 균형 · 옥상 배지 왼쪽 위 통일 · 슬림 하루 허브 ===== */
+.date-bar-balanced {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.date-nav-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.date-nav-grp .icon-btn {
+  width: 38px;
+  height: 38px;
+  font-size: 1.2rem;
+}
+.date-nav-grp .date-picker {
+  padding: 6px 9px;
+  font-size: 0.96rem;
+}
+.date-mid-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.date-act-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.axis-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.axis-mini-pill .ax-on { opacity: 1; }
+.axis-mini-pill .ax-off { opacity: 0.42; }
+
+/* 옥상 정원 배지 → 다른 층과 똑같이 왼쪽 위 통일 */
+.tower-roof-cap-label {
+  top: 10px !important;
+  bottom: auto !important;
+  left: 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  background: rgba(255, 253, 247, 0.96) !important;
+  color: #2F2923 !important;
+  padding: 5px 11px 5px 7px !important;
+  font-size: 0.85rem !important;
+  font-weight: 900 !important;
+  border: 1.5px solid rgba(138, 106, 62, 0.45) !important;
+  box-shadow: 0 2px 6px rgba(47, 41, 35, 0.16) !important;
+}
+.tower-roof-cap-label img {
+  width: 28px !important;
+  height: 28px !important;
+  object-fit: contain !important;
+  border-radius: 6px;
+}
+
+/* 로비 집 위: 초슬림 [오늘의 하루 허브] 카드 */
+.lobby-hub-card {
+  padding: 12px 13px !important;
+  margin-bottom: 10px !important;
+}
+.hub-sec {
+  padding-top: 9px;
+  margin-top: 9px;
+  border-top: 1px dashed var(--border);
+}
+.hub-sec:first-of-type {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: none;
+}
+.hub-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: var(--text);
+}
+.hub-ticket-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.hub-ticket-row .ticket-input {
+  padding: 6px 9px;
+  font-size: 0.92rem;
+}
+.gift-mini-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.gift-mini-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gift-mini-btn img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+html[data-theme="light"] .gift-mini-btn img { mix-blend-mode: multiply; }
+.gift-mini-btn.ready {
+  border: 2px solid var(--amber);
+  background: linear-gradient(135deg, #FFFDF7, var(--amber-soft));
+  animation: sparkleGlow 1.7s infinite;
+}
+.gift-mini-btn.claimed {
+  border-color: var(--leaf-border);
+  background: var(--leaf-soft);
+  color: var(--primary);
+  opacity: 0.85;
+}
+.gift-mini-btn:disabled:not(.claimed) {
+  opacity: 0.56;
+  cursor: default;
+}
+
+/* 슬림 할 일 & 고정 습관 1줄 행 */
+.compact-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.compact-row.status-O { background: var(--leaf-soft); border-color: var(--leaf-border); }
+.compact-row.status-T { background: var(--amber-soft); border-color: var(--amber); }
+.compact-row.done { opacity: 0.58; }
+.compact-row.done .row-title { text-decoration: line-through; }
+.compact-row .status-box {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+.compact-row .row-title {
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+.compact-cal-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: var(--blue-soft);
+  border-left: 3px solid var(--blue-text);
+  font-size: 0.85rem;
+}
+.compact-cal-row.allday {
+  background: var(--leaf-soft);
+  border-left-color: var(--primary);
+}
+.hub-floor-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+/* === END OF styles.css v24 === */
