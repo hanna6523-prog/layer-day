@@ -1648,5 +1648,330 @@ html[data-theme="dark"] .sp-mini-field {
   width: 34px !important;
   text-align: center;
 }
+/* ===== v30 최종: 심플 1줄 헤더 · 프레임 없는 날짜 바 · 여백 있는 방 배경 · 선물 배지 · 깔끔한 줄바꿈 ===== */
+
+/* 1. 심플 1줄 헤더 (제목+부제 좌측 / 통합 재화 칩 1개 + 달 버튼 우측) */
+.app-header.minimal-header {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 0 4px 10px !important;
+  margin-bottom: 6px !important;
+  border-bottom: 1px solid rgba(182, 158, 124, 0.22);
+}
+.app-header.minimal-header .brand-home-btn {
+  padding-left: 8px !important;
+}
+.app-header.minimal-header .brand h1 {
+  font-size: 1.38rem !important;
+  line-height: 1.15;
+}
+.app-header.minimal-header .brand p {
+  font-size: 0.78rem !important;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+.header-right-clean {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.unified-reward-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(47, 41, 35, 0.05);
+}
+.unified-reward-pill .u-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.unified-reward-pill .u-dot {
+  opacity: 0.32;
+  font-weight: 400;
+}
+.unified-reward-pill img {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+}
+html[data-theme="light"] .unified-reward-pill img { mix-blend-mode: multiply; }
+.theme-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.92rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 2. 프레임 없는 여유로운 날짜 줄 */
+.date-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px 10px;
+  margin-bottom: 2px;
+  flex-wrap: wrap;
+}
+.date-strip-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.date-arrow-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.25rem;
+  font-weight: 800;
+  cursor: pointer;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.date-arrow-btn:active { background: var(--surface-soft); }
+.date-label-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 9px;
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: var(--text);
+  cursor: pointer;
+}
+.date-label-btn:active { background: var(--surface-soft); }
+.date-native-overlay {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.date-wx-bare {
+  border: none;
+  background: transparent;
+  padding: 3px 5px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 1.05rem;
+}
+.date-wx-bare img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+html[data-theme="light"] .date-wx-bare img { mix-blend-mode: multiply; }
+.date-strip-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.soft-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.soft-pill-btn.active {
+  background: var(--primary-btn);
+  border-color: var(--primary-btn);
+  color: #fff;
+}
+.soft-pill-btn.warm {
+  background: var(--amber-soft);
+  border-color: rgba(196, 138, 61, 0.35);
+  color: var(--amber-text);
+}
+
+/* 3. 방 배경 히어로: 위쪽 그림 감상 여백 + 1줄 슬림 말풍선 + 반투명 유리 카드 */
+.room-atmos-hero {
+  padding: 12px 10px 12px !important;
+  border-radius: 22px !important;
+  border: 1px solid rgba(182, 158, 124, 0.34) !important;
+}
+.room-atmos-bg img {
+  opacity: 0.94 !important;
+  object-position: center top !important;
+}
+.room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 249, 243, 0.02) 0%,
+    rgba(252, 249, 243, 0.08) 40%,
+    rgba(252, 249, 243, 0.48) 100%
+  ) !important;
+}
+html[data-theme="dark"] .room-atmos-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 19, 16, 0.14) 0%,
+    rgba(22, 19, 16, 0.36) 45%,
+    rgba(22, 19, 16, 0.74) 100%
+  ) !important;
+}
+.room-scenic-gap {
+  height: 46px;
+}
+
+/* 1줄 슬림 층층이 말풍선 */
+.cheung-float-row.slim-cheung {
+  padding-left: 84px !important;
+  min-height: 52px !important;
+  margin: 2px 0 6px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+.cheung-float-row.slim-cheung .cheung-floater {
+  width: 96px !important;
+  height: 96px !important;
+  left: -4px !important;
+  margin-top: -48px !important;
+}
+.cheung-float-row.slim-cheung .cheung-speech {
+  padding: 8px 11px !important;
+  border-radius: 14px !important;
+  background: rgba(255, 253, 248, 0.78) !important;
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+html[data-theme="dark"] .cheung-float-row.slim-cheung .cheung-speech {
+  background: rgba(34, 29, 24, 0.78) !important;
+  border-color: rgba(255, 248, 235, 0.2) !important;
+}
+.cheung-slim-msg {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+}
+.cheung-slim-next {
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: var(--amber-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 반투명 유리 카드 (글씨는 또렷하고 방 배경은 은은히 비침) */
+.room-atmos-content > .card {
+  background: rgba(255, 253, 249, 0.74) !important;
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  border: 1.5px solid rgba(255, 255, 255, 0.78) !important;
+  box-shadow: 0 6px 20px rgba(47, 41, 35, 0.10) !important;
+}
+html[data-theme="dark"] .room-atmos-content > .card {
+  background: rgba(28, 24, 20, 0.72) !important;
+  border-color: rgba(255, 248, 235, 0.18) !important;
+}
+.room-atmos-content .compact-row:not(.status-O):not(.status-T),
+.room-atmos-content .todo-row,
+.room-atmos-content .routine-row:not(.status-O):not(.status-T),
+.room-atmos-content .mailbox-card,
+.room-atmos-content .choice-card:not(.selected),
+.room-atmos-content .study-plan-card,
+.room-atmos-content .milestone-row,
+.room-atmos-content .empty,
+.room-atmos-content .tag-btn:not(.selected),
+.room-atmos-content .chip:not(.active),
+.room-atmos-content .input,
+.room-atmos-content .ticket-input,
+.room-atmos-content .expand-toggle-btn {
+  background: rgba(255, 253, 249, 0.68) !important;
+  border-color: rgba(138, 106, 62, 0.24) !important;
+}
+html[data-theme="dark"] .room-atmos-content .compact-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .todo-row,
+html[data-theme="dark"] .room-atmos-content .routine-row:not(.status-O):not(.status-T),
+html[data-theme="dark"] .room-atmos-content .mailbox-card,
+html[data-theme="dark"] .room-atmos-content .choice-card:not(.selected),
+html[data-theme="dark"] .room-atmos-content .study-plan-card,
+html[data-theme="dark"] .room-atmos-content .empty,
+html[data-theme="dark"] .room-atmos-content .tag-btn:not(.selected),
+html[data-theme="dark"] .room-atmos-content .chip:not(.active),
+html[data-theme="dark"] .room-atmos-content .input,
+html[data-theme="dark"] .room-atmos-content .ticket-input {
+  background: rgba(38, 33, 28, 0.70) !important;
+}
+
+/* 4. 제목 옆 미니 선물 배지 & 설정 상단 계정/언어 바 */
+.gift-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(196, 138, 61, 0.45);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.gift-pill-btn.all-done {
+  background: var(--leaf-soft);
+  border-color: var(--leaf-border);
+  color: var(--primary);
+}
+.settings-account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+/* 5. 옥상/방 빈 공간 안내 문구 자연스러운 줄바꿈 */
+.empty-room-cue {
+  word-break: keep-all !important;
+  line-height: 1.38;
+}
 /* === END OF styles.css v30 === */
 
