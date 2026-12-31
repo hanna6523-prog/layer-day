@@ -1,17 +1,17 @@
 import {
   BEDTIME_STANDARDS, BODY_FATIGUE_PARTS, BODY_RECOVERY_CHIPS, CHORE_CATS,
-  COZY_REST_MESSAGES, DECLUTTER_ZONES, EXPENSE_MOODS, FLOOR_MAP, FLOOR_ORDER,
-  HOBBY_CAFE_DRINKS, HOBBY_LIST, HOUSE_STAGES, KID_HAVRUTA_CHIPS, KID_PILLARS,
-  MEAL_RECOMMENDATIONS, MEAL_TAGS, MICRO_WORKOUTS, READING_GENRES,
-  REFLECTION_CATS, SELF_REFLECTION_PROMPTS, SLOW_THINKING_CHIPS, STUDY_FIELDS,
-  TICKET_SUGGESTIONS, WISDOM_QUOTES, assetUrl, floorLabel, itemObj, weatherObj
+  DECLUTTER_ZONES, EXPENSE_MOODS, FLOOR_MAP, FLOOR_ORDER, HOBBY_CAFE_DRINKS,
+  HOBBY_LIST, KID_HAVRUTA_CHIPS, KID_PILLARS, MEAL_RECOMMENDATIONS, MEAL_TAGS,
+  MICRO_WORKOUTS, READING_GENRES, REFLECTION_CATS, SELF_REFLECTION_PROMPTS,
+  SLOW_THINKING_CHIPS, STUDY_FIELDS, TICKET_SUGGESTIONS, WISDOM_QUOTES,
+  assetUrl, floorLabel, itemObj, weatherObj
 } from './config.js';
 import { getCachedEvents, hasGcalToken } from './gcal.js';
 import {
   analyzeDailyMeals, calcDDay, displayFloorNum, displayRoomCode,
   ensureDefaultRoutines, ensureDevotionRoutines, esc, getAllExpenseCats,
-  getDayRec, getHealthAxesStatus, getHouseStage, getLocalDateStr, getStageInfo,
-  getYM, isFloorEnabled, store
+  getDayRec, getHealthAxesStatus, getLocalDateStr, getStageProgress, getYM,
+  isDecorUnlocked, isFloorEnabled, store
 } from './store.js';
 import { renderDecorView } from './decor.js';
 
@@ -23,10 +23,10 @@ const MASCOTS_4 = [
 ];
 
 const LOBBY_GUIDES = [
-  { file: 'mascot_cheung_wink.png', msg: '잠깐 쉬고, 걱정을 비우고, 오늘 1가지만 세워도 충분해요!' },
-  { file: 'mascot_cheung_cheer.png', msg: '바닥 화분을 톡 누르면 물방울이 날아가며 쑥쑥 자라요!' },
-  { file: 'mascot_cheung_elev.png', msg: '기록이 쌓이면 옥상 텃밭부터 새 방들이 하나씩 열려요!' },
-  { file: 'mascot_cheung_letter.png', msg: '우편함에서 오늘의 4줄 엽서와 나만의 시상식을 볼 수 있어요!' }
+  { file: 'mascot_cheung_wink.png', msg: '오늘 한마디를 적거나 기록을 남겨 1·2·3단계 선물을 열어봐!' },
+  { file: 'mascot_cheung_cheer.png', msg: '고정 습관 옆 층 버튼을 누르면 그 방으로 바로 이동해!' },
+  { file: 'mascot_cheung_elev.png', msg: '하단 [층 이동]을 누르면 열려 있는 방으로 편하게 이동할 수 있어!' },
+  { file: 'mascot_cheung_letter.png', msg: '새 기록이 쌓이면 [우편함]에 N 알림이 떠! 주간·월간 요약을 확인해 봐!' }
 ];
 
 const roomTagHtml = (fid, suffix) => `<span class="room-code-pill">${displayRoomCode(fid, suffix)}</span>`;
@@ -75,7 +75,7 @@ function floatingCheungHtml(ctx, floorId) {
         { file: f.mascot || MASCOTS_4[0], msg: f.mascotMsg || f.tipKo },
         { file: MASCOTS_4[1], msg: `오늘 딱 한 가지: ${f.actKo}` },
         { file: MASCOTS_4[2], msg: `체크하면 받는 선물: ${f.rewKo}` },
-        { file: MASCOTS_4[3], msg: floorId === 'RF' ? '씨앗이나 물을 끌어 화분 안에 쏙 넣어 키워봐!' : '위 [🛋️ 꾸미기]로 내 방을 자유롭게 꾸며봐!' }
+        { file: MASCOTS_4[3], msg: floorId === 'RF' ? '씨앗이나 물을 끌어 화분 안에 쏙 넣어 키워봐!' : '위 [🛋️ 꾸미기]로 나만의 방을 꾸며봐!' }
       ];
   const idx = (ctx.mascotTipIdx || 0) % slides.length;
   const cur = slides[idx];
@@ -92,7 +92,7 @@ function floatingCheungHtml(ctx, floorId) {
 
   return `
     <div class="cheung-float-widget" id="cheungFloatWidget" style="left:${px}px;top:${py}px;">
-      <button class="cheung-drag-btn" id="cheungDragBtn" type="button" title="끌어서 이동 · 톡 눌러 안내 보기">
+      <button class="cheung-drag-btn" id="cheungDragBtn" type="button" title="끌어서 자유 이동 · 톡 눌러 안내 보기">
         <img src="${assetUrl(cur.file)}" alt="층층이" draggable="false"
              onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./assets/${cur.file}';}else{this.style.display='none';this.nextElementSibling.style.display='inline';}" />
         <span class="mascot-fb">${f.icon}</span>
@@ -101,7 +101,7 @@ function floatingCheungHtml(ctx, floorId) {
       ${ctx.mascotOpen ? `
         <div class="cheung-pop-bubble ${openSide}">
           <div class="cheung-pop-head">
-            <span>✨ ${floorId === '1F' ? '내 집 안내' : `${dNum} 안내`} (${idx + 1}/${slides.length})</span>
+            <span>✨ ${floorId === '1F' ? '로비 안내' : `${dNum} 안내`} (${idx + 1}/${slides.length})</span>
             <button class="cheung-pop-close" data-close-mascot="1" type="button" aria-label="안내 닫기">✕</button>
           </div>
           <div class="cheung-pop-msg" data-mascot-next="1">${esc(cur.msg)}</div>
@@ -151,7 +151,7 @@ function roomFloorBarHtml(ctx, floorId) {
   const f = FLOOR_MAP[floorId] || FLOOR_MAP['1F'];
   const lbl = floorLabel(floorId, ctx.lang, store.config.devotionOn);
   const dNum = displayFloorNum(floorId);
-  const canDecor = floorId !== 'RF' && getHouseStage() >= 1;
+  const canDecor = floorId !== 'RF' && isDecorUnlocked();
   return `
     <div class="room-floor-bar">
       <div class="floor-badge">
@@ -162,7 +162,7 @@ function roomFloorBarHtml(ctx, floorId) {
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
         ${canDecor ? `<button class="btn btn-primary btn-sm" data-quick-decor="${floorId}" type="button">🛋️ 꾸미기</button>` : ''}
-        <button class="btn btn-soft btn-sm" data-back-lobby="1" type="button">🏠 내 집</button>
+        <button class="btn btn-soft btn-sm" data-back-lobby="1" type="button">🏠 로비</button>
         <button class="btn btn-soft btn-sm elev-nav-btn" data-open-elev="1" type="button" title="층 이동 엘리베이터">
           <img src="${assetUrl('nav_elev.png')}" alt="층 이동" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
           <span style="display:none;font-size:1.35rem;">🛗</span>
@@ -339,9 +339,10 @@ function fullTowerHtml(ctx, dateStr) {
   const enabled = FLOOR_ORDER.filter((id) => id !== 'RF' && isFloorEnabled(id));
   const rf = store.decor.rooftop || { water: 0, birdVisits: 0, plots: [] };
   const plantedCnt = (rf.plots || []).filter(Boolean).length;
+  const hasRoof = isFloorEnabled('RF');
 
   const isLit = (fid) => Object.entries(rec.checks).some(([rid, v]) => (v === 'O' || v === 'T') && store.routines.find((r) => r.id === rid)?.floorId === fid)
-    || (fid === '1F' && (Boolean(rec.wordOfDay) || (rec.pauseCount || 0) > 0 || (rec.clearedWorries || []).length > 0 || (rec.todos || []).some((t) => t.done)))
+    || (fid === '1F' && (Boolean(rec.wordOfDay) || (rec.todos || []).some((t) => t.done)))
     || (fid === '2F' && (Boolean(rec.gratitude) || Boolean(rec.bookQuote) || (rec.thoughtAnswers || []).length > 0))
     || (fid === '3F' && ((rec.walkTier || 0) > 0 || (rec.microWorkouts || []).length > 0 || (rec.meals || []).length > 0 || (rec.bodyRecovery?.actions || []).length > 0))
     || (fid === '4F' && ((rec.choresDone || []).length > 0 || (rec.declutterZones || []).length > 0))
@@ -373,7 +374,7 @@ function fullTowerHtml(ctx, dateStr) {
         <div class="ft-mini-props">
           ${miniItems.map((it) => `<img src="${assetUrl(it.file)}" alt="" loading="lazy" onerror="this.style.display='none';" />`).join('')}
         </div>
-        <button class="mt-plus-btn" data-quick-decor="${fid}" type="button" title="이 층 꾸미기">+</button>
+        ${isDecorUnlocked() ? `<button class="mt-plus-btn" data-quick-decor="${fid}" type="button" title="이 층 꾸미기">+</button>` : ''}
       </div>`;
   }).join('');
 
@@ -393,17 +394,18 @@ function fullTowerHtml(ctx, dateStr) {
     <section class="card tower-card">
       <div class="tower-outer-frame">
         <div class="tower-house-wrap">
-          <div class="tower-roof-cap" data-go-floor="RF">
-            <img src="${assetUrl('tower_slice_roof.png')}" alt="옥상 텃밭"
-                 onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${assetUrl('room_rf_rooftop.png')}';}else if(s===1){this.dataset.fb='2';this.src='${assetUrl('roof_bg.png')}';}" />
-            <span class="tower-roof-cap-label">
-              <img src="${assetUrl('badge_sunflower.png')}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-              <span style="display:none;">🌻</span>
-              <span>RF 옥상 텃밭 · 화분 ${plantedCnt}/5 · 새 ${rf.birdVisits || 0}</span>
-            </span>
-          </div>
+          ${hasRoof ? `
+            <div class="tower-roof-cap" data-go-floor="RF">
+              <img src="${assetUrl('tower_slice_roof.png')}" alt="옥상 텃밭"
+                   onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${assetUrl('room_rf_rooftop.png')}';}else if(s===1){this.dataset.fb='2';this.src='${assetUrl('roof_bg.png')}';}" />
+              <span class="tower-roof-cap-label">
+                <img src="${assetUrl('badge_sunflower.png')}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+                <span style="display:none;">🌻</span>
+                <span>RF 옥상 텃밭 · 화분 ${plantedCnt}/5 · 새 ${rf.birdVisits || 0}</span>
+              </span>
+            </div>` : ''}
 
-          <div class="full-tower-body">
+          <div class="full-tower-body" ${hasRoof ? '' : 'style="border-radius:18px;"'}>
             <div class="full-tower-floors">${rowsHtml}</div>
             <div class="ft-shaft">${railBtns}</div>
           </div>
@@ -417,130 +419,11 @@ function fullTowerHtml(ctx, dateStr) {
     </section>`;
 }
 
-function renderSoloHouseStage(ctx, dateStr, stageNum) {
-  const rec = getDayRec(dateStr);
-  const d = store.decor;
-  const stInfo = getStageInfo(stageNum);
-  const dust = Array.isArray(d.dustTiles) && d.dustTiles.length === 9
-    ? d.dustTiles
-    : [false, false, false, false, false, false, false, false, false];
-  const wipedCnt = dust.filter(Boolean).length;
-  const potW = Math.max(0, Math.min(3, Number(d.soloPot?.water || 0)));
-  const potEmo = potW === 0 ? '🌱' : potW === 1 ? '🌿' : potW === 2 ? '🪴' : '🌸';
-  const potPct = Math.round((potW / 3) * 100);
-  const mailUnread = hasUnreadMail(dateStr);
-
-  const nextStage = HOUSE_STAGES[Math.min(4, stageNum + 1)];
-  let progPct = 100;
-  let progTxt = '모든 방 완성!';
-  if (stageNum === 0) {
-    progPct = Math.round((wipedCnt / 9) * 100);
-    progTxt = `먼지 닦기 ${wipedCnt}/9칸`;
-  } else if (stageNum < 4) {
-    const need = nextStage.needActions || 10;
-    const cur = Math.min(need, d.stageActions || 0);
-    progPct = Math.round((cur / need) * 100);
-    progTxt = `다음 방 열기 ${cur}/${need}회`;
-  }
-
-  const unlockedRooms = FLOOR_ORDER.filter((fid) => fid !== '1F' && isFloorEnabled(fid));
-
-  return `
-    <section class="card solo-house-card">
-      <div class="solo-stage-head">
-        <div>
-          <span class="pill pill-accent" style="font-size:0.74rem;">🏠 ${esc(stInfo.short)}</span>
-          <div class="row-sub" style="margin-top:3px;font-size:0.78rem;">${esc(stInfo.nextTip)}</div>
-        </div>
-        <span class="pill pill-amber" style="font-size:0.74rem;">${esc(progTxt)}</span>
-      </div>
-      <div class="bar-track" style="margin:5px 0 9px;height:8px;"><div class="bar-fill" style="width:${progPct}%;"></div></div>
-
-      <div class="solo-room-stage" id="soloRoomStage">
-        <img class="solo-stage-bg" src="${assetUrl('room_1f_lobby.png')}" alt="우리 집 작은 방"
-             onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${assetUrl('room_bg_wide.png')}';}" />
-        <div class="solo-stage-scrim"></div>
-
-        <button class="solo-mailbox-btn ${mailUnread ? 'has-mail' : ''}" data-open-report="postcard" type="button" title="우편함·4줄 엽서·시상식 열기">
-          <svg viewBox="0 0 44 44" width="32" height="32" fill="none" aria-hidden="true">
-            <rect x="4" y="10" width="36" height="24" rx="6" fill="#FFF8EA" stroke="#4A403A" stroke-width="2.6"/>
-            <path d="M6 13L22 24L38 13" stroke="#4A403A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="22" cy="24" r="4.5" fill="#D95D67" stroke="#4A403A" stroke-width="1.6"/>
-          </svg>
-          <span>우편함${mailUnread ? ' N' : ''}</span>
-        </button>
-
-        <div class="solo-warmth-badge" title="멈춤·비움으로 쌓인 집의 온기">
-          <span>🕯️ 집 온기 <b>${d.warmth || 0}</b></span>
-        </div>
-
-        <button class="solo-pot-btn ${potW >= 3 ? 'ready' : ''}" data-solo-water="1" type="button" title="톡 눌러 물 주기 또는 꽃 수확하기">
-          <span class="solo-pot-emo">${potEmo}</span>
-          <span class="solo-pot-bar"><span style="width:${potPct}%;"></span></span>
-          <span class="solo-pot-lbl">${potW >= 3 ? '✨ 꽃 수확!' : `💧 물 ${potW}/3`}</span>
-        </button>
-      </div>
-
-      <div class="solo-trio-grid">
-        <button class="solo-action-btn pause" data-solo-pause="1" type="button">
-          <span class="sa-ico">🕯️</span>
-          <b>멈춤</b>
-          <em>10초 숨 고르기</em>
-        </button>
-        <button class="solo-action-btn clear" data-solo-clear="1" type="button">
-          <span class="sa-ico">✈️</span>
-          <b>비움</b>
-          <em>걱정 날려 보내기</em>
-        </button>
-        <button class="solo-action-btn build" data-solo-build="1" type="button">
-          <span class="sa-ico">✏️</span>
-          <b>세움</b>
-          <em>오늘 1가지 · 1문장</em>
-        </button>
-      </div>
-
-      ${(rec.wordOfDay || rec.bookQuote || rec.clearedWorries?.length || rec.pauseCount > 0) ? `
-        <div class="solo-today-strip">
-          ${rec.pauseCount > 0 ? `<span class="pill pill-amber">🕯️ 쉬기 ${rec.pauseCount}회</span>` : ''}
-          ${rec.clearedWorries?.length ? `<span class="pill pill-blue">✈️ 비움 ${rec.clearedWorries.length}건</span>` : ''}
-          ${rec.wordOfDay ? `<span class="pill pill-accent">✨ ${esc(rec.wordOfDay)}</span>` : ''}
-          ${rec.bookQuote ? `<span class="pill">📖 “${esc(rec.bookQuote.slice(0, 18))}${rec.bookQuote.length > 18 ? '…' : ''}”</span>` : ''}
-        </div>` : ''}
-
-      ${stageNum === 0 ? `
-        <div class="dust-box">
-          <div class="dust-box-head">
-            <span>🧹 방 안 먼지 닦고 마당 열기 (<b>${wipedCnt}/9</b>)</span>
-            <span class="row-sub" style="margin:0;font-size:0.74rem;">톡톡 눌러 닦아보세요!</span>
-          </div>
-          <div class="dust-grid">
-            ${dust.map((done, idx) => `
-              <button class="dust-tile ${done ? 'wiped' : ''}" data-wipe-dust="${idx}" type="button" ${done ? 'disabled' : ''}>
-                ${done ? '✨' : '☁️'}
-              </button>`).join('')}
-          </div>
-        </div>` : ''}
-
-      ${unlockedRooms.length ? `
-        <div class="unlocked-rooms-bar">
-          <span class="ur-lbl">🚪 열린 방 바로 가기</span>
-          <div class="chip-bar" style="padding-bottom:0;">
-            ${unlockedRooms.map((fid) => {
-              const f = FLOOR_MAP[fid];
-              const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
-              return `<button class="chip" data-go-floor="${fid}" type="button">${f.icon} ${displayFloorNum(fid)} ${esc(lbl.name)}</button>`;
-            }).join('')}
-          </div>
-        </div>` : ''}
-    </section>`;
-}
-
-// ===== 1F 내 집 로비 =====
+// ===== 1F 오늘 로비 =====
 function renderLobby(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const axes = getHealthAxesStatus(dateStr);
   const d = store.decor;
-  const stageNum = getHouseStage();
   const gcalEvents = ctx.gcalEvents !== null ? ctx.gcalEvents : getCachedEvents(dateStr);
   const gcalConnected = store.config.gcalEnabled && hasGcalToken();
   const gcalNeedReconnect = store.config.gcalEnabled && !hasGcalToken();
@@ -548,24 +431,7 @@ function renderLobby(ctx, dateStr) {
   const mailUnread = hasUnreadMail(dateStr);
   const hubOpen = Boolean(ctx.lobbyHubOpen);
   const hasWord = Boolean((rec.wordOfDay || '').trim());
-
-  if (store.config.cozyMode) {
-    const msgIdx = (Number(dateStr.replace(/-/g, '')) || 0) % COZY_REST_MESSAGES.length;
-    return `
-      ${dateStripHtml(dateStr, true)}
-      <section class="card cozy-rest-card">
-        <div style="font-size:2.3rem;margin-bottom:4px;">🛋️🕯️</div>
-        <h2 style="margin:0 0 6px;font-size:1.12rem;">오늘은 편하게 쉬어가는 날이에요</h2>
-        <p class="row-sub" style="margin:0 0 12px;font-size:0.88rem;line-height:1.5;">${esc(COZY_REST_MESSAGES[msgIdx])}</p>
-        <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
-          <button class="btn btn-primary btn-sm" data-solo-pause="1" type="button">🕯️ 10초 숨 고르기</button>
-          <button class="btn btn-soft btn-sm" data-solo-clear="1" type="button">✈️ 걱정 비우기</button>
-          <button class="btn btn-soft btn-sm" data-open-report="postcard" type="button">💌 오늘 엽서 보기</button>
-        </div>
-        <button class="btn btn-soft btn-sm" data-toggle-cozy="1" type="button">일상 화면으로 돌아가기</button>
-      </section>
-      ${wisdomCardHtml(ctx, '1F')}`;
-  }
+  const stProg = getStageProgress();
 
   const boxes = [
     { tier: 1, ok: hasWord || axes.count >= 1 },
@@ -584,7 +450,7 @@ function renderLobby(ctx, dateStr) {
     ? `🎁 선물 받기 (${readyBoxCnt})`
     : `🎁 선물 ${claimedCnt}/3`;
 
-  const lobbyHubCard = stageNum >= 1 ? `
+  const lobbyHubCard = `
     <section class="card lobby-hub-card">
       <div class="card-head" style="margin-bottom:${hubOpen ? '7px' : '0'};">
         <div class="card-title">
@@ -617,10 +483,10 @@ function renderLobby(ctx, dateStr) {
             <span>📅 일정 · 할 일${gcalEvents.length ? ` (${gcalEvents.length})` : ''}</span>
             <div style="display:flex;gap:4px;">
               ${gcalConnected
-                ? `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.75rem;" data-gcal-refresh="1" type="button">↻ 일정 새로고침</button>`
+                ? `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.75rem;" data-gcal-refresh="1" type="button">↻ 일정</button>`
                 : (gcalNeedReconnect
-                  ? `<button class="btn btn-primary btn-sm" style="padding:3px 8px;font-size:0.75rem;" data-gcal-refresh="1" type="button">↻ 일정 다시 연결</button>`
-                  : `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.75rem;" data-gcal-connect="1" type="button">📅 캘린더 연결</button>`)}
+                  ? `<button class="btn btn-primary btn-sm" style="padding:3px 8px;font-size:0.75rem;" data-gcal-refresh="1" type="button">↻ 다시 연결</button>`
+                  : `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.75rem;" data-gcal-connect="1" type="button">📅 캘린더</button>`)}
               ${gcalEvents.length ? `<button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.75rem;" data-toggle-cal-blur="1" type="button">${ctx.calBlur ? '보이기' : '가리기'}</button>` : ''}
             </div>
           </div>
@@ -685,33 +551,44 @@ function renderLobby(ctx, dateStr) {
           ${moreBtnHtml(ctx, 'lobby_pinned', pinned.length, 3)}
         </div>
       ` : ''}
-    </section>` : '';
+    </section>`;
 
-  const towerSection = stageNum >= 3 ? `
-    <div class="tower-collapse-wrap">
-      <button class="tower-toggle-bar" data-toggle-lobby-tower="1" type="button">
-        <span>🏠 우리 집 전체 층 한눈에 보기</span>
-        <span style="font-size:0.8rem;color:var(--primary);font-weight:900;">${ctx.lobbyTowerOpen ? '▲ 접기' : '▼ 펼치기'}</span>
-      </button>
-      ${ctx.lobbyTowerOpen ? fullTowerHtml(ctx, dateStr) : ''}
+  const stageBannerHtml = stProg.remain > 0 ? `
+    <div class="stage-mini-banner">
+      <span>🏠 <b>${esc(stProg.info.short)}</b> · 불 켜진 날 <b>${stProg.remain}일</b> 더 쌓이면 <b>${esc(stProg.nextReward)}</b>이 열려요</span>
+      <button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.74rem;" data-open-settings-floors="1" type="button">방 관리</button>
     </div>` : '';
 
   return `
     ${dateStripHtml(dateStr, true)}
     ${mailUnread ? `
       <div class="mail-alert-bar">
-        <span>💌 우편함에 오늘 엽서와 나만의 시상식이 기다려요!</span>
-        <button class="btn btn-primary btn-sm sparkle-btn" data-open-report="postcard" type="button">열어보기</button>
+        <span>💌 우편함에 확인할 요약 편지가 도착했어요!</span>
+        <button class="btn btn-primary btn-sm sparkle-btn" data-open-report="7" type="button">열어보기</button>
       </div>` : ''}
 
-    ${renderSoloHouseStage(ctx, dateStr, stageNum)}
-    ${lobbyHubCard}
-    ${towerSection}
+    <section class="room-atmos-hero">
+      ${roomBgLayerHtml('1F', false)}
+      <div class="room-atmos-content">
+        ${lobbyHubCard}
+      </div>
+    </section>
+
+    ${stageBannerHtml}
+
+    <div class="tower-collapse-wrap">
+      <button class="tower-toggle-bar" data-toggle-lobby-tower="1" type="button">
+        <span>🏠 우리 집 전체 층 보기 (${FLOOR_ORDER.filter(isFloorEnabled).length}곳 열림)</span>
+        <span style="font-size:0.8rem;color:var(--primary);font-weight:900;">${ctx.lobbyTowerOpen ? '▲ 접기' : '▼ 펼치기'}</span>
+      </button>
+      ${ctx.lobbyTowerOpen ? fullTowerHtml(ctx, dateStr) : ''}
+    </div>
+
     ${wisdomCardHtml(ctx, '1F')}
   `;
 }
 
-// ===== 2F 마음방 (201호 마음 기록 → 바로 아래 마음·독서 습관 → 말씀·기도 → 독서 서재) =====
+// ===== 2F 마음방 (201호 마음 기록 → 바로 아래 습관 → 말씀·순간 기도 → 책장) =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -747,7 +624,7 @@ function renderMindFloor(ctx, dateStr) {
         <img class="mailbox-img" src="${assetUrl(todayMail.length ? 'mailbox_open.png' : 'mailbox_closed.png')}" alt="마음 편지함" onerror="this.style.display='none';" />
         <div class="row-main">
           <div style="font-weight:900;font-size:0.9rem;">💌 마음 편지함</div>
-          <div class="row-sub" style="margin:2px 0 6px;">기분 스티커 하나 붙여 마음을 가볍게 넣어두세요.</div>
+          <div class="row-sub" style="margin:2px 0 6px;">기분 스티커 하나 붙여 마음을 가볍게 비워두세요.</div>
           <button class="btn btn-primary btn-sm" data-open-mailbox="1" type="button">✉️ 편지 넣기</button>
         </div>
       </div>
@@ -858,7 +735,7 @@ function renderMindFloor(ctx, dateStr) {
   `;
 }
 
-// ===== 3F 건강방 (301호 움직임 / 302호 식단 / 303호 몸 돌보기·컨디션) =====
+// ===== 3F 건강방 (301호 움직임 / 302호 식단 / 303호 몸 돌보기) =====
 function renderHealthFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const doneMicros = new Set(rec.microWorkouts || []);
@@ -972,7 +849,7 @@ function renderHealthFloor(ctx, dateStr) {
           return `<button class="tag-btn ${on ? 'selected' : ''}" data-toggle-body-part="${esc(pt)}" type="button">${esc(pt)}${on ? ' ✓' : ''}</button>`;
         }).join('')}
       </div>
-      <div style="font-size:0.78rem;font-weight:800;color:var(--text-muted);margin-bottom:4px;">오늘 해 준 몸 풀기 (누르면 물방울이 쌓여요)</div>
+      <div style="font-size:0.78rem;font-weight:800;color:var(--text-muted);margin-bottom:4px;">오늘 해 준 몸 풀기</div>
       <div class="tag-pick" style="margin-bottom:8px;">
         ${BODY_RECOVERY_CHIPS.map((ch) => {
           const on = brActs.has(ch.id);
