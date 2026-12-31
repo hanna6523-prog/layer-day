@@ -1,6 +1,6 @@
 export const LANG_KEY = 'layer_day_lang';
 export const ASSET_BASE = './assets/items/';
-export const IMG_VER = '37';
+export const IMG_VER = '39';
 export const assetUrl = (file) => (file ? `${ASSET_BASE}${file}?v=${IMG_VER}` : '');
 
 export function detectLang() {
@@ -14,64 +14,37 @@ export function setLangPref(code) {
   return v;
 }
 
-export const APP_MODES = [
-  { id: 'family', ko: '우리 가족용', desc: '모든 기능 무료 · 0단계부터 시작하거나 언제든 전체 방 열기' },
-  { id: 'public', ko: '체험·공개용', desc: '0단계부터 차근차근 집 넓히기 · 플러스 미리보기 표시' }
-];
-
 export const HOUSE_STAGES = [
   {
-    stage: 0,
-    ko: '작은 방 1칸',
-    short: '0단계 · 작은 방',
-    desc: '잠깐 쉬기·걱정 비우기·오늘 1가지와 화분 1개로 가볍게 시작해요.',
-    unlockFloors: ['1F'],
-    needTiles: 9,
-    needActions: 0,
-    nextTip: '방 안 먼지 9칸을 닦으면 옥상 텃밭과 방 꾸미기가 열려요!'
-  },
-  {
     stage: 1,
-    ko: '옥상 텃밭 & 꾸미기',
-    short: '1단계 · 옥상 텃밭',
-    desc: '옥상 5칸 화분에서 꽃·채소를 키우고 방을 내 마음대로 꾸며요.',
-    unlockFloors: ['1F', 'RF'],
-    needActions: 6,
-    nextTip: '쉬기·비우기·세우기를 6번 쌓으면 마음방과 밤 쉼터가 열려요!'
+    ko: '1단계 · 하루·마음·쉼',
+    short: '1단계',
+    desc: '로비·마음방·밤 쉼터 3곳으로 가볍게 시작해요.',
+    unlockFloors: ['1F', '2F', 'B1'],
+    needDays: 0,
+    nextNeed: 2,
+    nextReward: '옥상 텃밭 · 꾸미기 · 건강방 · 살림방'
   },
   {
     stage: 2,
-    ko: '마음방 & 밤 쉼터',
-    short: '2단계 · 마음·밤',
-    desc: '감사·책장·편지함과 잠들기 전 밤 쉼터가 새로 생겨요.',
-    unlockFloors: ['1F', 'RF', '2F', 'B1'],
-    needActions: 12,
-    nextTip: '12번 기록이 쌓이면 건강방·살림방과 우리 집 전체 보기가 열려요!'
+    ko: '2단계 · 텃밭·건강·살림',
+    short: '2단계',
+    desc: '옥상 텃밭·방 꾸미기·건강방·살림방이 열렸어요.',
+    unlockFloors: ['1F', '2F', 'B1', 'RF', '3F', '4F'],
+    needDays: 2,
+    nextNeed: 4,
+    nextReward: '공부방 · 알뜰방 · 취미방 · 아이방'
   },
   {
     stage: 3,
-    ko: '건강방 & 살림방',
-    short: '3단계 · 건강·살림',
-    desc: '몸 돌보기(303호)·식단·살림방과 우리 집 전체 층 보기가 열려요.',
-    unlockFloors: ['1F', 'RF', '2F', 'B1', '3F', '4F'],
-    needActions: 20,
-    nextTip: '20번 쌓이면 공부·알뜰·취미·아이방까지 우리 집이 모두 완성돼요!'
-  },
-  {
-    stage: 4,
-    ko: '모든 방 완성',
-    short: '4단계 · 우리 집 완성',
-    desc: '공부·알뜰·취미·아이방까지 층층일기의 모든 방이 열려 있어요.',
+    ko: '3단계 · 우리 집 완성',
+    short: '3단계',
+    desc: '공부·알뜰·취미·아이방까지 모든 방이 열려 있어요.',
     unlockFloors: ['RF', '8F', '5F', '7F', '9F', '4F', '3F', '2F', '1F', 'B1'],
-    needActions: 20,
-    nextTip: '우리 집 모든 방이 완성되었어요! 안 쓰는 방은 설정에서 끄고 켤 수 있어요.'
+    needDays: 4,
+    nextNeed: 4,
+    nextReward: ''
   }
-];
-
-export const COZY_REST_MESSAGES = [
-  '오늘은 아무것도 안 해도 괜찮은 날이에요. 따뜻한 불빛 아래서 푹 쉬어요.',
-  '잠깐 멈춰 쉬는 것도 내일을 위한 소중한 시간이에요.',
-  '어깨에 힘을 툭 빼고, 따뜻한 물이나 차 한 잔 천천히 마셔봐요.'
 ];
 
 export const BODY_FATIGUE_PARTS = ['목', '어깨', '허리', '다리·발', '눈', '손목'];
@@ -82,65 +55,6 @@ export const BODY_RECOVERY_CHIPS = [
   { id: 'foot', icon: '🦶', ko: '족욕·발 주무르기' },
   { id: 'eye', icon: '👀', ko: '눈 감고 쉬기' },
   { id: 'posture', icon: '🪑', ko: '허리 펴고 앉기' }
-];
-
-export const AWARD_FRAMES = [
-  { id: 'burgundy', ko: '버건디 월계수', bg: '#F7EFE6', border: '#7A2838', accent: '#7A2838', sub: '#6A584F', plus: false },
-  { id: 'cream', ko: '크림 그림책', bg: '#FFFBF2', border: '#4A403A', accent: '#A66B36', sub: '#70635A', plus: false },
-  { id: 'matcha', ko: '초록 숲길', bg: '#EFF5EE', border: '#4A6B4F', accent: '#3F5A45', sub: '#586A5B', plus: true }
-];
-
-export const AWARD_ROUNDS = [
-  { id: 'r1', num: 1, title: '취향 · 문화상', ko: '재밌게 본 드라마·영화·노래·책' },
-  { id: 'r2', num: 2, title: '먹거리 · 소비상', ko: '맛있던 한 끼·잘 산 물건·아까웠던 소비' },
-  { id: 'r3', num: 3, title: '추억 · 장면상', ko: '좋았던 곳·기억에 남는 사진과 사람' },
-  { id: 'r4', num: 4, title: '멈춤·비움·세움상', ko: '가장 잘 쉰 날·비운 걱정·나를 세운 한 줄' }
-];
-
-export const QNA_40_LIST = [
-  { id: 'q01', round: 'r1', q: '가장 재미있게 본 드라마는?', award: true, autoFrom: 'hobby' },
-  { id: 'q02', round: 'r1', q: '가장 재미있게 본 영화는?', award: true, autoFrom: 'hobby' },
-  { id: 'q03', round: 'r1', q: '가장 많이 들었던 노래는?', award: true, autoFrom: 'hobby' },
-  { id: 'q04', round: 'r1', q: '가장 인상 깊었던 책은?', award: true, autoFrom: 'book' },
-  { id: 'q05', round: 'r1', q: '마음에 오래 남은 대사나 한 문장은?', autoFrom: 'bookQuote' },
-  { id: 'q06', round: 'r1', q: '새로 알게 되어 좋았던 취미나 놀이 활동은?', autoFrom: 'hobby' },
-  { id: 'q07', round: 'r1', q: '자주 찾아본 영상이나 채널이 있다면?' },
-  { id: 'q08', round: 'r1', q: '나를 웃게 해 준 재미있는 이야기는?' },
-  { id: 'q09', round: 'r1', q: '다시 보고 싶거나 다시 읽고 싶은 작품은?' },
-  { id: 'q10', round: 'r1', q: '요즘 내가 가장 좋아하는 색이나 분위기는?' },
-
-  { id: 'q11', round: 'r2', q: '가장 맛있게 먹었던 한 끼는?', award: true, autoFrom: 'meal' },
-  { id: 'q12', round: 'r2', q: '가장 비싸게 먹었던 한 끼는?', award: true, autoFrom: 'expense' },
-  { id: 'q13', round: 'r2', q: '가장 잘 산 물건은?', award: true, autoFrom: 'expenseGood' },
-  { id: 'q14', round: 'r2', q: '가장 돈이 아까웠던 소비는?', award: true, autoFrom: 'expenseMeh' },
-  { id: 'q15', round: 'r2', q: '자주 마셨던 최애 음료나 차는?', autoFrom: 'drink' },
-  { id: 'q16', round: 'r2', q: '집에서 만들어 먹어 뿌듯했던 음식은?', autoFrom: 'meal' },
-  { id: 'q17', round: 'r2', q: '버리거나 비워서 속이 시원했던 물건은?', autoFrom: 'declutter' },
-  { id: 'q18', round: 'r2', q: '누군가에게 받아서 참 고마웠던 선물은?' },
-  { id: 'q19', round: 'r2', q: '누군가에게 건네서 뿌듯했던 선물은?' },
-  { id: 'q20', round: 'r2', q: '돈 쓰지 않고도 참 행복했던 순간은?' },
-
-  { id: 'q21', round: 'r3', q: '가장 좋았던 여행지나 나들이 장소는?', award: true },
-  { id: 'q22', round: 'r3', q: '가장 기억에 남는 사진이나 장면은?', award: true },
-  { id: 'q23', round: 'r3', q: '가장 자주 머물렀던 편안한 공간은?' },
-  { id: 'q24', round: 'r3', q: '가장 고마웠던 사람은 누구인가요?' },
-  { id: 'q25', round: 'r3', q: '가족이나 친구와 나눈 대화 중 기억에 남는 말은?' },
-  { id: 'q26', round: 'r3', q: '계절이 바뀌는 걸 느꼈던 예쁜 날씨는?' },
-  { id: 'q27', round: 'r3', q: '예상 밖으로 기분 좋았던 작은 행운은?' },
-  { id: 'q28', round: 'r3', q: '가장 크게 웃었던 순간은 언제인가요?' },
-  { id: 'q29', round: 'r3', q: '조금 힘들었지만 잘 견뎌낸 순간은?' },
-  { id: 'q30', round: 'r3', q: '다시 돌아가 하루만 보내고 싶은 날이 있다면?' },
-
-  { id: 'q31', round: 'r4', q: '가장 잘 멈추고 푹 쉬었던 날은?', award: true },
-  { id: 'q32', round: 'r4', q: '시원하게 털어내고 비운 걱정은?', award: true, autoFrom: 'clear' },
-  { id: 'q33', round: 'r4', q: '나를 다시 일으켜 세워 준 한 문장은?', award: true, autoFrom: 'gratitude' },
-  { id: 'q34', round: 'r4', q: '몸이 가벼워졌던 나만의 건강 습관은?' },
-  { id: 'q35', round: 'r4', q: '작지만 꾸준히 지켜서 뿌듯한 습관은?' },
-  { id: 'q36', round: 'r4', q: '내가 전보다 조금 더 단단해진 점은?' },
-  { id: 'q37', round: 'r4', q: '지금의 나에게 해 주고 싶은 칭찬 한 마디는?' },
-  { id: 'q38', round: 'r4', q: '내년에 꼭 가볍게 비워내고 싶은 습관은?' },
-  { id: 'q39', round: 'r4', q: '2027년에 꼭 해 보고 싶은 작은 소원은?' },
-  { id: 'q40', round: 'r4', q: '나의 하루에 어울리는 따뜻한 제목을 붙인다면?' }
 ];
 
 export const FONT_OPTIONS = [
@@ -158,7 +72,7 @@ export const isAlwaysOnFloor = (id) => ['RF', '1F', '2F', '3F', 'B1'].includes(i
 export function getDisplayFloorNum(id, enabledFloors = FLOOR_ORDER) {
   if (id === 'RF') return 'RF';
   if (id === 'B1') return 'B1';
-  const enabledSet = new Set([...(enabledFloors || []), 'RF', '1F', '2F', '3F', 'B1']);
+  const enabledSet = new Set([...(enabledFloors || []), '1F']);
   const activeStack = STACK_BOTTOM_TO_TOP.filter((fid) => enabledSet.has(fid));
   const idx = activeStack.indexOf(id);
   return idx >= 0 ? `${idx + 1}F` : id;
@@ -173,14 +87,14 @@ export function getRoomPrefix(id, enabledFloors = FLOOR_ORDER) {
 export const FLOORS = [
   { id: 'RF', icon: '🌻', badge: 'badge_sunflower.png', roomImg: 'roof_bg.png', altRoomImg: 'room_rf_rooftop.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '씨앗을 텃밭 안으로 끌어 놓거나 톡 눌러 심어봐! 물을 주면 쑥쑥 자라고, 새 친구도 놀러 와!', accent: '#5E7A61', alwaysOn: true, ko: '옥상 텃밭', en: 'Rooftop Garden', descKo: '5칸 화분 키우기 & 새 친구 방문', descEn: 'Living garden & birds', tipKo: '화분 안에 꽃·채소 씨앗을 심고 물과 햇살로 키워 수확해 보세요!', actKo: '화분에 씨앗 심기 · 물 주기 · 새 모이', rewKo: '꽃·열매 수확(+20✦) & 새 방문(+10✦)' },
   { id: '8F', icon: '🎈', badge: 'badge_balloon.png', roomImg: 'room_8f_hobby.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '취미 카페에 어서 와! 오늘 뭐 할지 고민되면 뽑기를 누르고, 음료 한 잔과 가볍게 즐겨봐.', accent: '#B86E79', alwaysOn: false, ko: '취미방', en: 'Hobby Cafe', descKo: '취미 카페 · 뽑기 · 오늘의 취미 한 잔', descEn: 'Hobby cafe & log', tipKo: '잘하려고 애쓰지 않고 온전히 즐거운 시간을 카페처럼 즐겨요.', actKo: '취미 1개 체크 또는 오늘의 한 잔 기록', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', roomImg: 'room_5f_study.png', altRoomImg: 'room_6f_work.png', mascot: 'mascot_cheung_elev.png', mascotMsg: '궁금한 주제를 하나 고르고, 5분 생각한 뒤 책 덮고 내 말로 3줄만 적어봐!', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '스스로 배우기 · 책 덮고 3줄 · 학습 계획', descEn: 'Self-study & deep learning', tipKo: '일상 속 궁금증에서 배움을 시작하고, 즐거운 주제는 취미방으로 보내보세요.', actKo: '질문 품기 또는 책 덮고 3줄 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '분류를 누르고 금액만 3초 톡! 원하는 분류도 직접 추가할 수 있어. 우편함에서 소비 흐름을 알려줄게.', accent: '#5A7696', alwaysOn: false, ko: '알뜰방', en: 'Budget Room', descKo: '3초 가계부 & 소비 흐름 보기', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 소비 흐름을 쉽게 보여줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '5F', icon: '🐰', badge: 'badge_rabbit.png', roomImg: 'room_5f_study.png', altRoomImg: 'room_6f_work.png', mascot: 'mascot_cheung_elev.png', mascotMsg: '궁금한 주제를 고르고, 5분 생각한 뒤 책 덮고 내 말로 3줄만 적어봐!', accent: '#4A6984', alwaysOn: false, ko: '공부·배움방', en: 'Study Room', descKo: '스스로 배우기 · 책 덮고 3줄 · 공부 계획', descEn: 'Self-study & deep learning', tipKo: '일상 속 궁금증에서 배움을 시작하고, 즐거운 주제는 취미방으로 보내보세요.', actKo: '질문 품기 또는 책 덮고 3줄 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '7F', icon: '🪐', badge: 'badge_saturn.png', roomImg: 'room_7f_money.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '분류를 누르고 금액만 3초 톡! 원하는 분류도 직접 추가할 수 있어. 우편함에서 소비 흐름을 보여줄게.', accent: '#5A7696', alwaysOn: false, ko: '알뜰방', en: 'Budget Room', descKo: '3초 가계부 & 소비 흐름 보기', descEn: 'Quick expense log', tipKo: '분류를 누르고 금액만 적으면 이번 달 소비 흐름을 쉽게 보여줘요.', actKo: '오늘 쓴 돈 1건 적기', rewKo: '✦ 코인 + 🌱 씨앗' },
   { id: '9F', icon: '🧒', badge: 'floor_icon_kids.png', roomImg: 'room_9f_kids.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '아이 방 제목을 톡 눌러 펼치고, 함께 책 읽고 질문 하나를 나눠봐! 아이가 선생님처럼 설명하면 더 잘 기억해.', accent: '#C97B63', alwaysOn: false, ko: '아이방', en: 'Kids Room', descKo: '4가지 도장 · 책 읽기 · 생각 질문 나누기', descEn: 'Kids reading & talk', tipKo: '책 읽기·새 낱말·생각 질문·자기 말로 설명하기로 즐겁게 자라요.', actKo: '책 읽기 또는 질문 1줄', rewKo: '✦ 코인 + 🌱 씨앗' },
-  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '오늘 할 집안일만 가볍게 체크하고, 서랍이나 옷장 한 칸만 비우기 안내를 참고해 봐!', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '오늘 집안일 · 구역별 정리·비우기 · 살림 팁', descEn: 'Chores & declutter guide', tipKo: '매일 하는 집안일과 구역별 정리·비우기를 나누어 부담 없이 챙겨요.', actKo: '집안일 1개 또는 한 칸 정리 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
+  { id: '4F', icon: '🧤', badge: 'badge_mitten.png', roomImg: 'room_4f_home.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '오늘 할 집안일만 가볍게 체크하고, 옷장이나 주방 서랍 한 칸만 비우기 안내를 참고해 봐!', accent: '#8A6A3E', alwaysOn: false, ko: '살림방', en: 'Home Room', descKo: '오늘 집안일 · 구역별 정리·비우기 · 살림 팁', descEn: 'Chores & declutter guide', tipKo: '매일 하는 집안일과 구역별 정리·비우기를 나누어 부담 없이 챙겨요.', actKo: '집안일 1개 또는 한 칸 정리 체크', rewKo: '✦ 코인 + 🌱 씨앗' },
   { id: '3F', icon: '🐻', badge: 'badge_bear.png', roomImg: 'room_3f_health.png', mascot: 'mascot_cheung_cheer.png', mascotMsg: '따로 운동 시간 내기 힘들 땐 1분 틈새 운동만 해봐! 303호에서 뻐근한 몸 돌보기도 챙길 수 있어.', accent: '#5D7A64', alwaysOn: true, ko: '건강방', en: 'Health Room', descKo: '걷기·틈새 운동 · 식단 분석 · 303호 몸 돌보기', descEn: 'Workout, meals & recovery', tipKo: '생활 속 1분 움직임과 균형 잡힌 한 끼, 뻐근한 부위 풀기로 몸을 돌봐요.', actKo: '걷기·식단 또는 303호 몸 돌보기', rewKo: '💧 물방울 + ✦ 코인' },
-  { id: '2F', icon: '🩷', badge: 'nav_mind.png', roomImg: 'room_2f_mind.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '감사 1줄과 편지함으로 마음을 가볍게 비우고, 책장에서 제목이나 작가로 책을 찾아 꽂아봐!', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '마음 기록·감사 · 책 1문장 · 책장 · 말씀', descEn: 'Mind, gratitude & books', tipKo: '감사 한 줄과 가벼운 일상 질문, 그리고 책 1문장으로 마음을 채워요.', actKo: '감사 1줄 또는 책 1문장 남기기', rewKo: '✦ 코인 + 💧 물방울' },
-  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '잠깐 쉬고, 걱정을 비우고, 오늘 1가지를 세워봐! 쌓일수록 우리 집이 한 층씩 넓어져.', accent: '#3F5A45', alwaysOn: true, ko: '내 집 로비', en: 'My Home', descKo: '멈춤·비움·세움 · 일정 · 우리 집 전체 보기', descEn: 'Rest, clear, build & home', tipKo: '부담 없이 쉬고 비우며 하루 1가지를 챙기는 우리 집 첫 화면이에요.', actKo: '쉬기 · 비우기 · 오늘 1가지 기록', rewKo: '🕯️ 온기 + 💧 물 + 🎁 선물' },
-  { id: 'B1', icon: '🌙', badge: 'wx_night.png', roomImg: 'room_b1_night.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '오늘 하루도 참 애썼어. 따뜻한 한 줄 읽고 폰을 내려놓아 푹 쉬어가자!', accent: '#4F5D73', alwaysOn: true, ko: '밤 쉼터', en: 'Night Rest', descKo: '잠자기 전 쉼 · 꿀잠 · 폰 내려놓기 · 오늘의 한 줄', descEn: 'Bedtime & daily quote', tipKo: '조용한 밤, 좋은 글 한 줄 읽고 폰을 내려놓아 푹 쉬세요.', actKo: '정해둔 대로 폰 내려놓기', rewKo: '🕯️ 온기 + ✦ 코인 + 💧 물' }
+  { id: '2F', icon: '🩷', badge: 'nav_mind.png', roomImg: 'room_2f_mind.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '감사 1줄과 편지함으로 마음을 비우고, 책 1문장이나 책장으로 마음을 차분히 채워봐!', accent: '#4A5D4E', alwaysOn: true, ko: '마음방', en: 'Mind Room', descKo: '마음 기록·감사 · 책 1문장 · 책장 · 말씀', descEn: 'Mind, gratitude & books', tipKo: '감사 한 줄과 가벼운 일상 질문, 그리고 책 1문장으로 마음을 채워요.', actKo: '감사 1줄 또는 책 1문장 남기기', rewKo: '✦ 코인 + 💧 물방울' },
+  { id: '1F', icon: '🏠', badge: 'floor_icon_lobby.png', roomImg: 'room_1f_lobby.png', mascot: 'mascot_cheung_wink.png', mascotMsg: '오늘의 하루를 펼쳐 한마디와 고정 습관을 챙기고, 하루하루 불을 켜 우리 집을 넓혀 봐!', accent: '#3F5A45', alwaysOn: true, ko: '오늘 로비', en: 'Today Lobby', descKo: '오늘 하루 · 일정 · 계획 · 우리 집 보기', descEn: 'Home, calendar & planners', tipKo: '멈춤·비움·세움의 리듬으로 오늘 일정과 하루 한마디를 가볍게 챙겨요.', actKo: '하루 한마디 적고 선물 열기', rewKo: '🎁 꾸미기 소품 선물' },
+  { id: 'B1', icon: '🌙', badge: 'wx_night.png', roomImg: 'room_b1_night.png', mascot: 'mascot_cheung_letter.png', mascotMsg: '오늘 하루도 참 애썼어. 따뜻한 한 줄 읽고 폰을 내려놓아 푹 쉬어가자!', accent: '#4F5D73', alwaysOn: true, ko: '밤 쉼터', en: 'Night Rest', descKo: '잠자기 전 쉼 · 꿀잠 · 폰 내려놓기 · 오늘의 한 줄', descEn: 'Bedtime & daily quote', tipKo: '조용한 밤, 좋은 글 한 줄 읽고 폰을 내려놓아 푹 쉬세요.', actKo: '정해둔 대로 폰 내려놓기', rewKo: '✦ 코인 + 💧 물방울' }
 ];
 export const FLOOR_MAP = Object.fromEntries(FLOORS.map((f) => [f.id, f]));
 
@@ -406,7 +320,7 @@ export const WISDOM_LOCATIONS = [
   { id: 'B1', ko: '밤 쉼터 (추천·가장 차분함)' },
   { id: 'RF', ko: '옥상 텃밭' },
   { id: '2F', ko: '마음방' },
-  { id: '1F', ko: '내 집 로비' },
+  { id: '1F', ko: '오늘 로비' },
   { id: 'off', ko: '숨기기' }
 ];
 
@@ -619,7 +533,7 @@ export const ROUTINE_EXAMPLES = {
 export const floorLabel = (id, lang = detectLang(), devotionOn = false) => {
   const f = FLOOR_MAP[id];
   if (!f) return { name: id, desc: '' };
-  if (id === '2F' && devotionOn) return { name: lang === 'en' ? 'Mind & Devotion' : '마음·말씀방', desc: lang === 'en' ? f.descEn : '마음 기록·감사 · 말씀·기도 · 책장' };
+  if (id === '2F' && devotionOn) return { name: lang === 'en' ? 'Mind & Devotion' : '마음·말씀방', desc: lang === 'en' ? f.descEn : '마음 기록·감사 · 말씀·순간 기도 · 책장' };
   return { name: lang === 'en' ? f.en : f.ko, desc: lang === 'en' ? f.descEn : f.descKo };
 };
 export const weatherObj = (id) => WEATHERS.find((w) => w.id === id) || WEATHERS[0];
@@ -646,7 +560,7 @@ export function makeDefaultRoofPlots() {
 export function buildPreset({
   enabledFloors = [...FLOOR_ORDER], devotionOn = false, children = [{ id: 'k1', name: '첫째' }],
   houseMood = 'french_wood', hobbies = ['카페 가서 책 읽기', '하고 싶은 거 하기'], readingGenres = ['essay', 'health'],
-  fontScale = 'md', fontFamily = 'dodum', simpleMode = false, houseStage = 0, appMode = 'family'
+  fontScale = 'md', fontFamily = 'dodum', simpleMode = false, houseStage = 1, stageMode = 'step'
 } = {}) {
   const cleaned = (enabledFloors || []).filter((f) => f !== '6F' && FLOOR_ORDER.includes(f));
   const finalFloors = Array.from(new Set(['RF', '1F', '2F', '3F', 'B1', ...cleaned]));
@@ -665,11 +579,9 @@ export function buildPreset({
       enabledFloors: finalFloors, devotionOn, children, houseMood, hobbies, readingGenres,
       fontScale, fontFamily, simpleMode, bedtimeStandard: 'charge30',
       wisdomLocation: 'B1', soundOn: true, onboarded: false,
-      showDecorTut: true, migratedEmptyV9: true, migratedV37Stage: true,
-      houseStage: Number.isFinite(Number(houseStage)) ? Number(houseStage) : 0,
-      appMode: appMode === 'public' ? 'public' : 'family',
-      cozyMode: false,
-      yearCompass2027: '',
+      showDecorTut: true, migratedEmptyV9: true, migratedV39Stage: true,
+      houseStage: Number.isFinite(Number(houseStage)) ? Number(houseStage) : 1,
+      stageMode: stageMode === 'all' ? 'all' : 'step',
       gcalEnabled: false, gcalCalendars: [], gcalWriteCalendar: 'primary',
       seenGuides: {}
     },
@@ -684,15 +596,10 @@ export function buildPreset({
     studyCompass: { activeField: 'human', focusTopic: '', curiosities: [] },
     studyPlans: [],
     goalPlanners: [],
-    qnaAnswers: {},
-    awardPicks: {},
-    awardFrame: 'burgundy',
     decor: {
-      coins: 120, waterDrops: 4, warmth: 1, seeds: 3, dailyEarnedCoins: 0, dailyCoinDate: '',
+      coins: 120, waterDrops: 4, seeds: 3, dailyEarnedCoins: 0, dailyCoinDate: '',
       claimedBoxes: {}, bonusClaims: {}, counts: {},
-      dustTiles: [false, false, false, false, false, false, false, false, false],
-      soloPot: { water: 0, harvests: 0 },
-      stageActions: 0,
+      stageLitDates: [],
       unlockedItems: DECOR_ITEMS.filter((d) => d.starter).map((d) => d.id),
       unlockedRoof: [],
       unlockedPets: ['calico_cat'],
