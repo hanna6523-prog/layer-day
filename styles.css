@@ -3176,5 +3176,87 @@ html[data-theme="dark"] .room-atmos-content .book-mini {
 html[data-theme="dark"] .roof-sleep-link {
   background: rgba(36, 31, 26, 0.86);
 }
+/* 1. 엘베 아이콘: 주변 빈 여백 제거 및 꽉 채우기 */
+.nav-elev-btn {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.nav-elev-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.18); /* 이미지 자체 테두리 여백이 있으면 1.15~1.25 사이 조절 */
+  display: block;
+}
+
+/* 2. 옥상(Cap)과 건물 본체 폭·비율 통일 (엘베 레일 분리 정렬) */
+.tower-shell {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.tower-main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tower-roof-cap,
+.tower-floor-row {
+  width: 100%;
+  box-sizing: border-box;
+}
+.tower-roof-cap img {
+  width: 100%;
+  aspect-ratio: 16 / 6; /* 본체 너비에 맞춘 고정 비율 */
+  object-fit: cover;
+  display: block;
+}
+
+/* 3. 옥상 정원 새싹·화분 둥둥 뜸 해소 (하단 중앙 앵커링 + 흙 그림자) */
+.roof-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3; /* 기기별 좌표 틀어짐 방지 */
+  overflow: hidden;
+}
+.roof-pot-item {
+  position: absolute;
+  /* left/top 좌표를 바닥 닿는 지점(하단 중앙) 기준으로 고정 */
+  transform: translate(-50%, -100%);
+  transform-origin: center bottom;
+  touch-action: none;
+  user-select: none;
+}
+.roof-pot-item::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  transform: translateX(-50%);
+  width: 78%;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(58, 42, 30, 0.32) 0%, rgba(58, 42, 30, 0) 72%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* 4. 1F 로비 거대 타워 뷰 기본 접기 */
+.tower-collapse-box { display: none; }
+.tower-collapse-box.is-open { display: block; }
+
+/* 5. 어긋나는 기존 추천 배치 버튼 숨김 */
+.btn-auto-recommend-layout { display: none !important; }
 /* === END OF styles.css v36 === */
 
