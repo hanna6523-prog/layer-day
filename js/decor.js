@@ -40,27 +40,6 @@ export function playWaterSound() {
   } catch {}
 }
 
-export function playWarmthSound() {
-  if (!store.config.soundOn) return;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    const ac = new AC();
-    [392, 493.88, 587.33].forEach((f, i) => {
-      const t = ac.currentTime + i * 0.1;
-      const osc = ac.createOscillator();
-      const gain = ac.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.075, t + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
-      osc.connect(gain); gain.connect(ac.destination);
-      osc.start(t); osc.stop(t + 0.45);
-    });
-  } catch {}
-}
-
 export function playBirdSound() {
   if (!store.config.soundOn) return;
   try {
@@ -93,51 +72,26 @@ function ensureFxStyle() {
   const st = document.createElement('style');
   st.id = 'layerDayFxStyle';
   st.textContent = `
-    .stage-fx-layer { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:60; border-radius:inherit; }
-    .stage-fx-glow { position:absolute; inset:0; animation: fxGlowFade 1.45s ease-out forwards; }
-    .stage-fx-glow.water { background: radial-gradient(circle at 50% 55%, rgba(108,196,255,0.48), transparent 70%); }
-    .stage-fx-glow.warmth { background: radial-gradient(circle at 50% 45%, rgba(255,212,112,0.58), rgba(255,236,178,0.22) 55%, transparent 78%); }
-    .stage-fx-glow.bird { background: radial-gradient(circle at 70% 28%, rgba(255,214,102,0.45), transparent 68%); }
-    .stage-fx-glow.harvest { background: radial-gradient(circle at 50% 45%, rgba(255,222,120,0.54), transparent 70%); }
-    .stage-fx-glow.plane { background: radial-gradient(circle at 55% 40%, rgba(182,226,255,0.42), transparent 72%); }
-    .fx-part { position:absolute; font-size:1.85rem; will-change:transform,opacity; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.2)); }
-    .fx-drop { animation: fxDropAnim 1.1s cubic-bezier(0.22,0.8,0.36,1) forwards; }
-    .fx-rise { animation: fxRiseAnim 1.35s ease-out forwards; }
+    .stage-fx-layer { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:45; border-radius:inherit; }
+    .stage-fx-glow { position:absolute; inset:0; animation: fxGlowFade 1.1s ease-out forwards; }
+    .stage-fx-glow.water { background: radial-gradient(circle at 50% 50%, rgba(110,196,255,0.44), transparent 70%); }
+    .stage-fx-glow.bird { background: radial-gradient(circle at 70% 28%, rgba(255,214,102,0.42), transparent 68%); }
+    .stage-fx-glow.harvest { background: radial-gradient(circle at 50% 45%, rgba(255,222,120,0.48), transparent 68%); }
+    .fx-part { position:absolute; font-size:1.75rem; will-change:transform,opacity; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.18)); }
+    .fx-drop { animation: fxDropAnim 1.15s cubic-bezier(0.22,0.8,0.36,1) forwards; }
+    .fx-rise { animation: fxRiseAnim 1.25s ease-out forwards; }
     .fx-bird { animation: fxBirdAnim 1.45s ease-out forwards; }
-    .fx-plane { animation: fxPlaneAnim 1.45s cubic-bezier(0.18,0.75,0.32,1) forwards; font-size:2.1rem; }
-    .fx-banner-pill {
-      position:absolute; left:50%; top:24%; transform:translateX(-50%);
-      padding:7px 14px; border-radius:999px; font-size:0.86rem; font-weight:900;
-      background: rgba(255,252,244,0.96); color:#3D322A; border:2px solid #C89B58;
-      box-shadow: 0 6px 18px rgba(47,41,35,0.22); white-space:nowrap;
-      animation: fxBannerPop 1.6s ease-out forwards;
-    }
-    .fx-banner-pill.water { border-color:#4A8AC4; color:#1E4E79; background:rgba(240,248,255,0.96); }
-    .fx-banner-pill.warmth { border-color:#D8983E; color:#7E4B0C; background:rgba(255,248,230,0.97); }
-    .fx-squish { animation: fxPotSquish 0.55s ease-out; }
-    @keyframes fxPotSquish {
-      0% { transform: scale(1, 1); }
-      30% { transform: scale(1.16, 0.84); }
-      65% { transform: scale(0.94, 1.08); }
-      100% { transform: scale(1, 1); }
-    }
-    @keyframes fxGlowFade { 0% { opacity:0; } 22% { opacity:1; } 100% { opacity:0; } }
-    @keyframes fxBannerPop {
-      0% { opacity:0; transform:translate(-50%, 14px) scale(0.85); }
-      18% { opacity:1; transform:translate(-50%, 0) scale(1.03); }
-      78% { opacity:1; transform:translate(-50%, -6px) scale(1); }
-      100% { opacity:0; transform:translate(-50%, -22px) scale(0.95); }
-    }
+    @keyframes fxGlowFade { 0% { opacity:0; } 25% { opacity:1; } 100% { opacity:0; } }
     @keyframes fxDropAnim {
-      0% { opacity:0; transform: translate(-50%, -44px) scale(0.65); }
-      20% { opacity:1; transform: translate(-50%, -8px) scale(1.22); }
-      82% { opacity:1; transform: translate(-50%, 56px) scale(1); }
-      100% { opacity:0; transform: translate(-50%, 74px) scale(0.5); }
+      0% { opacity:0; transform: translate(-50%, -32px) scale(0.6); }
+      20% { opacity:1; transform: translate(-50%, 0) scale(1.15); }
+      85% { opacity:1; transform: translate(-50%, 54px) scale(0.95); }
+      100% { opacity:0; transform: translate(-50%, 72px) scale(0.5); }
     }
     @keyframes fxRiseAnim {
-      0% { opacity:0; transform: translate(-50%, 18px) scale(0.55); }
-      25% { opacity:1; transform: translate(-50%, -14px) scale(1.22); }
-      100% { opacity:0; transform: translate(-50%, -74px) scale(0.85); }
+      0% { opacity:0; transform: translate(-50%, 14px) scale(0.5); }
+      25% { opacity:1; transform: translate(-50%, -12px) scale(1.2); }
+      100% { opacity:0; transform: translate(-50%, -66px) scale(0.85); }
     }
     @keyframes fxBirdAnim {
       0% { opacity:0; transform: translate(-44px, 24px) scale(0.7) rotate(-8deg); }
@@ -145,35 +99,15 @@ function ensureFxStyle() {
       68% { opacity:1; transform: translate(34px, -24px) scale(1.1) rotate(-5deg); }
       100% { opacity:0; transform: translate(66px, -48px) scale(0.85) rotate(6deg); }
     }
-    @keyframes fxPlaneAnim {
-      0% { opacity:0; transform: translate(-50%, 40px) scale(0.75) rotate(-18deg); }
-      18% { opacity:1; transform: translate(-20%, 10px) scale(1.15) rotate(-12deg); }
-      100% { opacity:0; transform: translate(140px, -110px) scale(0.85) rotate(12deg); }
-    }
   `;
   document.head.appendChild(st);
 }
 
-export function spawnStageFx(kind, targetPos = null, customLabel = '') {
+export function spawnStageFx(kind, targetPos = null) {
   ensureFxStyle();
-  const stage = document.querySelector('#soloRoomStage')
-    || document.querySelector('.roof-living-stage')
-    || document.querySelector('.iso-stage')
-    || document.querySelector('.room-atmos-hero')
-    || document.querySelector('#appMain');
+  const stage = document.querySelector('.roof-living-stage') || document.querySelector('.iso-stage') || document.querySelector('#appMain');
   if (!stage) return;
-
-  const computedPos = getComputedStyle(stage).position;
-  if (computedPos === 'static') stage.style.position = 'relative';
-
-  if (kind === 'water') {
-    const pot = stage.querySelector('.solo-pot-btn, .roof-plot-spot.planted');
-    if (pot) {
-      pot.classList.remove('fx-squish');
-      void pot.offsetWidth;
-      pot.classList.add('fx-squish');
-    }
-  }
+  if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
 
   const layer = document.createElement('div');
   layer.className = 'stage-fx-layer';
@@ -182,68 +116,42 @@ export function spawnStageFx(kind, targetPos = null, customLabel = '') {
   layer.appendChild(glow);
 
   const cx = targetPos?.x ?? 50;
-  const cy = targetPos?.y ?? 48;
-
-  const bannerText = customLabel || (
-    kind === 'water' ? '💧 물 톡! 화분이 쑥쑥 자라요'
-      : kind === 'warmth' ? '🕯️ 온기 +1 · 집이 더 튼튼해졌어요'
-        : kind === 'plane' ? '✈️ 걱정을 창밖으로 멀리 날렸어요'
-          : kind === 'harvest' ? '✨ 꽃·열매 수확! 반짝반짝'
-            : ''
-  );
-  if (bannerText) {
-    const pill = document.createElement('div');
-    pill.className = `fx-banner-pill ${kind}`;
-    pill.textContent = bannerText;
-    layer.appendChild(pill);
-  }
+  const cy = targetPos?.y ?? 42;
 
   const items = kind === 'water'
     ? (targetPos
       ? [
-          { emo: '💧', cls: 'fx-drop', x: cx - 7, y: Math.max(8, cy - 22), d: 0 },
-          { emo: '💧', cls: 'fx-drop', x: cx, y: Math.max(6, cy - 26), d: 0.08 },
-          { emo: '💧', cls: 'fx-drop', x: cx + 7, y: Math.max(8, cy - 22), d: 0.14 },
-          { emo: '✨', cls: 'fx-rise', x: cx - 4, y: cy, d: 0.2 },
-          { emo: '🌱', cls: 'fx-rise', x: cx + 4, y: cy + 2, d: 0.26 }
+          { emo: '💧', cls: 'fx-drop', x: cx - 5, y: Math.max(8, cy - 18), d: 0 },
+          { emo: '💧', cls: 'fx-drop', x: cx, y: Math.max(6, cy - 22), d: 0.08 },
+          { emo: '💧', cls: 'fx-drop', x: cx + 5, y: Math.max(8, cy - 18), d: 0.14 },
+          { emo: '✨', cls: 'fx-rise', x: cx, y: cy, d: 0.18 },
+          { emo: '🌱', cls: 'fx-rise', x: cx + 4, y: cy + 2, d: 0.24 }
         ]
       : [
-          { emo: '💧', cls: 'fx-drop', x: 22, y: 20, d: 0 },
-          { emo: '💧', cls: 'fx-drop', x: 40, y: 16, d: 0.07 },
-          { emo: '💧', cls: 'fx-drop', x: 54, y: 14, d: 0.13 },
-          { emo: '💧', cls: 'fx-drop', x: 70, y: 18, d: 0.19 },
-          { emo: '✨', cls: 'fx-rise', x: 44, y: 48, d: 0.2 },
-          { emo: '🌿', cls: 'fx-rise', x: 58, y: 48, d: 0.26 }
+          { emo: '💧', cls: 'fx-drop', x: 14, y: 24, d: 0 },
+          { emo: '💧', cls: 'fx-drop', x: 35, y: 18, d: 0.07 },
+          { emo: '💧', cls: 'fx-drop', x: 50, y: 16, d: 0.13 },
+          { emo: '💧', cls: 'fx-drop', x: 66, y: 18, d: 0.19 },
+          { emo: '💧', cls: 'fx-drop', x: 86, y: 24, d: 0.25 },
+          { emo: '✨', cls: 'fx-rise', x: 35, y: 46, d: 0.16 },
+          { emo: '🌿', cls: 'fx-rise', x: 50, y: 46, d: 0.22 },
+          { emo: '✨', cls: 'fx-rise', x: 66, y: 46, d: 0.28 }
         ])
-    : kind === 'warmth'
+    : kind === 'harvest'
       ? [
-          { emo: '🕯️', cls: 'fx-rise', x: 26, y: 58, d: 0 },
-          { emo: '✨', cls: 'fx-rise', x: 42, y: 50, d: 0.08 },
-          { emo: '💛', cls: 'fx-rise', x: 54, y: 44, d: 0.15 },
-          { emo: '✨', cls: 'fx-rise', x: 68, y: 52, d: 0.22 },
-          { emo: '☀️', cls: 'fx-rise', x: 78, y: 40, d: 0.28 }
+          { emo: '✨', cls: 'fx-rise', x: cx - 10, y: cy, d: 0 },
+          { emo: '✦', cls: 'fx-rise', x: cx, y: cy - 6, d: 0.08 },
+          { emo: '🌸', cls: 'fx-rise', x: cx + 10, y: cy, d: 0.14 },
+          { emo: '💛', cls: 'fx-rise', x: cx, y: cy + 4, d: 0.2 }
         ]
-      : kind === 'plane'
-        ? [
-            { emo: '✈️', cls: 'fx-plane', x: 38, y: 56, d: 0 },
-            { emo: '☁️', cls: 'fx-rise', x: 58, y: 42, d: 0.14 },
-            { emo: '✨', cls: 'fx-rise', x: 70, y: 30, d: 0.24 }
-          ]
-        : kind === 'harvest'
-          ? [
-              { emo: '✨', cls: 'fx-rise', x: cx - 10, y: cy, d: 0 },
-              { emo: '✦', cls: 'fx-rise', x: cx, y: cy - 6, d: 0.08 },
-              { emo: '🌸', cls: 'fx-rise', x: cx + 10, y: cy, d: 0.14 },
-              { emo: '💛', cls: 'fx-rise', x: cx, y: cy + 4, d: 0.2 }
-            ]
-          : [
-              { emo: '🌱', cls: 'fx-drop', x: 68, y: 24, d: 0 },
-              { emo: '🌱', cls: 'fx-drop', x: 76, y: 28, d: 0.08 },
-              { emo: '🐦', cls: 'fx-bird', x: 46, y: 34, d: 0.05 },
-              { emo: '🕊️', cls: 'fx-bird', x: 64, y: 28, d: 0.16 },
-              { emo: '🎵', cls: 'fx-rise', x: 72, y: 24, d: 0.22 },
-              { emo: '✨', cls: 'fx-rise', x: 78, y: 20, d: 0.28 }
-            ];
+      : [
+          { emo: '🌱', cls: 'fx-drop', x: 68, y: 24, d: 0 },
+          { emo: '🌱', cls: 'fx-drop', x: 76, y: 28, d: 0.08 },
+          { emo: '🐦', cls: 'fx-bird', x: 46, y: 34, d: 0.05 },
+          { emo: '🕊️', cls: 'fx-bird', x: 64, y: 28, d: 0.16 },
+          { emo: '🎵', cls: 'fx-rise', x: 72, y: 24, d: 0.22 },
+          { emo: '✨', cls: 'fx-rise', x: 78, y: 20, d: 0.28 }
+        ];
 
   items.forEach((p) => {
     const sp = document.createElement('span');
@@ -256,7 +164,7 @@ export function spawnStageFx(kind, targetPos = null, customLabel = '') {
   });
 
   stage.appendChild(layer);
-  setTimeout(() => layer.remove(), 1750);
+  setTimeout(() => layer.remove(), 1700);
 }
 
 function cropPlantStage(img, idx, forceStrip) {
@@ -496,7 +404,7 @@ export function openShopModal(ctx, mode, onRerender, toast) {
       </div>
       <div class="catalog-grid">
         ${visibleOpen.length
-          ? visibleOpen.map((it) => renderItemCard(it, kind, ctx.decorFloor || '1F', false, 0, stats, true)).join('')
+          ? visibleOpen.map((it) => renderItemCard(it, kind, ctx.decorFloor || '2F', false, 0, stats, true)).join('')
           : `<div class="empty" style="grid-column:1/-1;">지금 열 수 있는 소품을 모두 모았어요!</div>`}
       </div>
       ${openList.length > 4 ? `
@@ -511,7 +419,7 @@ export function openShopModal(ctx, mode, onRerender, toast) {
       ${showLocked ? `
         <div class="catalog-grid">
           ${lockedList.length
-            ? lockedList.map((it) => renderItemCard(it, kind, ctx.decorFloor || '1F', false, 0, stats, true)).join('')
+            ? lockedList.map((it) => renderItemCard(it, kind, ctx.decorFloor || '2F', false, 0, stats, true)).join('')
             : `<div class="empty" style="grid-column:1/-1;">모든 소품의 잠금이 풀렸어요!</div>`}
         </div>` : ''}
     `;
@@ -535,7 +443,7 @@ export function openShopModal(ctx, mode, onRerender, toast) {
         } else if (res.reason === 'locked') {
           toast(`🔒 ${res.req}을 먼저 채워 주세요!`);
         } else {
-          toast('별빛 코인이 조금 부족해요. 하루 기록을 남겨 모아보세요!');
+          toast('별빛 코인이 조금 부족해요. 습관을 체크해 모아보세요!');
         }
       };
     });
@@ -717,10 +625,10 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
       </div>
 
       <div class="obj-btn-row">
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:left" type="button" title="왼쪽 조금 이동">←</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:up" type="button" title="위 조금 이동">↑</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:down" type="button" title="아래 조금 이동">↓</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:right" type="button" title="오른쪽 조금 이동">→</button>
+        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:left" type="button" title="왼쪽 이동">←</button>
+        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:up" type="button" title="위로 이동">↑</button>
+        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:down" type="button" title="아래 이동">↓</button>
+        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:right" type="button" title="오른쪽 이동">→</button>
         <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rotL" type="button">↺ -5°</button>
         <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rot0" type="button">0°</button>
         <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rotR" type="button">↻ +5°</button>
@@ -841,7 +749,7 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   `;
 }
 
-export function bindDecorSliders(root, ctx, rerender) {
+export function bindDecorSliders(root) {
   root.querySelectorAll('[data-obj-lock]').forEach((cb) => {
     cb.addEventListener('change', () => {
       const [fid, oid] = cb.dataset.objLock.split(':');
@@ -984,16 +892,16 @@ export function bindRoofDrag(root, ctx, rerender, toast) {
             toast(`${pl.icon} ${plotMeta.label}에 ${pl.ko}을(를) 심었어요!`);
             ctx.selectedRoofSlot = null;
             rerender();
-            spawnStageFx('harvest', fxPos, `🌱 ${pl.ko} 심기 완료!`);
+            spawnStageFx('harvest', fxPos);
           }
         } else if (dragKind === 'water') {
           const res = waterRoofPlot(slotIdx);
           if (res.ok) {
             playWaterSound();
             rerender();
-            spawnStageFx('water', fxPos, `💧 ${res.plant.ko} 물 주기 (${res.growth + 1}/4단계)`);
+            spawnStageFx('water', fxPos);
           } else if (res.reason === 'no_water') {
-            toast('물방울이 없어요. 오늘 1가지 기록이나 건강방 체크로 모아보세요!');
+            toast('물방울이 없어요. 건강방·마음방 체크로 모아보세요!');
           } else if (res.reason === 'empty') {
             toast('빈 화분이에요! 먼저 씨앗을 끌어 심어보세요.');
           } else if (res.reason === 'max') {
@@ -1011,7 +919,7 @@ export function bindRoofDrag(root, ctx, rerender, toast) {
 
 export function bindDecorDrag(root, ctx, rerender, toast) {
   bindRoofDrag(root, ctx, rerender, toast);
-  bindDecorSliders(root, ctx, rerender);
+  bindDecorSliders(root);
 
   const stage = root.querySelector('.iso-stage[data-stage-floor]');
   if (!stage) return;
@@ -1106,7 +1014,7 @@ export function handleDecorAction(e, ctx, rerender, toast) {
     if (pl) toast(`${pl.icon} ${pl.ko}을(를) 심었어요! 물을 주며 키워보세요.`);
     ctx.selectedRoofSlot = null;
     rerender();
-    spawnStageFx('harvest', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null, `🌱 ${pl.ko} 심기!`);
+    spawnStageFx('harvest', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null);
     return true;
   }
   if (t.dataset.waterRoofSlot !== undefined) {
@@ -1116,9 +1024,9 @@ export function handleDecorAction(e, ctx, rerender, toast) {
     if (res.ok) {
       playWaterSound();
       rerender();
-      spawnStageFx('water', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null, `💧 ${res.plant.ko} 물 톡! (${res.growth + 1}/4단계)`);
+      spawnStageFx('water', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null);
     } else if (res.reason === 'no_water') {
-      toast('물방울이 없어요. 오늘 1가지 기록이나 건강방 체크로 모아보세요!');
+      toast('물방울이 없어요. 건강방·마음방 체크로 모아보세요!');
     } else if (res.reason === 'max') {
       toast('이미 다 자랐어요! 화분을 톡 눌러 수확해 보세요!');
     }
@@ -1223,7 +1131,7 @@ export function handleDecorAction(e, ctx, rerender, toast) {
 
   if (t.dataset.waterPlant) {
     const res = waterPlant(t.dataset.waterPlant);
-    if (!res) toast('물방울이 없어요. 오늘 1가지 기록이나 건강방 체크로 모아보세요!');
+    if (!res) toast('물방울이 없어요. 건강방·마음방 체크로 모아보세요!');
     else if (res !== 'empty' && res !== 'ready') {
       playWaterSound();
       rerender();
