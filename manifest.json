@@ -1,13 +1,13 @@
 {
   "name": "층층일기 · LayerDay",
   "short_name": "층층일기",
-  "description": "비울수록 단단해지고, 질문할수록 깊어지는 느린 하루의 집",
+  "description": "멈춤, 비움 그리고 세움 — 천천히 넓어지는 우리 집",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#F8F5EF",
-  "theme_color": "#3F5A45",
+  "theme_color": "#F8F5EF",
   "lang": "ko",
   "icons": [
     { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
