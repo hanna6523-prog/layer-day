@@ -3176,87 +3176,488 @@ html[data-theme="dark"] .room-atmos-content .book-mini {
 html[data-theme="dark"] .roof-sleep-link {
   background: rgba(36, 31, 26, 0.86);
 }
-/* 1. 엘베 아이콘: 주변 빈 여백 제거 및 꽉 채우기 */
-.nav-elev-btn {
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 12px;
+/* ===== v37 통합: 타워 정렬 · 엘베 여백 제거 · 옥상 화분 접지 · 0단계 작은 방 · 쉬기 모드 · 크기 슬라이더 · 우편함/시상식 ===== */
+
+/* 1. 헤더 쉬기 버튼 & 4종 재화 칩 모바일 맞춤 */
+.cozy-pill-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 3px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(196, 138, 61, 0.45);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.nav-elev-btn img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(1.18); /* 이미지 자체 테두리 여백이 있으면 1.15~1.25 사이 조절 */
-  display: block;
+.cozy-pill-btn.active {
+  background: #D8983E;
+  border-color: #B87924;
+  color: #FFFDF8;
+  box-shadow: 0 0 12px rgba(216, 152, 62, 0.45);
+}
+.unified-reward-pill {
+  padding: 4px 8px !important;
+  gap: 4px !important;
+  font-size: 0.75rem !important;
+}
+.unified-reward-pill img {
+  width: 16px !important;
+  height: 16px !important;
+}
+html[data-cozy="1"] body {
+  background: #F6ECD9 !important;
+}
+html[data-theme="dark"][data-cozy="1"] body {
+  background: #231D16 !important;
+}
+.cozy-rest-card {
+  text-align: center;
+  padding: 20px 14px !important;
+  background: linear-gradient(180deg, #FFFBF0, #FAECCF) !important;
+  border: 1.5px solid rgba(196, 138, 61, 0.48) !important;
+}
+html[data-theme="dark"] .cozy-rest-card {
+  background: linear-gradient(180deg, #2D251C, #241D16) !important;
 }
 
-/* 2. 옥상(Cap)과 건물 본체 폭·비율 통일 (엘베 레일 분리 정렬) */
-.tower-shell {
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 420px;
-  margin: 0 auto;
+/* 2. 상단·하단 엘베 & 우편함 SVG 아이콘 깔끔 정리 */
+.elev-nav-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 10px !important;
 }
-.tower-main-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.tower-roof-cap,
-.tower-floor-row {
-  width: 100%;
-  box-sizing: border-box;
-}
-.tower-roof-cap img {
-  width: 100%;
-  aspect-ratio: 16 / 6; /* 본체 너비에 맞춘 고정 비율 */
-  object-fit: cover;
+.elev-nav-btn img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  transform: scale(1.22) !important;
+  border-radius: 0 !important;
   display: block;
 }
-
-/* 3. 옥상 정원 새싹·화분 둥둥 뜸 해소 (하단 중앙 앵커링 + 흙 그림자) */
-.roof-stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3; /* 기기별 좌표 틀어짐 방지 */
+.bnav-ico {
   overflow: hidden;
+  border-radius: 12px;
 }
-.roof-pot-item {
-  position: absolute;
-  /* left/top 좌표를 바닥 닿는 지점(하단 중앙) 기준으로 고정 */
-  transform: translate(-50%, -100%);
-  transform-origin: center bottom;
-  touch-action: none;
-  user-select: none;
+.mail-ico-wrap {
+  overflow: visible !important;
 }
-.roof-pot-item::after {
-  content: "";
+.mail-nav-btn.has-alert .mail-ico-wrap svg {
+  animation: mailWiggle 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(217, 93, 103, 0.52));
+}
+
+/* 3. 로비 타워 옥상 캡 ↔ 본체 ↔ 엘리베이터 폭 일직선 정렬 + 접기 바 */
+.tower-collapse-wrap {
+  margin-bottom: 10px;
+}
+.tower-toggle-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 13px;
+  border-radius: 15px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  margin-bottom: 6px;
+}
+.tower-roof-cap {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+.full-tower-body {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  grid-template-columns: minmax(0, 1fr) 76px !important;
+}
+.ft-shaft {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* 4. 옥상 정원 새싹·화분 둥둥 뜸 해소 (흙 안쪽 바닥 고정 + 그림자 + 라벨 분리) */
+.roof-plot-spot.planted {
+  transform: translate(-50%, 0);
+  padding-bottom: 0 !important;
+}
+.roof-plot-spot.planted::after {
+  content: '';
   position: absolute;
   left: 50%;
-  bottom: -3px;
+  bottom: 2px;
   transform: translateX(-50%);
-  width: 78%;
-  height: 10px;
+  width: 36px;
+  height: 9px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(58, 42, 30, 0.32) 0%, rgba(58, 42, 30, 0) 72%);
+  background: radial-gradient(ellipse at center, rgba(48, 33, 20, 0.36) 0%, rgba(48, 33, 20, 0) 72%);
   pointer-events: none;
   z-index: -1;
 }
+.roof-plot-spot.planted .roof-plot-emo {
+  display: block;
+  margin-bottom: -2px;
+}
+.roof-plot-spot.planted .roof-plot-lbl {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  margin-top: 2px;
+  pointer-events: none;
+}
 
-/* 4. 1F 로비 거대 타워 뷰 기본 접기 */
-.tower-collapse-box { display: none; }
-.tower-collapse-box.is-open { display: block; }
+/* 5. 0단계 작은 방 1칸 무대 · 화분 게이지 · 3대 버튼 · 먼지 9칸 */
+.solo-house-card {
+  padding: 11px !important;
+}
+.solo-stage-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.solo-room-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 205px;
+  border-radius: 17px;
+  overflow: hidden;
+  border: 2px solid rgba(138, 106, 62, 0.45);
+  background: #F4EBDC;
+  margin-bottom: 9px;
+}
+.solo-stage-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.solo-stage-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 252, 245, 0.06) 0%, rgba(47, 41, 35, 0.14) 100%);
+  pointer-events: none;
+}
+.solo-mailbox-btn {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 14px;
+  border: 1.5px solid #4A403A;
+  background: rgba(255, 251, 242, 0.94);
+  color: #3D322A;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(47, 41, 35, 0.2);
+}
+.solo-mailbox-btn.has-mail svg {
+  animation: mailWiggle 1.8s ease-in-out infinite;
+}
+.solo-warmth-badge {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 6;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 249, 232, 0.94);
+  border: 1.5px solid rgba(196, 138, 61, 0.55);
+  color: #7E4B0C;
+  font-size: 0.76rem;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(47, 41, 35, 0.14);
+}
+.solo-pot-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 6;
+  min-width: 74px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 10px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(94, 122, 97, 0.65);
+  background: rgba(255, 253, 247, 0.95);
+  color: #2F2923;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(47, 41, 35, 0.2);
+}
+.solo-pot-btn.ready {
+  border-color: #D4943A;
+  background: #FFF7DE;
+  box-shadow: 0 0 14px rgba(212, 148, 58, 0.6);
+}
+.solo-pot-emo {
+  font-size: 1.95rem;
+  line-height: 1;
+}
+.solo-pot-bar {
+  width: 54px;
+  height: 7px;
+  border-radius: 999px;
+  background: #DCE8F2;
+  overflow: hidden;
+  display: block;
+}
+.solo-pot-bar > span {
+  display: block;
+  height: 100%;
+  background: #4A8AC4;
+  border-radius: 999px;
+  transition: width 0.28s ease;
+}
+.solo-pot-lbl {
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #2F2923;
+}
 
-/* 5. 어긋나는 기존 추천 배치 버튼 숨김 */
-.btn-auto-recommend-layout { display: none !important; }
-/* === END OF styles.css v36 === */
+.solo-trio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.solo-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+.solo-action-btn:active { transform: scale(0.96); }
+.solo-action-btn .sa-ico { font-size: 1.35rem; line-height: 1.1; }
+.solo-action-btn b { font-size: 0.9rem; font-weight: 900; }
+.solo-action-btn em { font-style: normal; font-size: 0.7rem; color: var(--text-muted); font-weight: 700; }
+.solo-action-btn.pause { background: var(--amber-soft); border-color: rgba(196, 138, 61, 0.45); }
+.solo-action-btn.clear { background: var(--blue-soft); border-color: rgba(45, 92, 136, 0.32); }
+.solo-action-btn.build { background: var(--leaf-soft); border-color: var(--leaf-border); }
 
+.solo-today-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.dust-box {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 1.5px dashed rgba(138, 106, 62, 0.45);
+}
+.dust-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+.dust-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.dust-tile {
+  height: 44px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(138, 106, 62, 0.38);
+  background: linear-gradient(135deg, #EFE5D4, #E3D3BC);
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.2s ease;
+}
+.dust-tile:active { transform: scale(0.92); }
+.dust-tile.wiped {
+  background: var(--leaf-soft);
+  border-color: var(--leaf-border);
+  opacity: 0.72;
+  cursor: default;
+}
+
+.unlocked-rooms-bar {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+.unlocked-rooms-bar .ur-lbl {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+/* 6. 꾸미기 모드 가로·세로 독립 크기 슬라이더 */
+.v37-size-toolbar {
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+.obj-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.obj-name-row .obj-name {
+  width: auto !important;
+  margin-bottom: 0 !important;
+}
+.lock-ratio-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--primary);
+  cursor: pointer;
+}
+.deco-sliders-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.deco-slider-row {
+  display: grid;
+  grid-template-columns: 62px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.deco-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary-btn);
+}
+.deco-slider-row em {
+  font-style: normal;
+  text-align: right;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.obj-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.free-obj img.free-stretch {
+  object-fit: fill !important;
+}
+
+/* 7. 우편함 4줄 엽서 · 2027 나침반 · 시상식 포스터 · 40문답 · 호흡 원 */
+.breath-circle {
+  width: 118px;
+  height: 118px;
+  margin: 8px auto;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFF4D2 0%, #EED59F 100%);
+  border: 3px solid #C48A3D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #6B420A;
+  animation: breathPulse 4s ease-in-out infinite;
+}
+@keyframes breathPulse {
+  0%, 100% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(196, 138, 61, 0.25); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 14px rgba(196, 138, 61, 0.08); }
+}
+.postcard-preview {
+  padding: 14px;
+  border-radius: 16px;
+  background: #FFFBF2;
+  border: 2px solid #4A403A;
+  color: #2F2923;
+  box-shadow: 0 5px 14px rgba(47, 41, 35, 0.1);
+}
+.postcard-preview .pc-line {
+  padding: 6px 0;
+  border-bottom: 1px dashed rgba(74, 64, 58, 0.25);
+  font-size: 0.86rem;
+  line-height: 1.48;
+  font-weight: 700;
+}
+.postcard-preview .pc-line:last-child { border-bottom: none; }
+.award-poster-card {
+  padding: 14px;
+  border-radius: 16px;
+  border: 2.5px solid #7A2838;
+  background: #F7EFE6;
+  color: #2F2923;
+}
+.award-poster-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 5px 0;
+  border-bottom: 1px dashed rgba(122, 40, 56, 0.22);
+  font-size: 0.82rem;
+}
+.award-poster-row:last-child { border-bottom: none; }
+.qna-item-card {
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.stage-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.stage-card-row.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+/* === END OF styles.css v37 === */
