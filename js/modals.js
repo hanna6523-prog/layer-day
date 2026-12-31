@@ -1,26 +1,22 @@
 import {
-  APP_MODES, AWARD_FRAMES, AWARD_ROUNDS, EMOTION_STAMPS, FLOORS, FLOOR_MAP,
-  FLOOR_ORDER, FONT_OPTIONS, GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOME_TIP_CATS,
-  HOUSE_MOODS, HOUSE_STAGES, KID_PILLARS, QNA_40_LIST, READING_GENRES,
-  ROUTINE_EXAMPLES, WISDOM_LOCATIONS, assetUrl, buildPreset,
+  EMOTION_STAMPS, FLOORS, FLOOR_MAP, FLOOR_ORDER, FONT_OPTIONS,
+  GOAL_BUCKET_TEMPLATES, HOBBY_LIST, HOME_TIP_CATS, HOUSE_MOODS, HOUSE_STAGES,
+  READING_GENRES, ROUTINE_EXAMPLES, WISDOM_LOCATIONS, assetUrl, buildPreset,
   computePersonality, floorLabel
 } from './config.js';
 import { connectGcal, disconnectGcal, hasGcalToken, listCalendars } from './gcal.js';
 import {
   addCustomQuote, addGoalPlanner, addGoalStep, addHomeTip, addMailboxLetter,
-  addStudyPlan, addStudyTask, buildFourLinePostcard, calcDDay, claimBox,
-  clearAllRoomsDecor, clearWorryNote, countOpenedDays, currentUser,
-  deleteCustomQuote, deleteGoalPlanner, deleteGoalStep, deleteHomeTip,
-  deleteStudyPlan, deleteStudyTask, displayFloorNum, doPauseRest,
-  ensureDefaultRoutines, ensureDevotionRoutines, esc, genId,
-  getAllExpenseCats, getAutoAwardSuggestions, getDayRec, getHealthAxesStatus,
-  getHouseStage, getLocalDateStr, getPeriodReport, getStageInfo,
-  getUnlockStats, getYM, isFloorEnabled, persistLocal, recordStageAction,
-  resetAllData, resetDayRecord, rewardHabitAction, saveBook,
-  saveBookQuoteLine, saveConfig, saveDay, saveGratitudeLine, saveNote,
-  saveQnaAnswer, setAwardFrame, setAwardPick, setHouseStage,
-  setYearCompass2027, stepStudyRound, store, toggleGoalStep,
-  toggleHomeTipFav, toggleStudyTask
+  addStudyPlan, addStudyTask, calcDDay, claimBox, clearAllRoomsDecor,
+  countOpenedDays, currentUser, deleteCustomQuote, deleteGoalPlanner,
+  deleteGoalStep, deleteHomeTip, deleteStudyPlan, deleteStudyTask,
+  displayFloorNum, ensureDefaultRoutines, ensureDevotionRoutines, esc, genId,
+  getDayRec, getHealthAxesStatus, getHouseStage, getLocalDateStr,
+  getPeriodReport, getStageInfo, getStageProgress, getUnlockStats, getYM,
+  isFloorEnabled, persistLocal, resetAllData, resetDayRecord,
+  rewardHabitAction, saveBook, saveBookQuoteLine, saveConfig,
+  saveGratitudeLine, saveNote, setHouseStage, setStageMode, stepStudyRound,
+  store, toggleGoalStep, toggleHomeTipFav, toggleStudyTask
 } from './store.js';
 
 export function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -30,286 +26,6 @@ function badgeImgHtml(f, size = 44) {
   return `
     <img src="${assetUrl(f.badge)}" style="width:${size}px;height:${size}px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
     <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.72)}px;flex-shrink:0;">${f.icon}</span>`;
-}
-
-function wrapCanvasLines(ctx2d, text, maxWidth) {
-  const words = String(text || '').split('');
-  const lines = [];
-  let line = '';
-  for (const ch of words) {
-    const test = line + ch;
-    if (ctx2d.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = ch;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.length ? lines : [''];
-}
-
-function downloadPostcardPng(dateStr, lines, compassText) {
-  const w = 900;
-  const h = 1120;
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  const c = cv.getContext('2d');
-
-  c.fillStyle = '#FFFBF2';
-  c.fillRect(0, 0, w, h);
-  c.strokeStyle = '#4A403A';
-  c.lineWidth = 8;
-  c.strokeRect(34, 34, w - 68, h - 68);
-  c.strokeStyle = '#D5C3AA';
-  c.lineWidth = 2;
-  c.strokeRect(52, 52, w - 104, h - 104);
-
-  c.fillStyle = '#5E7A61';
-  c.font = 'bold 28px sans-serif';
-  c.textAlign = 'center';
-  c.fillText('층층일기 · 멈춤, 비움 그리고 세움', w / 2, 122);
-
-  c.fillStyle = '#2F2923';
-  c.font = 'bold 42px sans-serif';
-  c.fillText(`${dateStr} 오늘의 4줄 엽서`, w / 2, 185);
-
-  c.textAlign = 'left';
-  let y = 275;
-  lines.forEach((ln, idx) => {
-    c.fillStyle = '#8A6A3E';
-    c.font = 'bold 24px sans-serif';
-    c.fillText(`0${idx + 1}.`, 92, y);
-    c.fillStyle = '#2F2923';
-    c.font = '28px sans-serif';
-    const wrapped = wrapCanvasLines(c, ln, w - 230);
-    wrapped.forEach((wl, wi) => {
-      c.fillText(wl, 150, y + wi * 42);
-    });
-    y += Math.max(1, wrapped.length) * 42 + 46;
-    c.strokeStyle = '#E5D8C5';
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.moveTo(92, y - 24);
-    c.lineTo(w - 92, y - 24);
-    c.stroke();
-  });
-
-  if (compassText) {
-    c.fillStyle = '#F5EBDA';
-    c.fillRect(88, h - 220, w - 176, 105);
-    c.fillStyle = '#7C5E2C';
-    c.font = 'bold 22px sans-serif';
-    c.fillText('🧭 2027 나의 한 문장', 114, h - 176);
-    c.fillStyle = '#2F2923';
-    c.font = 'bold 26px sans-serif';
-    c.fillText(compassText.slice(0, 34), 114, h - 136);
-  }
-
-  c.textAlign = 'center';
-  c.fillStyle = '#8C7B6B';
-  c.font = '22px sans-serif';
-  c.fillText('LayerDay · 쓰지 않아도 머물면 채워지는 작은 집', w / 2, h - 72);
-
-  const a = document.createElement('a');
-  a.download = `층층일기-엽서-${dateStr}.png`;
-  a.href = cv.toDataURL('image/png');
-  a.click();
-}
-
-function downloadAwardPosterPng(titleText, rows, frameId) {
-  const fr = AWARD_FRAMES.find((f) => f.id === frameId) || AWARD_FRAMES[0];
-  const w = 960;
-  const h = 1360;
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  const c = cv.getContext('2d');
-
-  c.fillStyle = fr.bg;
-  c.fillRect(0, 0, w, h);
-
-  c.strokeStyle = fr.border;
-  c.lineWidth = 10;
-  c.strokeRect(32, 32, w - 64, h - 64);
-  c.strokeStyle = fr.border;
-  c.globalAlpha = 0.35;
-  c.lineWidth = 2;
-  c.strokeRect(50, 50, w - 100, h - 100);
-  c.globalAlpha = 1;
-
-  c.fillStyle = fr.accent;
-  c.fillRect(w / 2 - 150, 84, 300, 44);
-  c.fillStyle = '#FFFDF8';
-  c.font = 'bold 24px sans-serif';
-  c.textAlign = 'center';
-  c.fillText('MY AWARDS', w / 2, 114);
-
-  c.fillStyle = '#2F2923';
-  c.font = 'bold 46px sans-serif';
-  c.fillText(`🌿 ${titleText} 🌿`, w / 2, 194);
-
-  c.textAlign = 'left';
-  let y = 266;
-  rows.slice(0, 12).forEach((item, idx) => {
-    c.fillStyle = fr.accent;
-    c.beginPath();
-    c.arc(106, y - 9, 18, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#FFFDF8';
-    c.font = 'bold 19px sans-serif';
-    c.textAlign = 'center';
-    c.fillText(String(idx + 1), 106, y - 2);
-
-    c.textAlign = 'left';
-    c.fillStyle = fr.sub;
-    c.font = 'bold 22px sans-serif';
-    c.fillText(item.q, 140, y - 14);
-
-    c.fillStyle = '#2F2923';
-    c.font = 'bold 26px sans-serif';
-    c.fillText((item.a || '아직 비어 있음').slice(0, 32), 140, y + 20);
-
-    c.strokeStyle = fr.border;
-    c.globalAlpha = 0.2;
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.moveTo(88, y + 38);
-    c.lineTo(w - 88, y + 38);
-    c.stroke();
-    c.globalAlpha = 1;
-    y += 84;
-  });
-
-  c.textAlign = 'center';
-  c.fillStyle = fr.sub;
-  c.font = '22px sans-serif';
-  c.fillText('층층일기 (LayerDay) · 멈춤, 비움 그리고 세움', w / 2, h - 64);
-
-  const a = document.createElement('a');
-  a.download = `층층일기-나만의시상식-${getLocalDateStr()}.png`;
-  a.href = cv.toDataURL('image/png');
-  a.click();
-}
-
-// ===== 0단계 멈춤 · 10초 숨 고르기 모달 =====
-export function openPauseBreathModal(dateStr, onDone, toast) {
-  let sec = 10;
-  let timer = null;
-  document.getElementById('editorModalTitle').textContent = '🕯️ 멈춤 · 10초 숨 고르기';
-  const body = document.getElementById('editorBody');
-  body.innerHTML = `
-    <div style="text-align:center;">
-      <div class="row-sub" style="margin-bottom:8px;">어깨에 힘을 툭 빼고, 천천히 숨을 들이쉬고 내쉬어 보세요.</div>
-      <div class="breath-circle" id="breathCircleEl">들이쉬고… 10초</div>
-      <div class="row-sub" id="breathSubEl" style="margin:8px 0 12px;">잠깐 멈추는 것만으로 집의 온기가 채워져요.</div>
-      <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
-        <button class="btn btn-primary" id="breathFinishBtn" type="button">🕯️ 숨 고르기 완료 (온기 +1)</button>
-      </div>
-    </div>`;
-
-  const circle = document.getElementById('breathCircleEl');
-  const sub = document.getElementById('breathSubEl');
-  timer = setInterval(() => {
-    sec -= 1;
-    if (!document.getElementById('breathCircleEl')) { clearInterval(timer); return; }
-    if (sec > 0) {
-      circle.textContent = `${sec % 4 >= 2 ? '들이쉬고…' : '내쉬고…'} ${sec}초`;
-    } else {
-      clearInterval(timer);
-      circle.textContent = '편안해졌어요 ✨';
-      sub.textContent = '아주 잘 쉬었어요! 아래 버튼을 눌러 집의 온기를 채워보세요.';
-    }
-  }, 1000);
-
-  document.getElementById('breathFinishBtn').onclick = () => {
-    clearInterval(timer);
-    doPauseRest(dateStr);
-    closeModal('editorModal');
-    if (toast) toast('🕯️ 온기 +1 · 집이 더 튼튼해졌어요!');
-    if (typeof onDone === 'function') onDone();
-  };
-  openModal('editorModal');
-}
-
-// ===== 0단계 비움 · 걱정 종이비행기 모달 =====
-export function openClearWorryModal(dateStr, onDone, toast) {
-  const rec = getDayRec(dateStr);
-  const recent = (rec.clearedWorries || []).slice(0, 4);
-  document.getElementById('editorModalTitle').textContent = '✈️ 비움 · 걱정 날려 보내기';
-  document.getElementById('editorBody').innerHTML = `
-    <div class="form-group">
-      <label>머릿속을 무겁게 하는 걱정이나 미룬 일 1줄을 적어보세요</label>
-      <textarea class="input" id="clearWorryInput" placeholder="예: 내일 할 일 걱정, 괜히 신경 쓰였던 한마디"></textarea>
-    </div>
-    <button class="btn btn-primary" id="clearWorrySendBtn" type="button">✈️ 종이비행기로 날려 보내기 (온기 +1)</button>
-    ${recent.length ? `
-      <div class="form-group" style="margin-top:6px;">
-        <label>오늘 멀리 날려 보낸 것들 (${rec.clearedWorries.length}건)</label>
-        <div class="list" style="gap:4px;">
-          ${recent.map((w) => `<div class="note-card" style="padding:7px 9px;opacity:0.78;">✈️ ${esc(w.text)}</div>`).join('')}
-        </div>
-      </div>` : ''}`;
-
-  document.getElementById('clearWorrySendBtn').onclick = () => {
-    const val = document.getElementById('clearWorryInput')?.value.trim() || '';
-    if (!val) { if (toast) toast('날려 보낼 생각 한 줄만 적어보세요!'); return; }
-    clearWorryNote(dateStr, val);
-    closeModal('editorModal');
-    if (toast) toast('✈️ 걱정을 창밖으로 멀리 날렸어요! (온기 +1)');
-    if (typeof onDone === 'function') onDone();
-  };
-  openModal('editorModal');
-  setTimeout(() => document.getElementById('clearWorryInput')?.focus(), 80);
-}
-
-// ===== 0단계 세움 · 오늘 1가지 & 1문장 모달 =====
-export function openSoloBuildModal(dateStr, onDone, toast) {
-  const rec = getDayRec(dateStr);
-  document.getElementById('editorModalTitle').textContent = '✏️ 세움 · 오늘 딱 1가지만';
-  document.getElementById('editorBody').innerHTML = `
-    <div class="row-sub">전부 다 채우지 않아도 돼요. 마음에 끌리는 칸 하나만 적어도 물방울이 쌓여요!</div>
-    <div class="form-group">
-      <label>① 오늘 하루 한마디 (오늘은 ___ 날)</label>
-      <input class="input" id="sbWordIn" value="${esc(rec.wordOfDay || '')}" placeholder="예: 천천히 걷는, 차 한 잔 여유 있는" />
-    </div>
-    <div class="form-group">
-      <label>② 책 15분 · 마음에 남은 1문장 (선택)</label>
-      <input class="input" id="sbBookTitleIn" value="${esc(rec.bookQuoteTitle || '')}" placeholder="책 제목 (선택)" style="margin-bottom:4px;" />
-      <textarea class="input" id="sbBookQuoteIn" placeholder="기억에 남은 문장 한 줄">${esc(rec.bookQuote || '')}</textarea>
-    </div>
-    <div class="form-group">
-      <label>③ 오늘 감사한 일 1줄 (선택)</label>
-      <input class="input" id="sbGratIn" value="${esc(rec.gratitude || '')}" placeholder="예: 가족과 웃으며 저녁 먹은 시간" />
-    </div>
-    <button class="btn btn-primary" id="sbSaveBtn" type="button">💧 저장하고 물방울 받기</button>`;
-
-  document.getElementById('sbSaveBtn').onclick = () => {
-    const word = document.getElementById('sbWordIn')?.value.trim() || '';
-    const bTitle = document.getElementById('sbBookTitleIn')?.value.trim() || '';
-    const bQuote = document.getElementById('sbBookQuoteIn')?.value.trim() || '';
-    const grat = document.getElementById('sbGratIn')?.value.trim() || '';
-    if (!word && !bQuote && !grat) {
-      if (toast) toast('셋 중 편한 칸 하나만 적어보세요!');
-      return;
-    }
-    if (word) rec.wordOfDay = word;
-    if (bQuote) saveBookQuoteLine(dateStr, bTitle, bQuote);
-    if (grat) saveGratitudeLine(dateStr, grat);
-    if (!bQuote && !grat) {
-      store.decor.waterDrops = (store.decor.waterDrops || 0) + 1;
-      rewardHabitAction({ floorId: '2F', kind: 'solo_build', dateStr });
-      recordStageAction(1);
-    }
-    saveDay(dateStr);
-    saveConfig({ immediate: true });
-    closeModal('editorModal');
-    if (toast) toast('💧 물방울이 생겼어요! 화분을 톡 눌러 물을 줘보세요.');
-    if (typeof onDone === 'function') onDone();
-  };
-  openModal('editorModal');
-  setTimeout(() => document.getElementById('sbWordIn')?.focus(), 80);
 }
 
 // ===== 책 15분 읽기 + 1문장 전용 모달 =====
@@ -528,7 +244,7 @@ export function openGiftModal(dateStr, onRefresh, toast) {
           lastResultHtml = res.type === 'item'
             ? `<div class="card soft-green" style="margin:0;text-align:center;">
                  <img style="width:108px;height:108px;object-fit:contain;margin:0 auto;" src="${assetUrl(res.item.file)}" onerror="this.style.display='none';" />
-                 <div style="font-weight:900;font-size:1rem;margin-top:4px;">🎉 ${esc(res.item.ko)} 선물 획득!</div>
+                 <div style="font-weight:900;font-size:1rem;margin-top:4px;">🎉 ${esc(res.item.ko)} 획득!</div>
                  <div class="row-sub">[꾸미기 → 내 보관함]에서 방에 놓아보세요.</div>
                </div>`
             : `<div class="card soft-green" style="margin:0;text-align:center;">
@@ -548,40 +264,34 @@ export function openGiftModal(dateStr, onRefresh, toast) {
 
 export function openResourceGuideModal() {
   const st = getUnlockStats();
-  document.getElementById('guideModalTitle').textContent = '💡 코인 · 물 · 온기 · 씨앗 안내';
+  document.getElementById('guideModalTitle').textContent = '💡 코인 · 물방울 · 씨앗 사용법';
   document.getElementById('guideBody').innerHTML = `
     <div class="modal-hero-banner">
       <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
-      <div class="hero-copy">쉬고, 비우고, 하루 1가지를 남기면 4가지 선물이 쌓여 우리 집이 차근차근 넓어져요!</div>
+      <div class="hero-copy">매일 기록하고 체크하면 3가지 선물이 쌓여요! 모은 선물로 방을 꾸미고 옥상 텃밭을 키워봐요.</div>
     </div>
 
     <div class="list">
       <div class="card" style="margin:0;">
-        <div class="card-title">🕯️ 온기 (보유 ${store.decor.warmth || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> [멈춤] 10초 숨 고르기, [비움] 걱정 날리기, [🛋️ 쉬기], 밤 쉼터 폰 내려놓기</div>
-        <div class="row-sub" style="margin-top:3px;"><b>무엇이 좋나요?</b> 억지로 숙제하지 않고 쉬기만 해도 집이 튼튼해지고 다음 방이 열려요!</div>
+        <div class="card-title">✦ 별빛 코인 (보유 ${store.decor.coins || 0})</div>
+        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 모든 방 습관 체크, 오늘의 선물, 옥상 수확(+20✦) & 새 모이(+10✦)</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [꾸미기 → 상점 열기]에서 가구·소품·반려동물 열기</div>
       </div>
 
       <div class="card" style="margin:0;">
         <div class="card-title">💧 물방울 (보유 ${store.decor.waterDrops || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> [세움] 오늘 1가지·책 1문장·감사, 건강방 운동·식단·303호 몸 돌보기</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 내 방 화분과 옥상 5칸 화분에 물을 주어 꽃과 열매를 키워요.</div>
-      </div>
-
-      <div class="card" style="margin:0;">
-        <div class="card-title">✦ 별빛 코인 (보유 ${store.decor.coins || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 하루 기록, 오늘의 선물, 화분 꽃 수확(+20✦), 새 친구 방문(+10✦)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 1단계부터 열리는 [꾸미기 → 상점]에서 가구·소품·반려동물 열기</div>
+        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 건강방(운동·식단·303호 몸 돌보기) 체크(+2💧), 마음방·밤 쉼터 체크(+1💧)</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 방 안 화분 성장 & 옥상 5칸 화분 물 주기</div>
       </div>
 
       <div class="card" style="margin:0;">
         <div class="card-title">🌱 씨앗 (보유 ${store.decor.seeds || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 살림·아이·알뜰·공부·취미방 기록 체크(+1🌱)</div>
+        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 살림·아이·알뜰·공부·취미방 체크(+1🌱)</div>
         <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 옥상 텃밭에서 <b>[새 모이 주기]</b> → 새 친구 방문 & +10✦ 보너스!</div>
       </div>
 
       <div class="card soft-green" style="margin:0;">
-        <div class="card-title">🏠 지금까지 쌓인 발자국</div>
+        <div class="card-title">🔒 지금까지 쌓인 발자국</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
           <span class="pill pill-amber">🪟 불 켜진 날 ${st.days}일</span>
           <span class="pill pill-blue">💧 물 주기 ${st.water}회</span>
@@ -597,15 +307,14 @@ export function openResourceGuideModal() {
 
 export function renderElevatorModal(ctx, onGoFloor, onRefresh, toast) {
   const body = document.getElementById('elevatorBody');
-  const stageNum = getHouseStage();
-  const stInfo = getStageInfo(stageNum);
+  const stProg = getStageProgress();
   const enabled = FLOOR_ORDER.filter(isFloorEnabled);
   const locked = FLOOR_ORDER.filter((id) => !isFloorEnabled(id));
 
   body.innerHTML = `
     <div class="modal-hero-banner" style="background:var(--surface-soft);">
       <img class="mascot-pop" src="${assetUrl('mascot_cheung_elev.png')}" alt="층층이" onerror="this.style.display='none';" />
-      <div class="hero-copy">현재 <b>${esc(stInfo.short)}</b>이에요!<div class="row-sub" style="margin-top:2px;">가고 싶은 방을 톡 누르면 바로 이동해요.</div></div>
+      <div class="hero-copy">가고 싶은 방을 톡 누르면 엘리베이터로 바로 이동해요!</div>
     </div>
     <div class="elev-grid">
       ${enabled.map((id) => {
@@ -625,29 +334,19 @@ export function renderElevatorModal(ctx, onGoFloor, onRefresh, toast) {
     ${locked.length ? `
       <div class="card" style="margin:0;background:var(--surface-soft);">
         <div style="font-size:0.84rem;font-weight:900;margin-bottom:4px;">🔒 앞으로 열릴 방 (${locked.length}곳)</div>
-        <div class="row-sub" style="margin:0 0 7px;">${esc(stInfo.nextTip)}</div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <div class="row-sub" style="margin:0 0 7px;">불 켜진 날 <b>${stProg.remain}일</b> 더 쌓이면 <b>${esc(stProg.nextReward)}</b>이 열려요.</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
           ${locked.map((id) => `<span class="pill">${FLOOR_MAP[id]?.icon || '🚪'} ${esc(FLOOR_MAP[id]?.ko || id)}</span>`).join('')}
         </div>
-        ${store.config.appMode !== 'public' ? `
-          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
-            ${stageNum < 4 ? `<button class="btn btn-soft btn-sm" id="elevNextStageBtn" type="button">✨ 다음 단계 미리 열기</button>` : ''}
-            <button class="btn btn-soft btn-sm" id="elevAllStageBtn" type="button">🏠 전체 방 한 번에 열기</button>
-          </div>` : ''}
+        <button class="btn btn-soft btn-sm" id="elevUnlockAllBtn" type="button">🏠 전체 방 바로 열기</button>
       </div>` : ''}`;
 
   body.querySelectorAll('[data-elev-go]').forEach((btn) => {
     btn.onclick = () => { closeModal('elevatorModal'); onGoFloor(btn.dataset.elevGo); };
   });
-  body.querySelector('#elevNextStageBtn')?.addEventListener('click', () => {
-    const next = setHouseStage(stageNum + 1);
-    if (toast) toast(`🎉 [${getStageInfo(next).short}] 단계가 열렸어요!`);
-    if (typeof onRefresh === 'function') onRefresh();
-    renderElevatorModal(ctx, onGoFloor, onRefresh, toast);
-  });
-  body.querySelector('#elevAllStageBtn')?.addEventListener('click', () => {
-    setHouseStage(4);
-    if (toast) toast('🏠 모든 방이 열렸어요! 설정에서 언제든 0단계로 돌아갈 수 있어요.');
+  body.querySelector('#elevUnlockAllBtn')?.addEventListener('click', () => {
+    setStageMode('all');
+    if (toast) toast('🏠 모든 방이 열렸어요! 설정에서 언제든 천천히 넓히기로 바꿀 수 있어요.');
     if (typeof onRefresh === 'function') onRefresh();
     renderElevatorModal(ctx, onGoFloor, onRefresh, toast);
   });
@@ -655,23 +354,23 @@ export function renderElevatorModal(ctx, onGoFloor, onRefresh, toast) {
 }
 
 export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
-  const guideOrder = { '1F': 1, 'RF': 2, '2F': 3, 'B1': 4, '3F': 5, '4F': 6, '9F': 7, '7F': 8, '5F': 9, '8F': 10 };
+  const guideOrder = { '1F': 1, '2F': 2, '3F': 3, '4F': 4, '9F': 5, '7F': 6, '5F': 7, '8F': 8, 'B1': 9, 'RF': 10 };
   const enabled = FLOOR_ORDER.filter(isFloorEnabled).sort((a, b) => (guideOrder[a] || 99) - (guideOrder[b] || 99));
   let showAllGuide = false;
   document.getElementById('guideModalTitle').textContent = '🗺️ 우리 집 층별 안내도';
   const body = document.getElementById('guideBody');
 
   function draw() {
-    const vis = showAllGuide ? enabled : enabled.slice(0, 4);
+    const vis = showAllGuide ? enabled : enabled.slice(0, 3);
     const hideCnt = Math.max(0, enabled.length - vis.length);
     body.innerHTML = `
       <div class="modal-hero-banner">
         <img class="mascot-pop" src="${assetUrl('mascot_cheung_wink.png')}" alt="층층이" onerror="this.style.display='none';" />
-        <div class="hero-copy">층층일기는 <b>멈춤 → 비움 → 세움</b> 순서로 가볍게 머물며 집을 넓혀 가는 공간이에요!</div>
+        <div class="hero-copy">층층일기는 <b>멈춤, 비움 그리고 세움</b>의 리듬으로 하루를 가볍게 챙기는 우리 집이에요!</div>
       </div>
       <div class="grid-2">
-        <button class="btn btn-primary btn-sm" id="guideToPlannerBtn" type="button">🧭 목표 · 학습 계획</button>
-        <button class="btn btn-soft btn-sm" id="guideToResBtn" type="button">💡 코인·물·온기 안내</button>
+        <button class="btn btn-primary btn-sm" id="guideToPlannerBtn" type="button">🧭 목표 · 공부 계획</button>
+        <button class="btn btn-soft btn-sm" id="guideToResBtn" type="button">💡 코인·물·씨앗 안내</button>
       </div>
       <div class="list">
         ${vis.map((id) => {
@@ -686,9 +385,9 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
             </div>`;
         }).join('')}
       </div>
-      ${enabled.length > 4 ? `
+      ${enabled.length > 3 ? `
         <button class="expand-toggle-btn" id="guideToggleAllBtn" type="button">
-          ${showAllGuide ? '▲ 간단히 보기' : `▼ 나머지 방 안내 더 보기 (+${hideCnt}곳)`}
+          ${showAllGuide ? '▲ 3곳만 간단히 보기' : `▼ 나머지 방 안내 더 보기 (+${hideCnt}곳)`}
         </button>` : ''}`;
 
     document.getElementById('guideToPlannerBtn').onclick = () => {
@@ -736,10 +435,10 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   const body = document.getElementById('editorBody');
 
   function draw() {
-    document.getElementById('editorModalTitle').textContent = '🧭 목표 · 학습 계획';
+    document.getElementById('editorModalTitle').textContent = '🧭 목표 · 공부 계획';
     const tabsHtml = `
       <div class="seg">
-        <button class="seg-btn ${tab === 'goal' ? 'active' : ''}" data-ptab="goal" type="button">🌟 목표 · 하고 싶은 일</button>
+        <button class="seg-btn ${tab === 'goal' ? 'active' : ''}" data-ptab="goal" type="button">🌟 목표 · 버킷</button>
         <button class="seg-btn ${tab === 'study' ? 'active' : ''}" data-ptab="study" type="button">📚 공부 계획표</button>
       </div>`;
 
@@ -799,7 +498,7 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
                     </div>`).join('')}
                 </div>
                 <div class="inline-add">
-                  <input class="input" data-gstep-in="${g.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="세부 단계 추가하기" />
+                  <input class="input" data-gstep-in="${g.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="세부 실행 단계 추가하기" />
                   <button class="btn btn-soft btn-sm" data-add-gstep="${g.id}" type="button">+ 단계</button>
                 </div>
               </div>`;
@@ -920,409 +619,80 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   openModal('editorModal');
 }
 
-// ===== 4탭 우편함 (오늘 엽서·2027 / 나만의 시상식 / 40문답 창고 / 층별 분석) =====
-export function openReportModal(initialTab = 'postcard', onRefresh, toast, dateStr = getLocalDateStr()) {
+// ===== 간소화된 우편함 (3초 만에 훑는 주간·월간 편지) =====
+export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
   saveConfig();
   if (typeof onRefresh === 'function') onRefresh();
 
-  let mainTab = typeof initialTab === 'number' ? 'analysis' : (['postcard', 'awards', 'qna', 'analysis'].includes(initialTab) ? initialTab : 'postcard');
-  let daysCount = typeof initialTab === 'number' ? initialTab : 7;
-  let qnaRound = 'r1';
-  let awardScope = 'month';
-  let sortMode = 'floor';
-  let showAllFloorRows = false;
-  let expandAllDetails = false;
-  let expandedFloors = new Set();
-
+  let daysCount = initialDays === 30 ? 30 : 7;
   const body = document.getElementById('guideBody');
 
-  function renderFloorExtraHtml(s) {
-    const ex = s.extra || {};
-    const allExpCats = getAllExpenseCats();
-    if (ex.kind === 'money' && ex.spendingProfile) {
-      const sp = ex.spendingProfile;
-      const topCats = ex.topCats || [];
-      return `
-        <div style="margin-top:4px;">
-          <span class="pill pill-blue" style="margin-bottom:4px;">${esc(sp.type)}</span>
-          ${sp.totalSpend > 0 ? `
-            <div class="spend-split-bar">
-              <div class="spend-seg-good" style="width:${sp.goodPct}%;"></div>
-              <div class="spend-seg-need" style="width:${sp.needPct}%;"></div>
-              <div class="spend-seg-meh" style="width:${sp.mehPct}%;"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--text-muted);margin-bottom:5px;">
-              <span>😊 만족 ${sp.goodPct}%</span><span>✓ 필요 ${sp.needPct}%</span><span>😅 아쉬움 ${sp.mehPct}%</span>
-            </div>` : ''}
-          ${topCats.length ? topCats.map(([cid, amt]) => {
-            const c = allExpCats.find((x) => x.id === cid) || { icon: '💳', ko: cid };
-            const pct = sp.totalSpend ? Math.round((amt / sp.totalSpend) * 100) : 0;
-            return `<div style="font-size:0.78rem;display:flex;justify-content:space-between;margin-top:2px;"><span>${c.icon} ${esc(c.ko)}</span><b>${amt.toLocaleString()}원 (${pct}%)</b></div>`;
-          }).join('') : ''}
-        </div>`;
-    }
-    if (ex.kind === 'kids' && ex.kidTotals) {
-      return `
-        <div style="margin-top:4px;">
-          <div class="choice-grid-4">
-            ${KID_PILLARS.map((p) => `<div class="pill ${p.cls}" style="justify-content:center;padding:4px 6px;font-size:0.76rem;">${p.icon} ${p.ko} ${ex.kidTotals[p.id] || 0}회</div>`).join('')}
-          </div>
-        </div>`;
-    }
-    if (ex.kind === 'health') {
-      return `
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
-          <span class="pill">3천보 ${ex.walkT1 || 0}일</span>
-          <span class="pill pill-blue">6천보 ${ex.walkT2 || 0}일</span>
-          <span class="pill pill-accent">만보 ${ex.manboDays || 0}일</span>
-          <span class="pill pill-amber">303호 몸 돌보기 ${ex.recoveryDays || 0}일</span>
-        </div>`;
-    }
-    if (ex.kind === 'mind' && ((ex.posStamps || 0) + (ex.heavyStamps || 0) > 0)) {
-      return `
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
-          <span class="pill pill-accent">😊 평온·감사 우표 ${ex.posStamps}통</span>
-          <span class="pill pill-rose">🌧️ 지침·속상 우표 ${ex.heavyStamps}통</span>
-        </div>`;
-    }
-    return '';
-  }
-
   function draw() {
-    document.getElementById('guideModalTitle').textContent = '💌 층층이 우편함 · 시상식';
-    const topTabs = `
+    const rep = getPeriodReport(daysCount);
+    document.getElementById('guideModalTitle').textContent = `💌 층층이의 ${daysCount === 7 ? '주간' : '월간'} 우편함`;
+
+    body.innerHTML = `
       <div class="seg">
-        <button class="seg-btn ${mainTab === 'postcard' ? 'active' : ''}" data-mtab="postcard" type="button">✉️ 엽서·2027</button>
-        <button class="seg-btn ${mainTab === 'awards' ? 'active' : ''}" data-mtab="awards" type="button">🏆 시상식</button>
-        <button class="seg-btn ${mainTab === 'qna' ? 'active' : ''}" data-mtab="qna" type="button">📝 40문답</button>
-        <button class="seg-btn ${mainTab === 'analysis' ? 'active' : ''}" data-mtab="analysis" type="button">📊 분석</button>
-      </div>`;
+        <button class="seg-btn ${daysCount === 7 ? 'active' : ''}" data-rep-days="7" type="button">최근 7일</button>
+        <button class="seg-btn ${daysCount === 30 ? 'active' : ''}" data-rep-days="30" type="button">최근 30일</button>
+      </div>
 
-    if (mainTab === 'postcard') {
-      const lines = buildFourLinePostcard(dateStr);
-      const compass = store.config.yearCompass2027 || '';
-      const rep30 = getPeriodReport(30, dateStr);
-      body.innerHTML = `${topTabs}
-        <div class="postcard-preview">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <b style="color:var(--primary);font-size:0.9rem;">✉️ ${esc(dateStr)} 오늘의 4줄 엽서</b>
-            <span class="pill pill-amber" style="font-size:0.72rem;">자동 완성</span>
-          </div>
-          ${lines.map((ln, i) => `<div class="pc-line"><b>0${i + 1}.</b> ${esc(ln)}</div>`).join('')}
-        </div>
-        <button class="btn btn-primary" id="savePostcardPngBtn" type="button">🖼️ 오늘 엽서 사진으로 저장 (PNG)</button>
-
-        <div class="card soft-green" style="margin:0;">
-          <div class="card-title" style="margin-bottom:5px;">🧭 2027 새해 나의 한 문장</div>
-          <div class="row-sub" style="margin:0 0 6px;">거창한 계획 대신, 2027년을 어떤 마음으로 보내고 싶은지 한 줄만 적어두세요.</div>
-          <div class="inline-add">
-            <input class="input" id="compass2027Input" value="${esc(compass)}" placeholder="예: 서두르지 않고 내 집처럼 차곡차곡 쌓는 해" />
-            <button class="btn btn-primary btn-sm" id="saveCompass2027Btn" type="button">저장</button>
+      <div class="modal-hero-banner">
+        <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
+        <div class="hero-copy">
+          <div>최근 ${daysCount}일 중 <b>${rep.litDays}일</b> 불이 켜졌어요!</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+            <span class="pill pill-accent">🏃 몸 ${rep.bodyDays}일</span>
+            <span class="pill pill-rose">🩷 마음 ${rep.mindDays}일</span>
+            <span class="pill pill-blue">🌙 쉼 ${rep.restDays}일</span>
           </div>
         </div>
+      </div>
 
-        <div class="card" style="margin:0;">
-          <div class="card-title" style="margin-bottom:5px;">💌 층층이의 이달 답장</div>
-          <div style="font-size:0.86rem;line-height:1.55;">
-            최근 한 달 동안 <b>${rep30.litDays}일</b>이나 집의 불을 켜주었어요!<br/>
-            잠깐 쉬기 <b>${rep30.pauseCnt}회</b>, 걱정 비우기 <b>${rep30.clearWorryCnt}건</b>, 책 1문장 <b>${rep30.bookQuoteDays}일</b>이 차곡차곡 쌓였어요.<br/>
-            완벽한 날보다 오늘도 돌아와 문을 연 하루가 훨씬 귀해요. 다음 달도 천천히 함께해요!
-          </div>
-        </div>`;
-
-      body.querySelector('#savePostcardPngBtn').onclick = () => {
-        downloadPostcardPng(dateStr, lines, store.config.yearCompass2027 || '');
-        if (toast) toast('🖼️ 오늘의 4줄 엽서를 사진으로 저장했어요!');
-      };
-      body.querySelector('#saveCompass2027Btn').onclick = () => {
-        setYearCompass2027(body.querySelector('#compass2027Input')?.value || '');
-        if (toast) toast('🧭 2027 나의 한 문장을 저장했어요!');
-        draw();
-      };
-    } else if (mainTab === 'awards') {
-      const awardQs = QNA_40_LIST.filter((x) => x.award);
-      const suggestions = getAutoAwardSuggestions();
-      const curFrame = AWARD_FRAMES.find((f) => f.id === store.awardFrame) || AWARD_FRAMES[0];
-      const monthNum = Number(dateStr.slice(5, 7)) || 12;
-      const posterTitle = awardScope === 'month' ? `${monthNum}월 미니 시상식` : '2026-2027 나만의 시상식';
-      const rows = awardQs.map((item) => ({
-        id: item.id,
-        q: item.q,
-        a: store.awardPicks?.[item.id] || store.qnaAnswers?.[item.id] || '',
-        autoFrom: item.autoFrom
-      }));
-
-      body.innerHTML = `${topTabs}
-        <div class="seg">
-          <button class="seg-btn ${awardScope === 'month' ? 'active' : ''}" data-aw-scope="month" type="button">🌿 이달의 미니 시상식</button>
-          <button class="seg-btn ${awardScope === 'year' ? 'active' : ''}" data-aw-scope="year" type="button">🏆 2026·2027 연말 시상식</button>
-        </div>
-
-        <div class="chip-bar">
-          ${AWARD_FRAMES.map((fr) => `
-            <button class="chip ${curFrame.id === fr.id ? 'active' : ''}" data-aw-frame="${fr.id}" type="button">
-              🎨 ${esc(fr.ko)}${fr.plus && store.config.appMode === 'public' ? ' (플러스)' : ''}
-            </button>`).join('')}
-        </div>
-
-        <div class="award-poster-card" style="background:${curFrame.bg};border-color:${curFrame.border};">
-          <div style="text-align:center;margin-bottom:8px;">
-            <span class="pill" style="background:${curFrame.accent};color:#fff;font-size:0.74rem;">MY AWARDS</span>
-            <div style="font-size:1.05rem;font-weight:900;margin-top:4px;color:#2F2923;">🌿 ${esc(posterTitle)} 🌿</div>
-          </div>
-          ${rows.map((r, idx) => `
-            <div class="award-poster-row" style="border-color:${curFrame.border}33;">
-              <b style="color:${curFrame.accent};min-width:20px;">${idx + 1}.</b>
-              <div style="flex:1;min-width:0;">
-                <div style="font-size:0.75rem;color:${curFrame.sub};font-weight:700;">${esc(r.q)}</div>
-                <div style="font-size:0.86rem;font-weight:900;color:#2F2923;">${r.a ? esc(r.a) : '<span style="opacity:0.45;font-weight:600;">아래에서 채워보세요</span>'}</div>
-              </div>
-            </div>`).join('')}
-        </div>
-
-        <button class="btn btn-primary" id="downloadAwardBtn" type="button">🖼️ 시상식 포스터 사진 저장 (PNG)</button>
-
-        <div class="card" style="margin:0;">
-          <div class="card-title" style="margin-bottom:6px;">✍️ 시상식 항목 채우기 (평소 기록 자동 추천)</div>
-          <div class="list" style="gap:7px;">
-            ${rows.map((r, idx) => {
-              const sugs = r.autoFrom ? (suggestions[r.autoFrom] || []) : [];
-              return `
-                <div class="qna-item-card">
-                  <div style="font-size:0.82rem;font-weight:900;">${idx + 1}. ${esc(r.q)}</div>
-                  <div class="inline-add">
-                    <input class="input" data-aw-in="${r.id}" value="${esc(r.a)}" placeholder="직접 적거나 아래 추천을 톡 눌러보세요" />
-                    <button class="btn btn-soft btn-sm" data-aw-save="${r.id}" type="button">저장</button>
-                  </div>
-                  ${sugs.length ? `
-                    <div class="chip-bar" style="padding-bottom:0;">
-                      ${sugs.map((sg) => `<button class="chip" style="font-size:0.72rem;padding:3px 8px;" data-aw-pick="${r.id}||${esc(sg)}" type="button">+ ${esc(sg.slice(0, 18))}</button>`).join('')}
-                    </div>` : ''}
-                </div>`;
-            }).join('')}
-          </div>
-        </div>`;
-
-      body.querySelectorAll('[data-aw-scope]').forEach((b) => { b.onclick = () => { awardScope = b.dataset.awScope; draw(); }; });
-      body.querySelectorAll('[data-aw-frame]').forEach((b) => {
-        b.onclick = () => {
-          const fr = AWARD_FRAMES.find((x) => x.id === b.dataset.awFrame);
-          if (fr?.plus && store.config.appMode === 'public') {
-            if (toast) toast('✨ [초록 숲길]은 층층 플러스 체험 프레임이에요! (가족용 모드에선 무료)');
-            return;
-          }
-          setAwardFrame(b.dataset.awFrame);
-          draw();
-        };
-      });
-      body.querySelectorAll('[data-aw-save]').forEach((b) => {
-        b.onclick = () => {
-          const id = b.dataset.awSave;
-          const val = body.querySelector(`[data-aw-in="${id}"]`)?.value || '';
-          setAwardPick(id, val);
-          saveQnaAnswer(id, val);
-          if (toast) toast('🏆 시상식 항목을 저장했어요!');
-          draw();
-        };
-      });
-      body.querySelectorAll('[data-aw-pick]').forEach((b) => {
-        b.onclick = () => {
-          const [id, val] = b.dataset.awPick.split('||');
-          setAwardPick(id, val);
-          saveQnaAnswer(id, val);
-          if (toast) toast('✨ 내 기록에서 후보를 채웠어요!');
-          draw();
-        };
-      });
-      body.querySelector('#downloadAwardBtn').onclick = () => {
-        downloadAwardPosterPng(posterTitle, rows, curFrame.id);
-        if (toast) toast('🏆 나만의 시상식 포스터를 저장했어요!');
-      };
-    } else if (mainTab === 'qna') {
-      const answeredCnt = Object.keys(store.qnaAnswers || {}).filter((k) => (store.qnaAnswers[k] || '').trim()).length;
-      const list = QNA_40_LIST.filter((x) => x.round === qnaRound);
-      body.innerHTML = `${topTabs}
-        <div class="card soft-green" style="margin:0;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <b>📝 40문답 조각 창고</b>
-            <span class="pill pill-accent">${answeredCnt}/40 답함</span>
-          </div>
-          <div class="row-sub" style="margin:3px 0 0;">한 번에 다 쓰지 않아도 괜찮아요. 생각날 때 한 문항씩만 채워두면 연말 시상식으로 이어져요!</div>
-        </div>
-
-        <div class="chip-bar">
-          ${AWARD_ROUNDS.map((rd) => `
-            <button class="chip ${qnaRound === rd.id ? 'active' : ''}" data-qna-rd="${rd.id}" type="button">
-              R${rd.num} ${esc(rd.title)}
-            </button>`).join('')}
-        </div>
-
-        <div class="list" style="gap:7px;">
-          ${list.map((item) => {
-            const val = store.qnaAnswers?.[item.id] || '';
-            return `
-              <div class="qna-item-card">
-                <div style="font-size:0.83rem;font-weight:900;">${esc(item.q)}${item.award ? ' <span class="pill pill-amber" style="font-size:0.68rem;padding:1px 6px;">시상식 연동</span>' : ''}</div>
-                <div class="inline-add">
-                  <input class="input" data-qna-in="${item.id}" value="${esc(val)}" placeholder="짧게 한 줄로 답해보세요" />
-                  <button class="btn btn-primary btn-sm" data-qna-save="${item.id}" type="button">저장</button>
-                </div>
-              </div>`;
-          }).join('')}
-        </div>`;
-
-      body.querySelectorAll('[data-qna-rd]').forEach((b) => { b.onclick = () => { qnaRound = b.dataset.qnaRd; draw(); }; });
-      body.querySelectorAll('[data-qna-save]').forEach((b) => {
-        b.onclick = () => {
-          const id = b.dataset.qnaSave;
-          const val = body.querySelector(`[data-qna-in="${id}"]`)?.value || '';
-          saveQnaAnswer(id, val);
-          const item = QNA_40_LIST.find((x) => x.id === id);
-          if (item?.award) setAwardPick(id, val);
-          if (toast) toast('📝 문답을 저장했어요!');
-          draw();
-        };
-      });
-    } else {
-      const rep = getPeriodReport(daysCount, dateStr);
-      const best = rep.bestFloor ? FLOOR_MAP[rep.bestFloor] : null;
-      const bestNum = rep.bestFloor ? displayFloorNum(rep.bestFloor) : '';
-      const litPct = Math.round((rep.litDays / daysCount) * 100);
-      const deltaBadge = rep.litDelta > 0
-        ? `<span class="pill pill-accent">▲ 직전 대비 +${rep.litDelta}일</span>`
-        : rep.litDelta < 0
-          ? `<span class="pill pill-rose">▼ 직전 대비 ${rep.litDelta}일</span>`
-          : `<span class="pill">직전 기간과 동일</span>`;
-
-      const weatherTxt = (n) => n >= Math.ceil(daysCount * 0.6) ? '☀️ 아주 맑음' : n >= Math.ceil(daysCount * 0.3) ? '⛅ 잘 가고 있어요' : '🌧️ 쉬어가는 중';
-      const floorRankOrder = { '1F': 1, '2F': 2, '3F': 3, '4F': 4, '9F': 5, '7F': 6, '5F': 7, '8F': 8, 'B1': 9, 'RF': 10 };
-      const sortedStats = sortMode === 'rank'
-        ? [...rep.floorStats].sort((a, b) => (b.activeDays - a.activeDays) || (b.checks - a.checks))
-        : [...rep.floorStats].sort((a, b) => (floorRankOrder[a.fid] || 99) - (floorRankOrder[b.fid] || 99));
-      const visStats = showAllFloorRows ? sortedStats : sortedStats.slice(0, 3);
-      const hiddenFloorCnt = Math.max(0, sortedStats.length - visStats.length);
-
-      body.innerHTML = `${topTabs}
-        <div class="seg">
-          <button class="seg-btn ${daysCount === 7 ? 'active' : ''}" data-rep-days="7" type="button">최근 7일 (주간)</button>
-          <button class="seg-btn ${daysCount === 30 ? 'active' : ''}" data-rep-days="30" type="button">최근 30일 (월간)</button>
-        </div>
-
-        <div class="modal-hero-banner">
-          <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
-          <div class="hero-copy">
-            <div>최근 ${daysCount}일 중 <b>${rep.litDays}일 (${litPct}%)</b> 불이 켜졌어요!</div>
-            <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
-              ${deltaBadge}
-              ${best ? `<span class="pill pill-amber">👑 ${bestNum} ${esc(best.ko)}</span>` : ''}
-            </div>
-          </div>
-        </div>
-
-        <div class="card" style="margin:0;">
-          <div class="card-title" style="margin-bottom:8px;">🌤️ 몸 · 마음 · 쉼 균형</div>
-          <div class="list" style="font-size:0.88rem;">
-            ${[
-              { label: '🏃 몸 · 건강', d: rep.bodyDays },
-              { label: '🩷 마음 · 독서', d: rep.mindDays },
-              { label: '🌙 밤 쉼터', d: rep.restDays }
-            ].map((ax) => {
-              const pct = Math.round((ax.d / daysCount) * 100);
-              return `
-                <div>
-                  <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-                    <span>${ax.label}</span>
-                    <b>${ax.d}/${daysCount}일 (${pct}%) · ${weatherTxt(ax.d)}</b>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
-                </div>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="card" style="margin:0;">
-          <div class="card-head" style="margin-bottom:6px;">
-            <div class="card-title">📊 방별 맞춤 분석</div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              <button class="chip ${sortMode === 'floor' ? 'active' : ''}" data-rep-sort="floor" type="button">층 순서</button>
-              <button class="chip ${sortMode === 'rank' ? 'active' : ''}" data-rep-sort="rank" type="button">활동 순</button>
-              <button class="chip" id="repToggleAllBtn" type="button">${expandAllDetails ? '상세 접기' : '상세 펼치기'}</button>
-            </div>
-          </div>
-          <div class="list">
-            ${visStats.map((s) => {
+      <div class="card" style="margin:0;">
+        <div class="card-title" style="margin-bottom:7px;">🏠 방별 발자국</div>
+        ${rep.activeFloors.length ? `
+          <div class="list" style="gap:6px;">
+            ${rep.activeFloors.map((s) => {
               const f = FLOOR_MAP[s.fid] || FLOOR_MAP['1F'];
               const dNum = displayFloorNum(s.fid);
               const lbl = floorLabel(s.fid, 'ko', store.config.devotionOn);
-              const isOpen = expandAllDetails || expandedFloors.has(s.fid);
               return `
-                <div class="rep-floor-row clickable" data-rep-toggle-floor="${s.fid}">
-                  <div class="rep-floor-head">
-                    <div style="display:flex;align-items:center;gap:7px;font-weight:900;font-size:0.9rem;">
-                      ${badgeImgHtml(f, 42)}
+                <div class="simple-rep-row">
+                  ${badgeImgHtml(f, 36)}
+                  <div class="sr-main">
+                    <div class="sr-top">
                       <span>${dNum} ${esc(lbl.name)}</span>
-                      ${rep.bestFloor && s.fid === rep.bestFloor && s.activeDays > 0 ? '<span class="pill pill-amber">👑 최고</span>' : ''}
+                      <span class="pill pill-accent" style="padding:1px 8px;font-size:0.74rem;">${s.activeDays}일</span>
                     </div>
-                    <div style="display:flex;align-items:center;gap:5px;">
-                      <span class="pill ${s.rate >= 50 ? 'pill-accent' : ''}">${s.activeDays}일 · ${s.rate}%</span>
-                      <span style="font-size:0.78rem;color:var(--text-muted);">${isOpen ? '▲' : '▼'}</span>
-                    </div>
+                    <div class="sr-sub">${esc(s.summary)}</div>
                   </div>
-                  <div class="bar-track"><div class="bar-fill" style="width:${s.rate}%;"></div></div>
-                  <div class="rep-floor-detail">${esc(s.detail)}</div>
-                  ${isOpen ? `
-                    <div class="rep-deep-box">
-                      ${renderFloorExtraHtml(s)}
-                      <div><b>🔍 층층이의 관찰:</b> ${esc(s.analysis)}</div>
-                      <div class="rep-advice-line">🌱 다음 한 걸음: ${esc(s.nextStep)}</div>
-                    </div>` : ''}
                 </div>`;
             }).join('')}
-          </div>
-          ${sortedStats.length > 3 ? `
-            <button class="expand-toggle-btn" id="repToggleMoreFloorsBtn" type="button">
-              ${showAllFloorRows ? '▲ 3곳만 간단히 보기' : `▼ 나머지 방 분석 더 보기 (+${hiddenFloorCnt}곳)`}
-            </button>` : ''}
-        </div>
+          </div>` : `<div class="empty">아직 기록이 없어요. 오늘 하루 한마디부터 가볍게 남겨보세요!</div>`}
 
-        ${rep.warmLetter ? `
-          <div class="card soft-green" style="margin:0;">
-            <div class="card-title" style="margin-bottom:4px;">💌 다시 꺼내보는 따뜻한 편지</div>
-            <div style="font-size:0.9rem;">${EMOTION_STAMPS.find((s) => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
+        ${rep.quietFloors.length ? `
+          <div class="row-sub" style="margin-top:8px;font-size:0.76rem;">
+            🌿 쉬고 있는 방: ${rep.quietFloors.map((s) => esc(floorLabel(s.fid, 'ko', store.config.devotionOn).name)).join(', ')}
           </div>` : ''}
+      </div>
 
+      ${rep.warmLetter ? `
         <div class="card soft-green" style="margin:0;">
-          <div class="card-title" style="margin-bottom:7px;">🌱 다음 ${daysCount === 7 ? '한 주' : '한 달'}, 이렇게 시작해 봐요</div>
-          <div class="list" style="gap:6px;">
-            ${rep.overallAdvice.map((tip, i) => `
-              <div style="font-size:0.86rem;line-height:1.48;background:var(--surface);padding:8px 10px;border-radius:10px;border:1px solid var(--leaf-border);">
-                <b>${i + 1}.</b> ${esc(tip)}
-              </div>`).join('')}
-          </div>
-        </div>`;
+          <div class="card-title" style="margin-bottom:4px;">💌 다시 꺼내보는 따뜻한 편지</div>
+          <div style="font-size:0.88rem;">${EMOTION_STAMPS.find((s) => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
+        </div>` : ''}
 
-      body.querySelectorAll('[data-rep-days]').forEach((b) => { b.onclick = () => { daysCount = Number(b.dataset.repDays); draw(); }; });
-      body.querySelectorAll('[data-rep-sort]').forEach((b) => { b.onclick = () => { sortMode = b.dataset.repSort; draw(); }; });
-      body.querySelector('#repToggleMoreFloorsBtn')?.addEventListener('click', () => { showAllFloorRows = !showAllFloorRows; draw(); });
-      body.querySelector('#repToggleAllBtn')?.addEventListener('click', () => { expandAllDetails = !expandAllDetails; if (!expandAllDetails) expandedFloors.clear(); draw(); });
-      body.querySelectorAll('[data-rep-toggle-floor]').forEach((el) => {
-        el.onclick = () => {
-          const fid = el.dataset.repToggleFloor;
-          if (expandAllDetails) {
-            expandAllDetails = false;
-            expandedFloors = new Set(rep.floorStats.map((x) => x.fid).filter((x) => x !== fid));
-          } else if (expandedFloors.has(fid)) expandedFloors.delete(fid);
-          else expandedFloors.add(fid);
-          draw();
-        };
-      });
-    }
+      <div class="card soft-green" style="margin:0;font-size:0.88rem;line-height:1.5;">
+        <b>🌱 층층이 한마디:</b> ${esc(rep.shortComment)}
+      </div>
 
-    body.querySelectorAll('[data-mtab]').forEach((b) => {
-      b.onclick = () => { mainTab = b.dataset.mtab; draw(); };
-    });
+      <button class="btn btn-primary" id="closeRepBtn" type="button">확인했어요!</button>`;
+
+    body.querySelectorAll('[data-rep-days]').forEach((b) => { b.onclick = () => { daysCount = Number(b.dataset.repDays); draw(); }; });
+    document.getElementById('closeRepBtn').onclick = () => closeModal('guideModal');
   }
 
   draw();
@@ -1337,7 +707,7 @@ export function openOnboardingModal(onDone) {
     devotionOn: Boolean(store.config.devotionOn), kidsCount: store.config.children?.length || 1,
     houseMood: store.config.houseMood || 'french_wood', hobbies: [...(store.config.hobbies || ['카페 가서 책 읽기', '하고 싶은 거 하기'])],
     readingGenres: [...(store.config.readingGenres || ['essay', 'health'])],
-    houseStage: 0
+    stageMode: 'step', houseStage: 1
   };
   const body = document.getElementById('onboardingBody');
 
@@ -1346,7 +716,7 @@ export function openOnboardingModal(onDone) {
       body.innerHTML = `
         <div class="modal-hero-banner">
           <img class="mascot-pop" src="${assetUrl('mascot_cheung_wink.png')}" alt="층층이" onerror="this.style.display='none';" />
-          <div class="hero-copy">1/4 · 읽기 편한 글씨체와 크기를 골라주세요<div class="row-sub" style="font-weight:600;">누르는 즉시 화면이 바뀌어요.</div></div>
+          <div class="hero-copy">1/4 · 따뜻한 글씨체와 크기를 골라주세요<div class="row-sub" style="font-weight:600;">누르는 즉시 화면에 반영돼요.</div></div>
         </div>
         <div class="form-group"><label>따뜻한 감성 글씨체 (4종)</label>
           <div class="choice-grid">
@@ -1365,7 +735,7 @@ export function openOnboardingModal(onDone) {
     } else if (ob.step === 2) {
       const optFloors = ['8F', '5F', '7F', '9F', '4F'];
       body.innerHTML = `
-        <div><b>2/4 · 0단계 작은 방 1칸에서 시작해 차근차근 넓혀요!</b><div class="row-sub">앞으로 열릴 방 중 안 쓸 방은 미리 꺼둘 수 있어요.</div></div>
+        <div><b>2/4 · 처음엔 로비·마음방·밤 쉼터 3곳으로 가볍게 시작해요!</b><div class="row-sub">불 켜진 날이 쌓이면 나머지 방들이 하나씩 열려요. 안 쓸 방은 미리 꺼둘 수 있어요.</div></div>
         <div class="choice-grid">
           ${optFloors.map((fid) => {
             const f = FLOOR_MAP[fid];
@@ -1381,17 +751,17 @@ export function openOnboardingModal(onDone) {
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else if (ob.step === 3) {
       body.innerHTML = `
-        <div><b>3/4 · 멈춤, 비움 그리고 세움</b><div class="row-sub">숙제처럼 애쓰지 않아도 돼요. 작은 방에서 편하게 머물면 집이 한 층씩 넓어져요.</div></div>
+        <div><b>3/4 · 멈춤, 비움 그리고 세움</b><div class="row-sub">하루에 불을 켜며 집을 천천히 넓히고, 모은 선물로 방과 옥상 텃밭을 꾸며요!</div></div>
         <div class="list">
-          <div class="todo-row"><span style="font-size:1.5rem;">🕯️</span><div class="row-main"><div class="row-title">멈춤 (온기 +1)</div><div class="row-sub">10초 숨 고르기나 [🛋️ 쉬기]를 누르면 집이 튼튼해져요.</div></div></div>
-          <div class="todo-row"><span style="font-size:1.5rem;">✈️</span><div class="row-main"><div class="row-title">비움 (종이비행기)</div><div class="row-sub">머릿속 걱정을 한 줄 적고 창밖으로 가볍게 날려 보내요.</div></div></div>
-          <div class="todo-row"><span style="font-size:1.5rem;">💧</span><div class="row-main"><div class="row-title">세움 (화분 물 주기)</div><div class="row-sub">오늘 1가지나 책 1문장을 남기고 화분을 톡 눌러 키워요.</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">✦</span><div class="row-main"><div class="row-title">별빛 코인</div><div class="row-sub">습관 체크·선물·옥상 수확으로 모아 [상점]에서 소품을 열어요.</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">💧</span><div class="row-main"><div class="row-title">물방울</div><div class="row-sub">건강방·마음방 체크로 모아 화분과 옥상 텃밭에 물을 줘요.</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">🌱</span><div class="row-main"><div class="row-title">씨앗</div><div class="row-sub">살림·아이·알뜰·공부·취미방 체크로 모아 옥상 새 친구에게 모이를 줘요.</div></div></div>
         </div>
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else {
       const p = computePersonality({ enabledFloors: ob.enabledFloors });
       body.innerHTML = `
-        <div><b>4/4 · 좋아하는 집 분위기와 취미 · 책 분야</b><div class="row-sub">내 성향: <b>${p.code}</b> — 고른 분위기는 앱 색감에 바로 반영돼요.</div></div>
+        <div><b>4/4 · 좋아하는 집 분위기와 취미 · 책 분야</b><div class="row-sub">내 성향: <b>${p.code}</b> — 고른 분위기는 앱 전체 색감에도 바로 반영돼요.</div></div>
         <div class="choice-grid">
           ${HOUSE_MOODS.map((m) => `<button class="choice-card ${ob.houseMood === m.id ? 'selected' : ''}" data-ob-mood="${m.id}" type="button"><b>${m.ko}</b><div class="row-sub">${m.desc}</div></button>`).join('')}
         </div>
@@ -1401,7 +771,7 @@ export function openOnboardingModal(onDone) {
         <div class="form-group"><label>관심 독서 분야</label>
           <div class="tag-pick">${READING_GENRES.map((g) => `<button class="tag-btn ${ob.readingGenres.includes(g.id) ? 'selected' : ''}" data-ob-genre="${g.id}" type="button">${esc(g.ko)}</button>`).join('')}</div>
         </div>
-        <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obFinish" type="button">🏠 작은 방 1칸 시작!</button></div>`;
+        <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obFinish" type="button">🏠 입주 완료!</button></div>`;
     }
 
     body.querySelectorAll('[data-ob-font]').forEach((b) => { b.onclick = () => { ob.fontFamily = b.dataset.obFont; document.documentElement.setAttribute('data-font', ob.fontFamily); draw(); }; });
@@ -1480,15 +850,15 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
     const tabsHtml = `
       ${accountBarHtml}
       <div class="seg">
-        <button class="seg-btn ${tab === 'floors' ? 'active' : ''}" data-stab="floors" type="button">집 넓히기·방</button>
+        <button class="seg-btn ${tab === 'floors' ? 'active' : ''}" data-stab="floors" type="button">층·방</button>
         <button class="seg-btn ${tab === 'view' ? 'active' : ''}" data-stab="view" type="button">글자·화면</button>
         <button class="seg-btn ${tab === 'gcal' ? 'active' : ''}" data-stab="gcal" type="button">캘린더</button>
         <button class="seg-btn ${tab === 'backup' ? 'active' : ''}" data-stab="backup" type="button">백업·초기화</button>
       </div>`;
 
     if (tab === 'floors') {
+      const curMode = store.config.stageMode || 'step';
       const curStage = getHouseStage();
-      const curAppMode = store.config.appMode || 'family';
       const baseOrder = ['1F', '2F', '3F', 'B1', 'RF'];
       const baseFloors = FLOORS.filter((f) => f.alwaysOn).sort((a, b) => baseOrder.indexOf(a.id) - baseOrder.indexOf(b.id));
       const optFloors = FLOORS.filter((f) => !f.alwaysOn);
@@ -1532,46 +902,45 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
 
       body.innerHTML = `${tabsHtml}
         <div class="card soft-green" style="margin:0;">
-          <div class="card-title" style="margin-bottom:6px;">🏠 우리 집 넓히기 단계 (현재 ${curStage}단계)</div>
-          <div class="row-sub" style="margin:0 0 7px;">0단계 작은 방부터 직접 키워볼 수도 있고, 원하는 단계를 바로 열어볼 수도 있어요.</div>
-          <div class="list" style="gap:5px;">
-            ${HOUSE_STAGES.map((st) => `
-              <div class="stage-card-row ${curStage === st.stage ? 'active' : ''}">
-                <div class="row-main">
-                  <div class="row-title" style="font-size:0.84rem;">${esc(st.short)}</div>
-                  <div class="row-sub" style="font-size:0.74rem;margin-top:1px;">${esc(st.desc)}</div>
-                </div>
-                <button class="btn ${curStage === st.stage ? 'btn-primary' : 'btn-soft'} btn-sm" data-set-stage-modal="${st.stage}" type="button">${curStage === st.stage ? '현재' : '선택'}</button>
-              </div>`).join('')}
+          <div class="card-title" style="margin-bottom:6px;">🏠 집 넓히기 방식</div>
+          <div class="choice-grid" style="margin-bottom:${curMode === 'step' ? '8px' : '0'};">
+            <button class="choice-card compact ${curMode === 'step' ? 'selected' : ''}" data-set-stagemode="step" type="button">
+              <b>천천히 넓히기</b>
+              <div class="row-sub" style="font-size:0.74rem;">불 켜진 날에 따라 1→3단계</div>
+            </button>
+            <button class="choice-card compact ${curMode === 'all' ? 'selected' : ''}" data-set-stagemode="all" type="button">
+              <b>전체 방 바로 쓰기</b>
+              <div class="row-sub" style="font-size:0.74rem;">모든 방과 꾸미기 즉시 열기</div>
+            </button>
           </div>
+          ${curMode === 'step' ? `
+            <div class="list" style="gap:5px;">
+              ${HOUSE_STAGES.map((st) => `
+                <div class="stage-card-row ${curStage === st.stage ? 'active' : ''}">
+                  <div class="row-main">
+                    <div class="row-title" style="font-size:0.84rem;">${esc(st.ko)}</div>
+                    <div class="row-sub" style="font-size:0.74rem;margin-top:1px;">${esc(st.desc)}</div>
+                  </div>
+                  <button class="btn ${curStage === st.stage ? 'btn-primary' : 'btn-soft'} btn-sm" data-set-stage-modal="${st.stage}" type="button">${curStage === st.stage ? '현재' : '선택'}</button>
+                </div>`).join('')}
+            </div>` : ''}
         </div>
 
-        <div class="card" style="margin:0;">
-          <div class="card-title" style="margin-bottom:6px;">🧩 사용 방식</div>
-          <div class="choice-grid">
-            ${APP_MODES.map((m) => `
-              <button class="choice-card compact ${curAppMode === m.id ? 'selected' : ''}" data-set-appmode="${m.id}" type="button">
-                <b>${esc(m.ko)}</b>
-                <div class="row-sub" style="font-size:0.74rem;">${esc(m.desc)}</div>
-              </button>`).join('')}
-          </div>
-        </div>
-
-        <div class="settings-group-lbl">📌 기본 방 (단계가 열리면 자동 ON)</div>
+        <div class="settings-group-lbl">📌 기본 층 (단계가 열리면 자동 ON)</div>
         <div class="list settings-floor-list">${visBase.map(rowHtml).join('')}</div>
         ${baseFloors.length > 3 ? `
           <button class="expand-toggle-btn" id="toggleBaseFloorsBtn" type="button">
-            ${showAllBase ? '▲ 3곳만 보기' : `▼ 기본 방 더 보기 (+${baseFloors.length - 3}곳)`}
+            ${showAllBase ? '▲ 3곳만 보기' : `▼ 기본 층 더 보기 (+${baseFloors.length - 3}곳)`}
           </button>` : ''}
 
-        <div class="settings-group-lbl">🧩 선택 방 (안 쓰는 방은 OFF로 숨기기)</div>
+        <div class="settings-group-lbl">🧩 선택 층 (안 쓰는 방은 OFF로 숨기기)</div>
         <div class="list settings-floor-list">${visOpt.map(rowHtml).join('')}</div>
         ${optFloors.length > 3 ? `
           <button class="expand-toggle-btn" id="toggleOptFloorsBtn" type="button">
-            ${showAllOpt ? '▲ 3곳만 보기' : `▼ 선택 방 더 보기 (+${optFloors.length - 3}곳)`}
+            ${showAllOpt ? '▲ 3곳만 보기' : `▼ 선택 층 더 보기 (+${optFloors.length - 3}곳)`}
           </button>` : ''}
 
-        <button class="btn btn-soft" id="reopenObBtn" type="button">🏠 처음 안내 다시 보기</button>`;
+        <button class="btn btn-soft" id="reopenObBtn" type="button">🏠 입주 안내 다시 보기</button>`;
     } else if (tab === 'view') {
       const fs = store.config.fontScale || 'md';
       const fn = store.config.fontFamily || 'dodum';
@@ -1639,7 +1008,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
           </div>` : ''}`;
     } else {
       body.innerHTML = `${tabsHtml}
-        <button class="btn btn-primary" id="exportJsonBtn" type="button">📥 기록 백업 파일 저장 (JSON)</button>
+        <button class="btn btn-primary" id="exportJsonBtn" type="button">📥 데이터 백업 파일 저장 (JSON)</button>
         <label class="btn btn-soft" style="cursor:pointer;">📤 백업 파일 불러오기<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>
         <div class="card" style="margin:0;border-color:var(--danger-border);background:var(--danger-soft);">
           <div class="card-title" style="color:var(--danger);margin-bottom:6px;">🔄 초기화</div>
@@ -1655,21 +1024,17 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
         </div>`;
     }
 
-    body.querySelectorAll('[data-set-stage-modal]').forEach((b) => {
+    body.querySelectorAll('[data-set-stagemode]').forEach((b) => {
       b.onclick = () => {
-        const next = setHouseStage(Number(b.dataset.setStageModal));
-        if (next === 0) {
-          store.decor.dustTiles = [false, false, false, false, false, false, false, false, false];
-          saveConfig({ immediate: true });
-        }
-        if (toast) toast(`🏠 [${getStageInfo(next).short}](으)로 바뀌었어요!`);
+        const m = setStageMode(b.dataset.setStagemode);
+        if (toast) toast(m === 'all' ? '🏠 모든 방이 열렸어요!' : '🌱 천천히 넓히기 모드로 바꿨어요!');
         onRerender(); draw();
       };
     });
-    body.querySelectorAll('[data-set-appmode]').forEach((b) => {
+    body.querySelectorAll('[data-set-stage-modal]').forEach((b) => {
       b.onclick = () => {
-        store.config.appMode = b.dataset.setAppmode;
-        saveConfig({ immediate: true });
+        const next = setHouseStage(Number(b.dataset.setStageModal));
+        if (toast) toast(`🏠 [${getStageInfo(next).ko}](으)로 바뀌었어요!`);
         onRerender(); draw();
       };
     });
