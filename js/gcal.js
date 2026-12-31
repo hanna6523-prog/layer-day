@@ -11,29 +11,45 @@ const CACHE_PREFIX = 'layer_day_gcal_ev_';
 
 function readTokenObj() {
   try {
-    const raw = sessionStorage.getItem(TOK_KEY);
+    const raw = localStorage.getItem(TOK_KEY) || sessionStorage.getItem(TOK_KEY);
     if (!raw) return null;
     const obj = JSON.parse(raw);
-    if (!obj?.token || Date.now() > (obj.expiresAt || 0)) { sessionStorage.removeItem(TOK_KEY); return null; }
+    if (!obj?.token || Date.now() > (obj.expiresAt || 0)) {
+      localStorage.removeItem(TOK_KEY);
+      sessionStorage.removeItem(TOK_KEY);
+      return null;
+    }
     return obj;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
-export function hasGcalToken() { return Boolean(readTokenObj()); }
+export function hasGcalToken() {
+  return Boolean(readTokenObj());
+}
 
 export function saveGcalToken(token) {
   if (!token) return;
-  try { sessionStorage.setItem(TOK_KEY, JSON.stringify({ token, expiresAt: Date.now() + 50 * 60 * 1000 })); } catch {}
-}
-
-export function disconnectGcal() {
+  const payload = JSON.stringify({ token, expiresAt: Date.now() + 52 * 60 * 1000 });
+  try { localStorage.setItem(TOK_KEY, payload); } catch {}
   try { sessionStorage.removeItem(TOK_KEY); } catch {}
 }
 
-export async function connectGcal() {
+export function disconnectGcal() {
+  try { localStorage.removeItem(TOK_KEY); } catch {}
+  try { sessionStorage.removeItem(TOK_KEY); } catch {}
+}
+
+export async function connectGcal(forceConsent = false) {
   const calProvider = new GoogleAuthProvider();
-  GCAL_SCOPES.forEach(s => calProvider.addScope(s));
-  calProvider.setCustomParameters({ prompt: 'consent select_account' });
+  GCAL_SCOPES.forEach((s) => calProvider.addScope(s));
+
+  const params = {};
+  if (auth.currentUser?.email) params.login_hint = auth.currentUser.email;
+  if (forceConsent || !auth.currentUser) params.prompt = 'consent select_account';
+  calProvider.setCustomParameters(params);
+
   let res;
   try {
     res = auth.currentUser
@@ -41,6 +57,7 @@ export async function connectGcal() {
       : await signInWithPopup(auth, calProvider);
   } catch (e) {
     if (e.code === 'auth/user-mismatch' || e.code === 'auth/requires-recent-login') {
+      calProvider.setCustomParameters({ prompt: 'select_account' });
       res = await signInWithPopup(auth, calProvider);
     } else {
       throw e;
@@ -52,10 +69,13 @@ export async function connectGcal() {
   return cred.accessToken;
 }
 
-// GET/DELETE 요청에는 Content-Type 헤더를 빼서 깔끔히 전송
 async function gcalFetch(path, options = {}) {
   const tok = readTokenObj();
-  if (!tok) { const err = new Error('TOKEN_EXPIRED'); err.code = 'TOKEN_EXPIRED'; throw err; }
+  if (!tok) {
+    const err = new Error('TOKEN_EXPIRED');
+    err.code = 'TOKEN_EXPIRED';
+    throw err;
+  }
   const method = (options.method || 'GET').toUpperCase();
   const headers = { Authorization: `Bearer ${tok.token}`, ...(options.headers || {}) };
   if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
@@ -63,19 +83,27 @@ async function gcalFetch(path, options = {}) {
   const res = await fetch(`https://www.googleapis.com/calendar/v3${path}`, { ...options, method, headers });
   if (res.status === 401) {
     disconnectGcal();
-    const err = new Error('TOKEN_EXPIRED'); err.code = 'TOKEN_EXPIRED'; throw err;
+    const err = new Error('TOKEN_EXPIRED');
+    err.code = 'TOKEN_EXPIRED';
+    throw err;
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) { const err = new Error(data.error?.message || `HTTP ${res.status}`); err.code = res.status; throw err; }
+  if (!res.ok) {
+    const err = new Error(data.error?.message || `HTTP ${res.status}`);
+    err.code = res.status;
+    throw err;
+  }
   return data;
 }
 
 export async function listCalendars() {
   const data = await gcalFetch('/users/me/calendarList?minAccessRole=reader');
-  return (data.items || []).map(c => ({
-    id: c.id, summary: c.summaryOverride || c.summary || c.id,
-    primary: Boolean(c.primary), selected: c.selected !== false,
+  return (data.items || []).map((c) => ({
+    id: c.id,
+    summary: c.summaryOverride || c.summary || c.id,
+    primary: Boolean(c.primary),
+    selected: c.selected !== false,
     bg: c.backgroundColor || '#3F5A45',
     canWrite: c.accessRole === 'owner' || c.accessRole === 'writer'
   }));
@@ -86,17 +114,15 @@ export function getCachedEvents(dateStr) {
 }
 
 export async function fetchEventsForDate(dateStr, calendarIds = []) {
-  // 지정된 캘린더가 비어 있으면 계정의 모든 활성 캘린더 자동 조회 (가족·공유 달력 포함)
   let ids = Array.isArray(calendarIds) ? calendarIds.filter(Boolean) : [];
   let fetchedCals = [];
   if (!ids.length) {
     fetchedCals = await listCalendars();
-    ids = fetchedCals.filter(c => c.selected || c.primary).map(c => c.id);
-    if (!ids.length && fetchedCals.length) ids = fetchedCals.map(c => c.id);
+    ids = fetchedCals.filter((c) => c.selected || c.primary).map((c) => c.id);
+    if (!ids.length && fetchedCals.length) ids = fetchedCals.map((c) => c.id);
     if (!ids.length) ids = ['primary'];
   }
 
-  // 시차/종일 경계 누락 방지: 앞뒤 하루 여유 있게 가져온 뒤 로컬 날짜로 정확히 필터링
   const timeMin = new Date(shiftDate(dateStr, -1) + 'T00:00:00').toISOString();
   const timeMax = new Date(shiftDate(dateStr, 2) + 'T00:00:00').toISOString();
   let lastErr = '';
@@ -105,7 +131,7 @@ export async function fetchEventsForDate(dateStr, calendarIds = []) {
     try {
       const q = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
       const data = await gcalFetch(`/calendars/${encodeURIComponent(cid)}/events?${q}`);
-      return (data.items || []).filter(ev => ev.status !== 'cancelled').map(ev => {
+      return (data.items || []).filter((ev) => ev.status !== 'cancelled').map((ev) => {
         const allDay = Boolean(ev.start?.date && !ev.start?.dateTime);
         if (allDay) {
           const sd = ev.start.date;
@@ -140,10 +166,11 @@ export async function fetchEventsForDate(dateStr, calendarIds = []) {
   }));
 
   const seen = new Set();
-  const merged = results.flat().filter(ev => {
+  const merged = results.flat().filter((ev) => {
     const k = `${ev.allDay}:${ev.startTime}:${ev.title}`;
     if (seen.has(k)) return false;
-    seen.add(k); return true;
+    seen.add(k);
+    return true;
   }).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 
   try { localStorage.setItem(CACHE_PREFIX + dateStr, JSON.stringify(merged)); } catch {}
