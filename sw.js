@@ -1,53 +1,70 @@
-const CACHE_NAME = 'layer-day-pwa-v36';
-const IMG_CACHE = 'layer-day-imgs-v2';
-const APP_SHELL = [
-  './', './index.html', './manifest.json', './styles.css?v=36', './icon.png',
-  './js/config.js?v=36', './js/gcal.js?v=36', './js/store.js?v=36',
-  './js/decor.js?v=36', './js/floors_core.js?v=36', './js/modals.js?v=36', './js/app.js?v=36'
+const CACHE_NAME = 'layer-day-v37';
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './styles.css?v=37',
+  './js/config.js?v=37',
+  './js/store.js?v=37',
+  './js/gcal.js?v=37',
+  './js/decor.js?v=37',
+  './js/floors_core.js?v=37',
+  './js/modals.js?v=37',
+  './js/app.js?v=37'
 ];
 
-self.addEventListener('install', (e) => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(APP_SHELL)).catch(() => {}));
-});
-
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys().then((ks) =>
-      Promise.all(ks.filter((k) => k !== CACHE_NAME && k !== IMG_CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
 
-  const isImage = req.destination === 'image' || /\.(png|jpe?g|webp|svg|ico)$/i.test(url.pathname);
-  if (isImage) {
-    e.respondWith(
-      caches.open(IMG_CACHE).then((cache) =>
-        cache.match(req).then((hit) => {
-          if (hit) return hit;
-          return fetch(req).then((res) => {
-            if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
-            return res;
-          });
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isDocOrCode = req.mode === 'navigate'
+    || url.pathname.endsWith('.html')
+    || url.pathname.endsWith('.js')
+    || url.pathname.endsWith('.css');
+
+  if (isDocOrCode) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
         })
-      )
+        .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
     );
     return;
   }
 
-  e.respondWith(
-    fetch(req, { cache: 'no-store' }).then((res) => {
-      if (res && res.ok) {
-        const cp = res.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(req, cp)).catch(() => {});
-      }
-      return res;
-    }).catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => cached);
+    })
   );
 });
-// === END OF sw.js ===
