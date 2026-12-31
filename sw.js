@@ -1,16 +1,16 @@
-const CACHE_NAME = 'layer-day-v37';
+const CACHE_NAME = 'layer-day-v39';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './styles.css?v=37',
-  './js/config.js?v=37',
-  './js/store.js?v=37',
-  './js/gcal.js?v=37',
-  './js/decor.js?v=37',
-  './js/floors_core.js?v=37',
-  './js/modals.js?v=37',
-  './js/app.js?v=37'
+  './styles.css?v=39',
+  './js/config.js?v=39',
+  './js/store.js?v=39',
+  './js/gcal.js?v=39',
+  './js/decor.js?v=39',
+  './js/floors_core.js?v=39',
+  './js/modals.js?v=39',
+  './js/app.js?v=39'
 ];
 
 self.addEventListener('install', (event) => {
