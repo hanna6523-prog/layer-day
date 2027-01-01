@@ -4,6 +4,14 @@ window.CC.Storage = (() => {
   const CFG = window.CC.CONFIG;
   let dbPromise = null;
 
+  function getLocalDateKey(iso) {
+    const d = iso ? new Date(iso) : new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function requestPersistence() {
     if (navigator.storage && navigator.storage.persist) {
       navigator.storage.persist().catch(() => {});
@@ -31,28 +39,33 @@ window.CC.Storage = (() => {
     };
   }
 
-  function loadState() {
-    requestPersistence();
-    let state = null;
-    try {
-      const raw = localStorage.getItem(CFG.STORAGE_KEY);
-      if (raw) state = JSON.parse(raw);
-    } catch (e) {
-      state = null;
-    }
-    if (!state) state = createEmptyState();
-
-    state.wordChips = state.wordChips || [];
-    state.memos = state.memos || [];
-    state.todos = state.todos || [];
-    state.books = state.books || [];
-    state.letters = state.letters || [];
+  function normalizeState(raw) {
+    const base = createEmptyState();
+    const state = Object.assign(base, raw || {});
+    state.wordChips = Array.isArray(state.wordChips) ? state.wordChips : [];
+    state.memos = Array.isArray(state.memos) ? state.memos : [];
+    state.todos = Array.isArray(state.todos) ? state.todos : [];
+    state.books = Array.isArray(state.books) ? state.books : [];
+    state.letters = Array.isArray(state.letters) ? state.letters : [];
     state.personalDict = Object.assign(
       { keywordToTopic: {}, correctionCounts: {}, autoRhythmFreq: {} },
       state.personalDict || {}
     );
     state.flags = Object.assign({ seenTodoNotice: false }, state.flags || {});
+    return state;
+  }
 
+  function loadState() {
+    requestPersistence();
+    let parsed = null;
+    try {
+      const raw = localStorage.getItem(CFG.STORAGE_KEY);
+      if (raw) parsed = JSON.parse(raw);
+    } catch (e) {
+      parsed = null;
+    }
+
+    const state = normalizeState(parsed);
     if (!state.legacyMigrated) {
       migrateFromLegacyV10(state);
       saveState(state);
@@ -81,9 +94,11 @@ window.CC.Storage = (() => {
         legacy.gratitudes.forEach((g, idx) => {
           const txt = typeof g === "string" ? g : (g.text || g.content || "");
           if (!txt.trim()) return;
+          const d = g && g.date ? new Date(g.date) : new Date();
+          const createdAt = Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
           imported.push({
             id: "leg_g_" + idx + "_" + Date.now(),
-            createdAt: (g && g.date) ? new Date(g.date).toISOString() : new Date().toISOString(),
+            createdAt,
             inputType: "text",
             question: null,
             rawText: txt.trim(),
@@ -138,6 +153,25 @@ window.CC.Storage = (() => {
       req.onerror = () => reject(req.error);
     });
     return dbPromise;
+  }
+
+  async function deletePhotoDB() {
+    try {
+      if (dbPromise) {
+        const db = await dbPromise.catch(() => null);
+        if (db) db.close();
+        dbPromise = null;
+      }
+      if (!window.indexedDB) return;
+      await new Promise((resolve) => {
+        const req = indexedDB.deleteDatabase(CFG.PHOTO_DB_NAME);
+        req.onsuccess = resolve;
+        req.onerror = resolve;
+        req.onblocked = resolve;
+      });
+    } catch (e) {
+      // 무시
+    }
   }
 
   function compressImageFile(file) {
@@ -234,7 +268,7 @@ window.CC.Storage = (() => {
   }
 
   async function putRawPhotosMap(photosMap) {
-    if (!photosMap) return;
+    if (!photosMap || typeof photosMap !== "object") return;
     const db = await openPhotoDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(CFG.PHOTO_STORE, "readwrite");
@@ -312,8 +346,8 @@ window.CC.Storage = (() => {
         dominantTopic,
         season: CFG.getCurrentSeason(),
         coverPhotoId,
-        startDate: batch[0].createdAt.slice(0, 10),
-        endDate: batch[batch.length - 1].createdAt.slice(0, 10),
+        startDate: getLocalDateKey(batch[0].createdAt),
+        endDate: getLocalDateKey(batch[batch.length - 1].createdAt),
         memoIds: batch.map((m) => m.id),
         rhythmSummary
       };
@@ -334,27 +368,31 @@ window.CC.Storage = (() => {
     const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const dateTag = new Date().toISOString().slice(0, 10);
+    const dateTag = getLocalDateKey();
     a.href = url;
     a.download = includePhotos
-      ? `cheungcheung_full_${dateTag}.json`
-      : `cheungcheung_text_${dateTag}.json`;
+      ? `층층노트_전체백업_${dateTag}.json`
+      : `층층노트_텍스트백업_${dateTag}.json`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function importBackup(file) {
     const text = await file.text();
     const parsed = JSON.parse(text);
-    const incomingState = parsed.state || parsed;
-    if (!incomingState || !Array.isArray(incomingState.memos)) {
-      throw new Error("올바른 층층기록 백업 파일이 아닙니다.");
+    const incomingRaw = parsed && parsed.state ? parsed.state : parsed;
+    if (!incomingRaw || !Array.isArray(incomingRaw.memos)) {
+      throw new Error("올바른 층층노트 백업 파일이 아닙니다.");
     }
-    saveState(incomingState);
-    if (parsed.photos) {
+    const normalized = normalizeState(incomingRaw);
+    normalized.legacyMigrated = true;
+    saveState(normalized);
+    if (parsed && parsed.photos) {
       await putRawPhotosMap(parsed.photos);
     }
-    return incomingState;
+    return normalized;
   }
 
   return {
@@ -362,6 +400,7 @@ window.CC.Storage = (() => {
     saveState,
     savePhoto,
     deletePhoto,
+    deletePhotoDB,
     getPhotoDataUrl,
     getAllPhotosMap,
     getNextBookRequirement,
