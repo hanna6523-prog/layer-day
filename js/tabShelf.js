@@ -1,12 +1,12 @@
 import {
-  ROOMS, ROOM_MAP, ASSETS,
-  escapeHtml, formatDate, openModal, showToast,
+  ROOMS, ASSETS, ENTRY_TYPES,
+  getRoomText, t, escapeHtml, formatDate, openModal, showToast,
 } from './config.js';
 import { store } from './storage.js';
 
 let subTab = 'timeline'; // timeline | album | essay | review
 let essayScope = 'all';  // all | RoomId
-let essayMode = 'raw';   // raw | ai
+let essayMode = 'raw';   // raw | story
 
 function getTopRoom(notes) {
   const counts = {};
@@ -17,61 +17,123 @@ function getTopRoom(notes) {
   return { room: sorted[0], count: counts[sorted[0].id] || 0, counts };
 }
 
-function openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo) {
-  const { notes, monthlyFreeAiLeft, purchasedAiCredits } = store.getState();
-  const isVip = store.hasProAccess();
+/**
+ * 흩어진 감사·어록·배움·생각 기록을 수필 문단 흐름으로 실제 조립하는 엔진
+ */
+function buildEssayText(scopedNotes, mode, lang) {
+  if (scopedNotes.length === 0) {
+    return lang === 'en'
+      ? 'Looking out the window, a quiet smile paused the rush of the afternoon.\n\nPerhaps it is not the grand plans, but these small warm layers that carry us gently through the year.'
+      : '창밖을 바라보며 잠시 숨을 고르던 오후, 바쁘게 지나가던 하루가 따뜻한 한마디에 멈춰 섰다.\n\n거창한 계획보다 마음이 놓이는 짧은 순간들이 차곡차곡 쌓여 결국 한 해를 버티게 해주는 힘이 된다.';
+  }
+
+  const chrono = [...scopedNotes].sort((a, b) => a.createdAt - b.createdAt);
+
+  if (mode === 'raw') {
+    return chrono
+      .slice(0, 8)
+      .map((n) => {
+        const d = formatDate(n.createdAt, lang, false);
+        const rt = getRoomText(n.roomId, lang);
+        return `[${d} · ${rt.short}]\n${n.content}`;
+      })
+      .join('\n\n');
+  }
+
+  // 'story' (에세이 다듬기): 감사 -> 어록/일상 -> 배움/생각 순으로 수필 문단 구성
+  const gratitudes = chrono.filter((n) => n.entryType === 'gratitude');
+  const quotes = chrono.filter((n) => n.entryType === 'quote' || n.roomId === 'talk');
+  const minds = chrono.filter(
+    (n) => !gratitudes.includes(n) && !quotes.includes(n)
+  );
+
+  const paragraphs = [];
+
+  if (gratitudes.length > 0) {
+    const lines = gratitudes.slice(0, 2).map((n) => n.content).join(' ');
+    paragraphs.push(
+      lang === 'en'
+        ? `What warmed this chapter most were the quiet moments of gratitude. ${lines}`
+        : `이달의 공기를 가장 따뜻하게 데워준 것은 소소한 감사들이었다. ${lines}`
+    );
+  }
+
+  if (quotes.length > 0) {
+    const qText = quotes[0].content.replace(/^["']|["']$/g, '');
+    paragraphs.push(
+      lang === 'en'
+        ? `One voice lingered long after the day ended: "${qText}" Even ordinary hours felt brighter when held inside that conversation.`
+        : `하루가 저문 뒤에도 오래 맴돌던 말이 있다. "${qText}" 평범하게 흘러갈 뻔한 시간이 그 다정한 대화 덕분에 선명한 장면으로 남았다.`
+    );
+  }
+
+  if (minds.length > 0) {
+    const body = minds.slice(0, 3).map((n) => n.content).join(' ');
+    paragraphs.push(
+      lang === 'en'
+        ? `Between busy tasks and quiet pauses, these thoughts took root: ${body}`
+        : `분주한 일과와 조용한 틈 사이로 이런 기록들이 자리 잡았다. ${body}`
+    );
+  }
+
+  paragraphs.push(
+    lang === 'en'
+      ? `Gathered across ${chrono.length} small notes, these ordinary layers quietly became the story of this month.`
+      : `이렇게 ${chrono.length}개의 조각이 차곡차곡 포개져, 어느새 나만의 온도가 담긴 한 달의 이야기가 완성되었다.`
+  );
+
+  return paragraphs.join('\n\n');
+}
+
+function openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo, lang) {
+  const { notes } = store.getState();
+  const topRt = getRoomText(topRoomInfo.room.id, lang);
   let page = 0;
 
-  const sampleEssayText =
-    scopedNotes.length > 0
-      ? scopedNotes
-          .slice(0, 3)
-          .map((n) => n.content)
-          .join('\n\n')
-      : '창밖을 보던 아이가 "구름이 솜사탕 같아!"라며 웃었다. 바쁘게 지나가던 하루가 그 한마디에 잠시 멈춰 섰다.\n\n거창한 계획보다 마음이 놓이는 짧은 순간들이 결국 한 해를 버티게 해주는 힘이 아닐까.';
+  const chapterText = buildEssayText(scopedNotes, essayMode, lang);
 
   function buildPageHtml(idx) {
     if (idx === 0) {
       return `
         <div class="book-page book-cover">
-          <div class="book-tag">LAYER-DAY MONTHLY ARCHIVE</div>
-          <h2 class="book-title">${escapeHtml(monthTitle)},<br/>나의 다섯 개의 방</h2>
+          <div class="book-tag">LAYER-DAY · 층층노트</div>
+          <h2 class="book-title">${escapeHtml(t('bookCoverTitle', lang, { month: monthTitle })).replace(/\n/g, '<br/>')}</h2>
           <div class="book-divider"></div>
-          <div style="font-size:14px; color:var(--muted);">총 ${scopedNotes.length}편의 기록을 엮음</div>
+          <div style="font-size:15px; color:var(--muted);">${escapeHtml(t('bookCoverMeta', lang, { n: scopedNotes.length }))}</div>
         </div>`;
     }
     if (idx === 1) {
+      const prologueBody =
+        lang === 'en'
+          ? `This month, you lit up your rooms <strong>${notes.length} times</strong>.<br/><br/>You spent the longest time inside <strong>${escapeHtml(topRt.full)}</strong>. Brief lines, conversations, and photos layered together into a keepsake worth revisiting.`
+          : `이번 달에는 총 <strong>${notes.length}번</strong> 방의 불을 켰습니다.<br/><br/>그중에서도 <strong>'${escapeHtml(topRt.full)}'</strong>에 가장 오래 머물렀네요. 스쳐 지나갈 뻔한 감사와 대화, 짧은 메모들이 차곡차곡 쌓여 한 권의 기록이 되었습니다.`;
+
       return `
         <div class="book-page" style="justify-content:flex-start;">
-          <div style="font-size:12px; font-weight:800; color:var(--warm); margin-bottom:6px;">PROLOGUE</div>
-          <h3 style="margin:0 0 12px; font-size:19px;">이달의 집을 돌아보며</h3>
-          <p style="margin:0; font-size:15px; line-height:1.8; color:var(--ink-2);">
-            이번 달에는 총 <strong>${notes.length}번</strong> 방의 불을 켰습니다.<br/><br/>
-            그중에서도 <strong>'${topRoomInfo.room.floor}F ${topRoomInfo.room.name}'</strong>에 가장 오래 머물렀네요.
-            스쳐 지나갈 뻔한 짧은 문장과 사진들이 차곡차곡 쌓여 한 권의 기록이 되었습니다.
-          </p>
+          <div style="font-size:12.5px; font-weight:800; color:var(--warm); margin-bottom:6px;">PROLOGUE</div>
+          <h3 style="margin:0 0 14px; font-size:20px;">${escapeHtml(t('bookPrologueTitle', lang))}</h3>
+          <p style="margin:0; font-size:16px; line-height:1.85; color:var(--ink-2);">${prologueBody}</p>
         </div>`;
     }
     if (idx === 2) {
       return `
         <div class="book-page" style="justify-content:flex-start;">
-          <div style="font-size:12px; font-weight:800; color:var(--warm); margin-bottom:6px;">CHAPTER 1 · 에세이 펼침면</div>
-          <h3 style="margin:0 0 12px; font-size:19px;">오늘의 온도를 남기다</h3>
-          <div style="font-size:15px; line-height:1.85; color:var(--ink-2); white-space:pre-wrap;">${escapeHtml(sampleEssayText)}</div>
-          <div style="font-size:12px; color:#9E9389; margin-top:18px;">
-            — ${essayMode === 'ai' ? 'AI 에세이 다듬기 미리보기' : '원문 그대로 조판 미리보기'}
+          <div style="font-size:12.5px; font-weight:800; color:var(--warm); margin-bottom:6px;">
+            CHAPTER 1 · ${escapeHtml(essayMode === 'story' ? t('styleStory', lang) : t('styleRaw', lang))}
           </div>
+          <h3 style="margin:0 0 14px; font-size:20px;">${escapeHtml(t('bookChapterTitle', lang))}</h3>
+          <div style="font-size:16px; line-height:1.85; color:var(--ink-2); white-space:pre-wrap;">${escapeHtml(chapterText)}</div>
         </div>`;
     }
     return `
       <div class="book-page" style="justify-content:flex-start;">
-        <div style="font-size:12px; font-weight:800; color:var(--warm); margin-bottom:10px;">PHOTO SPREAD · 포토 앨범</div>
+        <div style="font-size:12.5px; font-weight:800; color:var(--warm); margin-bottom:12px;">PHOTO SPREAD</div>
         ${
           photoNotes.length > 0
-            ? `<img src="${photoNotes[0].photos[0]}" alt="대표 사진" style="width:100%; height:190px; object-fit:cover; border-radius:12px; margin-bottom:12px;" />
-               <p style="margin:0; font-size:15px; line-height:1.7;">"${escapeHtml(photoNotes[0].content)}"</p>`
+            ? `<img src="${photoNotes[0].photos[0]}" alt="대표 사진" style="width:100%; height:210px; object-fit:cover; border-radius:14px; margin-bottom:14px;" />
+               <p style="margin:0; font-size:16px; line-height:1.75;">"${escapeHtml(photoNotes[0].content)}"</p>`
             : `<div class="empty-card" style="background:#F5F0E9;">
-                 📷<br/>사진 정리함에서 선별한 베스트 컷이<br/>여백 넉넉한 폴라로이드로 배치됩니다.
+                 📷<br/>${escapeHtml(t('bookPhotoEmpty', lang)).replace(/\n/g, '<br/>')}
                </div>`
         }
       </div>`;
@@ -80,32 +142,32 @@ function openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo) {
   function renderBookModal() {
     openModal(
       `
-      <div class="sheet" style="min-height:74dvh; justify-content:space-between;">
+      <div class="sheet" style="min-height:76dvh; justify-content:space-between;">
         <div class="sheet-head">
-          <h3>기록집 미리보기 (${page + 1} / 4)</h3>
-          <button type="button" class="close-btn" data-close-modal>닫기</button>
+          <h3>${escapeHtml(t('bookModalTitle', lang, { cur: page + 1 }))}</h3>
+          <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
 
-        <div id="book-page-slot">${buildPageHtml(page)}</div>
+        <div id="book-page-slot" style="overflow-y:auto;">${buildPageHtml(page)}</div>
 
         <div class="book-controls">
           <button type="button" class="chip-btn" id="btn-book-prev"
-            style="height:44px; padding:0 16px; ${page === 0 ? 'opacity:0.35;' : ''}" ${page === 0 ? 'disabled' : ''}>
-            ‹ 이전
+            style="height:46px; padding:0 18px; ${page === 0 ? 'opacity:0.35;' : ''}" ${page === 0 ? 'disabled' : ''}>
+            ${escapeHtml(t('bookPrev', lang))}
           </button>
 
           <div style="display:flex; gap:8px;">
-            <button type="button" class="chip-btn" id="btn-book-copy" style="height:44px; padding:0 14px;">
-              📋 복사
+            <button type="button" class="chip-btn" id="btn-book-copy" style="height:46px; padding:0 15px;">
+              ${escapeHtml(t('bookCopy', lang))}
             </button>
             ${
               page < 3
-                ? `<button type="button" class="save-btn" id="btn-book-next" style="height:44px; padding:0 20px;">
-                     다음 ›
+                ? `<button type="button" class="save-btn" id="btn-book-next" style="height:46px; padding:0 22px;">
+                     ${escapeHtml(t('bookNext', lang))}
                    </button>`
                 : `<button type="button" class="save-btn" id="btn-book-print"
-                     style="height:44px; padding:0 18px; background:var(--warm);">
-                     🖨️ PDF 저장
+                     style="height:46px; padding:0 20px; background:var(--warm);">
+                     ${escapeHtml(t('bookPrint', lang))}
                    </button>`
             }
           </div>
@@ -127,23 +189,18 @@ function openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo) {
             }
           });
           root.querySelector('#btn-book-copy')?.addEventListener('click', async () => {
-            const plain = `[${monthTitle}, 나의 다섯 개의 방]\n\n${sampleEssayText}`;
+            const plain = `[${t('bookCoverTitle', lang, { month: monthTitle }).replace(/\n/g, ' ')}]\n\n${chapterText}`;
             try {
               await navigator.clipboard.writeText(plain);
-              showToast('기록집 텍스트를 클립보드에 복사했어요.');
+              showToast(t('bookCopied', lang));
             } catch {
-              showToast('복사 권한이 없어 직접 선택해 복사해 주세요.');
+              showToast(lang === 'en' ? 'Copy not supported in this browser.' : '브라우저 복사 권한이 없어 직접 선택해 복사해 주세요.');
             }
           });
           root.querySelector('#btn-book-print')?.addEventListener('click', () => {
-            if (essayMode === 'ai' && !isVip && monthlyFreeAiLeft + purchasedAiCredits <= 0) {
-              showToast('이번 달 무료 AI 횟수를 모두 사용했어요.');
-              return;
-            }
-            // 인쇄 직전에 4페이지를 모두 이어 붙여 한 번에 PDF로 저장되도록 구성
             const slot = root.querySelector('#book-page-slot');
             if (slot) {
-              slot.innerHTML = [0, 1, 2, 3].map((i) => buildPageHtml(i)).join('<div style="height:18px;"></div>');
+              slot.innerHTML = [0, 1, 2, 3].map((i) => buildPageHtml(i)).join('<div style="height:20px;"></div>');
               window.print();
               slot.innerHTML = buildPageHtml(page);
             }
@@ -157,56 +214,82 @@ function openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo) {
 }
 
 export function renderObservatoryTab(container) {
-  const { notes, monthlyFreeAiLeft, purchasedAiCredits } = store.getState();
-  const isVip = store.hasProAccess();
-  const totalAiLeft = monthlyFreeAiLeft + purchasedAiCredits;
+  const { notes, lang } = store.getState();
 
   const photoNotes = notes.filter((n) => (n.photos?.length || 0) > 0);
   const highlightNotes = notes.filter((n) => n.isHighlight).slice(0, 3);
+  const gratitudeCount = notes.filter((n) => n.entryType === 'gratitude').length;
+  const doneTodosCount = notes.filter((n) => n.entryType === 'todo' && n.isDone).length;
   const topRoomInfo = getTopRoom(notes);
+  const topRt = getRoomText(topRoomInfo.room.id, lang);
   const scopedNotes = essayScope === 'all' ? notes : notes.filter((n) => n.roomId === essayScope);
 
   const now = new Date();
-  const monthTitle = `${now.getFullYear()}년 ${now.getMonth() + 1}월`;
+  const monthTitle =
+    lang === 'en'
+      ? now.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+      : `${now.getFullYear()}년 ${now.getMonth() + 1}월`;
 
   let bodyHtml = '';
 
   if (subTab === 'timeline') {
     bodyHtml =
       notes.length === 0
-        ? `<div class="empty-card">아직 쌓인 기록이 없어요.<br/>로비에서 첫 한 줄을 남겨보세요.</div>`
+        ? `<div class="empty-card">${escapeHtml(t('timelineEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
         : notes
             .map((item) => {
-              const room = ROOM_MAP[item.roomId] || ROOMS[0];
+              const rt = getRoomText(item.roomId, lang);
+              const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
+              const typeClass =
+                item.entryType === 'gratitude' ? 'type-gratitude'
+                  : item.entryType === 'schedule' ? 'type-schedule'
+                  : item.entryType === 'quote' ? 'type-quote'
+                  : '';
+
               return `
-                <article class="card note-card">
+                <article class="card note-card ${typeClass}">
                   <div class="note-top">
-                    <span class="room-pill" style="background:${room.bg}; color:${room.color};">
-                      ${room.floor}F ${room.name}
-                    </span>
-                    <span class="note-date">${formatDate(item.createdAt)}</span>
+                    <div class="pill-group">
+                      <span class="room-pill" style="background:${rt.bg}; color:${rt.color};">
+                        ${escapeHtml(rt.full)}
+                      </span>
+                      ${
+                        item.entryType !== 'note'
+                          ? `<span class="type-pill" style="background:${et.bg}; color:${et.color};">
+                               ${et.icon} ${escapeHtml(et[lang] || et.ko)}
+                               ${item.scheduledText ? ` · ${escapeHtml(item.scheduledText)}` : ''}
+                             </span>`
+                          : ''
+                      }
+                    </div>
+                    <span class="note-date">${formatDate(item.createdAt, lang)}</span>
                   </div>
                   ${item.photos?.[0] ? `<img src="${item.photos[0]}" class="note-photo" alt="기록 사진" />` : ''}
-                  <div class="note-body">${escapeHtml(item.content)}</div>
+                  ${
+                    item.entryType === 'todo'
+                      ? `<button type="button" class="todo-row" data-toggle-todo="${escapeHtml(item.id)}">
+                           <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
+                           <span class="note-body todo-text ${item.isDone ? 'done' : ''}">${escapeHtml(item.content)}</span>
+                         </button>`
+                      : `<div class="note-body ${item.entryType === 'quote' ? 'is-quote' : ''}">${escapeHtml(item.content)}</div>`
+                  }
                 </article>`;
             })
             .join('');
   } else if (subTab === 'album') {
     bodyHtml = `
-      <p style="margin:0; font-size:13px; color:var(--muted);">
-        스크린샷은 제외하고, 선별된 일상 사진만 폴라로이드로 모았어요.
-      </p>
+      <p style="margin:0; font-size:14px; color:var(--muted);">${escapeHtml(t('albumHint', lang))}</p>
       ${
         photoNotes.length === 0
-          ? `<div class="empty-card">사진이 담긴 기록이 아직 없어요.<br/>로비나 사진 정리함에서 베스트 컷을 남겨보세요.</div>`
+          ? `<div class="empty-card">${escapeHtml(t('albumEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
           : photoNotes
               .map((item) => {
-                const room = ROOM_MAP[item.roomId] || ROOMS[0];
+                const rt = getRoomText(item.roomId, lang);
                 return `
                   <figure class="polaroid" style="margin:0;">
                     <img src="${item.photos[0]}" alt="앨범 사진" />
                     <figcaption class="polaroid-cap">"${escapeHtml(item.content)}"</figcaption>
-                    <div class="polaroid-meta">${formatDate(item.createdAt, false)} · ${room.floor}F ${room.name}</div>
+                    <div class="polaroid-meta">${formatDate(item.createdAt, lang, false)} · ${escapeHtml(rt.full)}</div>
                   </figure>`;
               })
               .join('')
@@ -214,45 +297,50 @@ export function renderObservatoryTab(container) {
     `;
   } else if (subTab === 'essay') {
     bodyHtml = `
-      <section class="card" style="display:flex; flex-direction:column; gap:14px;">
+      <section class="card" style="display:flex; flex-direction:column; gap:16px;">
         <div>
-          <strong style="font-size:18px;">📖 ${monthTitle} 기록집 만들기</strong>
-          <p style="margin:6px 0 0; font-size:13px; color:var(--muted); line-height:1.55;">
-            5개 방에 흩어진 조각 메모를 표지·프롤로그·에세이·포토 앨범 흐름으로 자동 조판해 드려요.
+          <strong style="font-size:19px;">${escapeHtml(t('essayTitle', lang, { month: monthTitle }))}</strong>
+          <p style="margin:6px 0 0; font-size:14.5px; color:var(--muted); line-height:1.6;">
+            ${escapeHtml(t('essayDesc', lang))}
           </p>
         </div>
 
         <div>
-          <div style="font-size:13px; font-weight:700; color:var(--ink-2); margin-bottom:8px;">1. 담을 범위</div>
+          <div style="font-size:14.5px; font-weight:800; color:var(--ink-2); margin-bottom:9px;">
+            ${escapeHtml(t('essayScope', lang))}
+          </div>
           <div class="scope-row">
             <button type="button" class="chip-btn ${essayScope === 'all' ? 'active' : ''}" data-scope="all">
-              전체 (${notes.length})
+              ${escapeHtml(t('essayAll', lang, { n: notes.length }))}
             </button>
-            ${ROOMS.map(
-              (r) => `
+            ${ROOMS.map((r) => {
+              const rt = getRoomText(r.id, lang);
+              return `
                 <button type="button" class="chip-btn ${essayScope === r.id ? 'active' : ''}" data-scope="${r.id}">
-                  ${r.name}
-                </button>`
-            ).join('')}
+                  ${escapeHtml(rt.name)}
+                </button>`;
+            }).join('')}
           </div>
         </div>
 
         <div>
-          <div style="font-size:13px; font-weight:700; color:var(--ink-2); margin-bottom:8px;">2. 편집 스타일</div>
+          <div style="font-size:14.5px; font-weight:800; color:var(--ink-2); margin-bottom:9px;">
+            ${escapeHtml(t('essayStyle', lang))}
+          </div>
           <div class="mode-grid">
             <button type="button" class="mode-box ${essayMode === 'raw' ? 'active' : ''}" data-mode="raw">
-              <strong>원문 그대로</strong>
-              <span>평생 무료 · 날짜순 조판</span>
+              <strong>${escapeHtml(t('styleRaw', lang))}</strong>
+              <span>${escapeHtml(t('styleRawDesc', lang))}</span>
             </button>
-            <button type="button" class="mode-box ${essayMode === 'ai' ? 'active' : ''}" data-mode="ai">
-              <strong>✨ AI 에세이 다듬기</strong>
-              <span>${isVip ? 'VIP / Pro 무제한' : `무료·충전권 ${totalAiLeft}회 남음`}</span>
+            <button type="button" class="mode-box ${essayMode === 'story' ? 'active' : ''}" data-mode="story">
+              <strong>${escapeHtml(t('styleStory', lang))}</strong>
+              <span>${escapeHtml(t('styleStoryDesc', lang))}</span>
             </button>
           </div>
         </div>
 
         <button type="button" class="primary-btn" id="btn-open-sample-book">
-          ✨ 이번 달 기록집 미리보기 (무료)
+          ${escapeHtml(t('previewBookBtn', lang))}
         </button>
       </section>
     `;
@@ -260,33 +348,40 @@ export function renderObservatoryTab(container) {
     const maxCount = Math.max(1, ...ROOMS.map((r) => topRoomInfo.counts[r.id] || 0));
     bodyHtml = `
       <section class="card">
-        <div style="font-size:13px; font-weight:700; color:var(--muted);">${monthTitle}의 우리 집</div>
-        <div style="font-size:20px; margin-top:6px;">
-          총 <strong>${notes.length}개</strong>의 기록이 쌓였어요.
+        <div style="font-size:14px; font-weight:800; color:var(--muted);">
+          ${escapeHtml(t('reviewHouseTitle', lang, { month: monthTitle }))}
         </div>
-        <div style="font-size:14px; color:var(--muted); margin-top:4px;">
-          가장 불이 자주 켜진 방: ${topRoomInfo.room.floor}F ${topRoomInfo.room.name} (${topRoomInfo.count}건)
+        <div style="font-size:21px; font-weight:800; margin-top:6px;">
+          ${escapeHtml(t('reviewTotal', lang, { n: notes.length }))}
         </div>
-        <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+        <div style="font-size:14.5px; color:var(--ink-2); margin-top:6px;">
+          ${escapeHtml(t('reviewTopRoom', lang, { room: topRt.full, c: topRoomInfo.count }))}
+        </div>
+        <div style="font-size:14px; color:var(--warm); font-weight:700; margin-top:5px;">
+          ${escapeHtml(t('reviewGratitude', lang, { n: gratitudeCount, d: doneTodosCount }))}
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:9px; margin-top:16px;">
           ${ROOMS.map((r) => {
+            const rt = getRoomText(r.id, lang);
             const cnt = topRoomInfo.counts[r.id] || 0;
             const pct = Math.round((cnt / maxCount) * 100);
             return `
-              <div style="display:grid; grid-template-columns:66px 1fr 28px; align-items:center; gap:8px; font-size:12px;">
-                <span style="font-weight:700; color:${r.color};">${r.floor}F ${r.shortName}</span>
+              <div style="display:grid; grid-template-columns:76px 1fr 30px; align-items:center; gap:8px; font-size:13.5px;">
+                <span style="font-weight:800; color:${r.color};">${r.floor}F ${escapeHtml(rt.short)}</span>
                 <div class="progress-track" style="margin:0;">
                   <div class="progress-fill" style="width:${cnt ? Math.max(8, pct) : 0}%; background:${r.color};"></div>
                 </div>
-                <span style="text-align:right; color:var(--muted);">${cnt}</span>
+                <span style="text-align:right; color:var(--muted); font-weight:700;">${cnt}</span>
               </div>`;
           }).join('')}
         </div>
       </section>
 
-      <strong style="font-size:16px; margin-top:4px;">⭐ 이달의 대표 문장 3선</strong>
+      <strong style="font-size:17px; margin-top:4px;">${escapeHtml(t('reviewHighlights', lang))}</strong>
       ${
         highlightNotes.length === 0
-          ? `<div class="empty-card">방에서 마음에 남는 메모에 ⭐ 별표를 눌러두면<br/>이곳에 대표 문장 3선으로 모입니다.</div>`
+          ? `<div class="empty-card">${escapeHtml(t('reviewHighlightsEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
           : highlightNotes
               .map(
                 (item, idx) => `
@@ -305,28 +400,28 @@ export function renderObservatoryTab(container) {
       <div class="banner-wrap">
         <img src="${ASSETS.rooftop}" alt="루프탑 전망대" class="banner-img" id="rooftop-banner-img" />
         <div class="banner-overlay">
-          <h2>RF 전망대</h2>
-          <p>쌓인 기록이 앨범과 한 권의 책이 되는 곳</p>
+          <h2>${escapeHtml(t('obsTitle', lang))}</h2>
+          <p>${escapeHtml(t('obsSub', lang))}</p>
         </div>
       </div>
 
       <div class="subtab-bar">
         ${[
-          { key: 'timeline', label: '타임라인' },
-          { key: 'album', label: '사진첩' },
-          { key: 'essay', label: '에세이' },
-          { key: 'review', label: '회고' },
+          { key: 'timeline', label: t('subTimeline', lang) },
+          { key: 'album', label: t('subAlbum', lang) },
+          { key: 'essay', label: t('subEssay', lang) },
+          { key: 'review', label: t('subReview', lang) },
         ]
           .map(
-            (t) => `
-              <button type="button" class="subtab-btn ${subTab === t.key ? 'active' : ''}" data-subtab="${t.key}">
-                ${t.label}
+            (tb) => `
+              <button type="button" class="subtab-btn ${subTab === tb.key ? 'active' : ''}" data-subtab="${tb.key}">
+                ${escapeHtml(tb.label)}
               </button>`
           )
           .join('')}
       </div>
 
-      <div style="display:flex; flex-direction:column; gap:12px;">
+      <div style="display:flex; flex-direction:column; gap:13px;">
         ${bodyHtml}
       </div>
     </div>
@@ -356,7 +451,11 @@ export function renderObservatoryTab(container) {
     });
   });
 
+  container.querySelectorAll('[data-toggle-todo]').forEach((b) =>
+    b.addEventListener('click', () => store.toggleTodo(b.dataset.toggleTodo))
+  );
+
   container.querySelector('#btn-open-sample-book')?.addEventListener('click', () => {
-    openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo);
+    openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo, lang);
   });
 }
