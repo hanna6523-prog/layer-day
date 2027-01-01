@@ -1,14 +1,13 @@
 import {
-  DECOR_CATS, DECOR_ITEMS, FLOOR_MAP, FLOOR_ORDER, HOUSE_MOODS, PET_TYPES,
-  PLANT_TYPES, ROOF_PLANTS, ROOF_PLOTS, SEASONS, assetUrl, floorLabel,
+  DECOR_ITEMS, FLOOR_MAP, FLOOR_ORDER, HOUSE_MOODS, PET_TYPES,
+  PLANT_TYPES, ROOF_PLANTS, ROOF_PLOTS, assetUrl, floorLabel,
   getCurrentSeason, getPlantStage, itemObj, makeDefaultRoofPlots,
   makeDefaultRoom, petTypeObj, plantTypeObj, roofPlantObj
 } from './config.js';
 import {
-  buyDecorItem, clearRoofPlot, clearRoomDecor, displayFloorNum, esc,
-  feedRoofBirds, genId, getUnlockStats, getUnlockStatus, harvestRoofPlot,
-  hasAffordableShopItem, isFloorEnabled, plantRoofPlot, playDing, saveConfig,
-  store, waterPlant, waterRoofPlot
+  clearRoofPlot, displayFloorNum, esc, feedRoofBirds, getUnlockStats,
+  getUnlockStatus, harvestRoofPlot, isFloorEnabled, plantRoofPlot,
+  playDing, saveConfig, store, waterPlant, waterRoofPlot
 } from './store.js';
 
 const STRIP_PLANTS = new Set(['monstera']);
@@ -17,6 +16,222 @@ const plantCropCache = new Map();
 function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v));
 }
+
+// 계절별 자동 포인트 소품 매핑
+const SEASON_ACCENT = {
+  lobby: {
+    spring: 'sn_spring_blossom_vase',
+    summer: 'sn_summer_wind_chime',
+    autumn: 'sn_autumn_maple_vase',
+    winter: 'sn_winter_mini_tree'
+  },
+  mind: {
+    spring: 'sn_spring_tea_tray',
+    summer: 'sn_summer_lemonade_tray',
+    autumn: 'sn_autumn_candle_warmer',
+    winter: 'sn_winter_cocoa_cushion'
+  },
+  home: {
+    spring: 'sn_spring_picnic_basket',
+    summer: 'sn_summer_retro_fan',
+    autumn: 'sn_autumn_pumpkin_tray',
+    winter: 'sn_winter_stove_heater'
+  }
+};
+
+// 층별 6단계 자동 채움 설계도 (바닥 접지선·비겹침 구도)
+const AUTO_ROOM_BLUEPRINTS = {
+  '1F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_1f_0a', kind: 'item', itemId: 'mat_welcome', x: 50, y: 4, scale: 0.94, z: 1 },
+      { id: 'auto_1f_0b', kind: 'item', itemId: 'lobby_shoe_bench', x: 24, y: 16, scale: 0.98, z: 2 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_1f_1', kind: 'item', itemId: 'lobby_board', x: 24, y: 53, scale: 0.92, z: 2 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_1f_2', kind: 'item', itemId: 'lobby_umbrella_stand', x: 79, y: 15, scale: 0.94, z: 4 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_1f_3', kind: 'item', itemId: 'mirror_arch_floor', x: 67, y: 17, scale: 0.94, z: 3 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_1f_4', kind: 'item', seasonGroup: 'lobby', x: 86, y: 14, scale: 0.9, z: 5 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_1f_5', kind: 'pet', itemId: 'calico_cat', x: 46, y: 7, scale: 0.88, z: 7 }
+    ]}
+  ],
+  '2F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_2f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.95, z: 1 },
+      { id: 'auto_2f_0b', kind: 'item', itemId: 'armchair_cream', x: 25, y: 16, scale: 0.98, z: 2 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_2f_1', kind: 'item', itemId: 'table_tea', x: 50, y: 10, scale: 0.94, z: 4 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_2f_2', kind: 'item', itemId: 'bookshelf_wood', x: 77, y: 17, scale: 0.98, z: 2 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_2f_3a', kind: 'plant', itemId: 'monstera', x: 13, y: 14, scale: 0.9, z: 5 },
+      { id: 'auto_2f_3b', kind: 'item', itemId: 'frame_hanging', x: 26, y: 54, scale: 0.92, z: 2 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_2f_4', kind: 'item', itemId: 'lamp_arch_floor', x: 39, y: 17, scale: 0.92, z: 4 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_2f_5a', kind: 'pet', itemId: 'cheese_cat', x: 63, y: 7, scale: 0.88, z: 7 },
+      { id: 'auto_2f_5b', kind: 'item', seasonGroup: 'mind', x: 85, y: 11, scale: 0.84, z: 6 }
+    ]}
+  ],
+  '3F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_3f_0', kind: 'item', itemId: 'yoga_set', x: 50, y: 8, scale: 0.98, z: 2 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_3f_1', kind: 'item', itemId: 'juice_cart', x: 77, y: 16, scale: 0.94, z: 3 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_3f_2', kind: 'plant', itemId: 'olive', x: 15, y: 14, scale: 0.9, z: 5 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_3f_3', kind: 'item', itemId: 'mirror_arch_floor', x: 29, y: 17, scale: 0.94, z: 2 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_3f_4', kind: 'item', itemId: 'plant_monstera_stand', x: 86, y: 14, scale: 0.88, z: 5 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_3f_5', kind: 'pet', itemId: 'cheese_dog', x: 65, y: 7, scale: 0.88, z: 7 }
+    ]}
+  ],
+  '4F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_4f_0a', kind: 'item', itemId: 'rug_jute_round', x: 50, y: 4, scale: 0.94, z: 1 },
+      { id: 'auto_4f_0b', kind: 'item', itemId: 'dining_set', x: 56, y: 15, scale: 0.92, z: 3 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_4f_1', kind: 'item', itemId: 'clock_wall', x: 24, y: 54, scale: 0.92, z: 2 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_4f_2', kind: 'item', itemId: 'sofa_cream_3', x: 24, y: 17, scale: 0.9, z: 2 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_4f_3', kind: 'plant', itemId: 'herb', x: 85, y: 14, scale: 0.9, z: 5 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_4f_4', kind: 'item', itemId: 'light_chandelier', x: 50, y: 67, scale: 0.9, z: 6 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_4f_5', kind: 'item', seasonGroup: 'home', x: 38, y: 9, scale: 0.85, z: 5 }
+    ]}
+  ],
+  '5F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_5f_0a', kind: 'item', itemId: 'rug_jute_round', x: 50, y: 4, scale: 0.9, z: 1 },
+      { id: 'auto_5f_0b', kind: 'item', itemId: 'desk_study', x: 74, y: 16, scale: 0.98, z: 3 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_5f_1', kind: 'item', itemId: 'bookshelf_wood', x: 23, y: 17, scale: 0.98, z: 2 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_5f_2', kind: 'item', itemId: 'lamp_floor', x: 38, y: 17, scale: 0.94, z: 4 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_5f_3', kind: 'item', itemId: 'clock_wall', x: 74, y: 54, scale: 0.9, z: 2 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_5f_4', kind: 'plant', itemId: 'olive', x: 13, y: 14, scale: 0.88, z: 5 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_5f_5', kind: 'pet', itemId: 'bunny', x: 54, y: 7, scale: 0.88, z: 7 }
+    ]}
+  ],
+  '7F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_7f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.92, z: 1 },
+      { id: 'auto_7f_0b', kind: 'item', itemId: 'desk_walnut_study', x: 26, y: 16, scale: 0.94, z: 3 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_7f_1', kind: 'item', itemId: 'armchair_sage_set', x: 74, y: 16, scale: 0.94, z: 3 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_7f_2', kind: 'plant', itemId: 'monstera', x: 86, y: 14, scale: 0.88, z: 5 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_7f_3', kind: 'item', itemId: 'lobby_board', x: 26, y: 54, scale: 0.9, z: 2 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_7f_4', kind: 'item', itemId: 'lamp_mushroom', x: 46, y: 14, scale: 0.88, z: 5 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_7f_5', kind: 'pet', itemId: 'fishbowl', x: 58, y: 11, scale: 0.88, z: 6 }
+    ]}
+  ],
+  '8F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_8f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.92, z: 1 },
+      { id: 'auto_8f_0b', kind: 'item', itemId: 'piano_wood', x: 25, y: 16, scale: 0.98, z: 3 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_8f_1', kind: 'item', itemId: 'easel_art', x: 76, y: 16, scale: 0.94, z: 3 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_8f_2', kind: 'item', itemId: 'lp_player', x: 52, y: 15, scale: 0.92, z: 4 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_8f_3', kind: 'item', itemId: 'beanbag_sage', x: 64, y: 9, scale: 0.9, z: 5 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_8f_4', kind: 'item', itemId: 'hobby_headset_cat', x: 38, y: 10, scale: 0.88, z: 6 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_8f_5', kind: 'pet', itemId: 'calico_cat', x: 83, y: 7, scale: 0.86, z: 7 }
+    ]}
+  ],
+  '9F': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_9f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.95, z: 1 },
+      { id: 'auto_9f_0b', kind: 'item', itemId: 'tent_kids', x: 52, y: 14, scale: 0.92, z: 3 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_9f_1', kind: 'item', itemId: 'desk_kids_oak', x: 78, y: 16, scale: 0.95, z: 3 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_9f_2', kind: 'item', itemId: 'toy_box', x: 37, y: 9, scale: 0.88, z: 4 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_9f_3', kind: 'item', itemId: 'mobile_star', x: 50, y: 63, scale: 0.92, z: 5 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_9f_4', kind: 'item', itemId: 'bed_bunk_kids', x: 22, y: 17, scale: 0.94, z: 2 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_9f_5', kind: 'pet', itemId: 'bunny', x: 66, y: 7, scale: 0.88, z: 7 }
+    ]}
+  ],
+  'B1': [
+    { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
+      { id: 'auto_b1_0a', kind: 'item', itemId: 'bed_wood', x: 26, y: 16, scale: 0.95, z: 2 },
+      { id: 'auto_b1_0b', kind: 'item', itemId: 'lantern_camp', x: 76, y: 13, scale: 0.92, z: 5 }
+    ]},
+    { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
+      { id: 'auto_b1_1', kind: 'item', itemId: 'rocking_chair', x: 72, y: 16, scale: 0.94, z: 3 }
+    ]},
+    { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
+      { id: 'auto_b1_2', kind: 'item', itemId: 'mobile_star', x: 50, y: 63, scale: 0.94, z: 5 }
+    ]},
+    { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
+      { id: 'auto_b1_3', kind: 'item', itemId: 'lamp_candle_lantern', x: 54, y: 11, scale: 0.92, z: 5 }
+    ]},
+    { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
+      { id: 'auto_b1_4', kind: 'item', itemId: 'wall_wreath_star', x: 26, y: 55, scale: 0.92, z: 2 }
+    ]},
+    { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
+      { id: 'auto_b1_5', kind: 'pet', itemId: 'cheese_cat', x: 44, y: 7, scale: 0.88, z: 7 }
+    ]}
+  ]
+};
 
 export function playWaterSound() {
   if (!store.config.soundOn) return;
@@ -81,6 +296,25 @@ function ensureFxStyle() {
     .fx-drop { animation: fxDropAnim 1.15s cubic-bezier(0.22,0.8,0.36,1) forwards; }
     .fx-rise { animation: fxRiseAnim 1.25s ease-out forwards; }
     .fx-bird { animation: fxBirdAnim 1.45s ease-out forwards; }
+    .auto-stage-pill {
+      position:absolute; top:9px; left:10px; z-index:25;
+      background:rgba(255,252,246,0.88); color:#3F362D;
+      border:1px solid rgba(125,105,82,0.22); border-radius:999px;
+      padding:3px 10px; font-size:0.74rem; font-weight:800;
+      backdrop-filter:blur(4px); pointer-events:none;
+    }
+    .auto-step-list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+    .auto-step-row {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      padding:7px 10px; border-radius:11px; font-size:0.82rem;
+      background:rgba(125,105,82,0.06); border:1px solid rgba(125,105,82,0.12);
+    }
+    .auto-step-row.done { background:rgba(94,122,97,0.10); border-color:rgba(94,122,97,0.26); }
+    .auto-step-badge { font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:999px; flex-shrink:0; }
+    .auto-step-row.done .auto-step-badge { background:#4E6E52; color:#fff; }
+    .auto-step-row:not(.done) .auto-step-badge { background:rgba(0,0,0,0.07); color:#6B6258; }
+    .auto-progress-bar { height:7px; border-radius:999px; background:rgba(125,105,82,0.14); overflow:hidden; margin-top:6px; }
+    .auto-progress-fill { height:100%; border-radius:999px; background:#5E7A61; transition:width 0.3s ease; }
     @keyframes fxGlowFade { 0% { opacity:0; } 25% { opacity:1; } 100% { opacity:0; } }
     @keyframes fxDropAnim {
       0% { opacity:0; transform: translate(-50%, -32px) scale(0.6); }
@@ -276,20 +510,74 @@ export function hydratePlantSprites(root = document) {
 }
 
 function getRoom(floorId) {
-  if (!Array.isArray(store.decor.rooms[floorId]?.placed)) {
+  if (!store.decor.rooms[floorId] || !Array.isArray(store.decor.rooms[floorId].placed)) {
     store.decor.rooms[floorId] = makeDefaultRoom(floorId);
   }
   return store.decor.rooms[floorId];
 }
 
-function ensureObjSizeFields(obj) {
-  const sc = clamp(Number(obj.scale || 1), 0.4, 2.2);
-  obj.wScale = clamp(Number(obj.wScale ?? sc), 0.4, 2.2);
-  obj.hScale = clamp(Number(obj.hScale ?? sc), 0.4, 2.2);
-  obj.lockRatio = obj.lockRatio !== false;
-  obj.x = clamp(Number(obj.x ?? 50), 5, 95);
-  obj.y = clamp(Number(obj.y ?? 16), 0, 80);
-  return obj;
+function getProgressMetrics() {
+  const stats = getUnlockStats() || {};
+  const dayProbe = getUnlockStatus({ unlock: { type: 'days', need: 9999, label: '' } }, stats);
+  const habitProbe = getUnlockStatus({ unlock: { type: 'habits', need: 9999, label: '' } }, stats);
+  const waterProbe = getUnlockStatus({ unlock: { type: 'water', need: 9999, label: '' } }, stats);
+  return {
+    days: Number(dayProbe?.cur ?? stats.days ?? (store.decor.stageLitDates || []).length ?? 0),
+    habits: Number(habitProbe?.cur ?? stats.habits ?? 0),
+    water: Number(waterProbe?.cur ?? stats.water ?? 0)
+  };
+}
+
+function resolveBlueprintObj(spec) {
+  const season = getCurrentSeason();
+  const itemId = spec.seasonGroup
+    ? (SEASON_ACCENT[spec.seasonGroup]?.[season] || SEASON_ACCENT[spec.seasonGroup]?.winter || 'sn_winter_mini_tree')
+    : spec.itemId;
+  const sc = Number(spec.scale || 1);
+  return {
+    id: spec.id,
+    kind: spec.kind,
+    itemId,
+    x: spec.x,
+    y: spec.y,
+    scale: sc,
+    wScale: sc,
+    hScale: sc,
+    lockRatio: true,
+    flip: Boolean(spec.flip),
+    rot: Number(spec.rot || 0),
+    z: Number(spec.z || 3)
+  };
+}
+
+function evaluateAutoRoom(floorId) {
+  const steps = AUTO_ROOM_BLUEPRINTS[floorId] || AUTO_ROOM_BLUEPRINTS['2F'];
+  const metrics = getProgressMetrics();
+  const placed = [];
+  const stepStates = steps.map((step, idx) => {
+    const unlocked = idx === 0
+      || metrics.days >= step.req.days
+      || metrics.habits >= step.req.habits;
+    const resolvedObjs = step.objs.map(resolveBlueprintObj);
+    if (unlocked) {
+      resolvedObjs.forEach((o) => {
+        if (o.kind === 'plant' && !store.decor.plants[floorId]) {
+          store.decor.plants[floorId] = { type: o.itemId || 'monstera', water: 0 };
+        }
+        placed.push(o);
+      });
+    }
+    const names = resolvedObjs.map((o) => getObjMeta(o, floorId).name).join(' · ');
+    return { idx, label: step.label, unlocked, names, objs: resolvedObjs };
+  });
+
+  // 다른 화면(우리 집 보기 등)에서도 자동 채움 방이 그대로 보이도록 메모리 동기화
+  const room = getRoom(floorId);
+  room.placed = placed;
+
+  const unlockedSteps = stepStates.filter((s) => s.unlocked).length;
+  const nextStep = stepStates.find((s) => !s.unlocked) || null;
+  return { placed, stepStates, unlockedSteps, totalSteps: steps.length, nextStep, metrics };
 }
 
 function getObjMeta(obj, floorId) {
@@ -306,150 +594,62 @@ function getObjMeta(obj, floorId) {
   const it = itemObj(obj.itemId);
   return it
     ? { name: it.ko, baseW: it.baseW || 18, file: it.file, icon: it.icon, anim: it.anim || '' }
-    : { name: '꾸미기 소품', baseW: 16, file: '', icon: '🛋️', anim: '' };
+    : { name: '소품', baseW: 16, file: '', icon: '🛋️', anim: '' };
 }
 
 function computeObjBox(obj, meta) {
-  ensureObjSizeFields(obj);
+  const sc = clamp(Number(obj.scale || 1), 0.4, 2.2);
+  const wScale = clamp(Number(obj.wScale ?? sc), 0.4, 2.2);
+  const hScale = clamp(Number(obj.hScale ?? sc), 0.4, 2.2);
   const baseW = meta.baseW || 18;
-  const wPct = Math.round(clamp(baseW * obj.wScale, 7, 68) * 10) / 10;
-  const hPct = Math.round(clamp(baseW * 1.45 * obj.hScale, 10, 88) * 10) / 10;
+  const wPct = Math.round(clamp(baseW * wScale, 7, 68) * 10) / 10;
+  const hPct = Math.round(clamp(baseW * 1.45 * hScale, 10, 88) * 10) / 10;
   return { wPct, hPct };
 }
 
-function renderItemCard(it, kind, fid, owned, placedCount, stats, inShop) {
-  const ul = getUnlockStatus(it, stats);
-  const locked = !owned && !ul.unlocked;
-  const canAfford = !owned && !locked && (store.decor.coins || 0) >= it.price;
-  let btnHtml = '';
-
-  if (owned) {
-    if (kind === 'pet') {
-      btnHtml = `<button class="btn ${placedCount ? 'btn-soft' : 'btn-primary'} btn-sm" data-toggle-pet="${fid}:${it.id}" type="button">${placedCount ? '쉬게 하기' : '방에 초대'}</button>`;
-    } else {
-      btnHtml = `<button class="btn btn-primary btn-sm" data-add-item="${fid}:${it.id}" type="button">${placedCount ? `하나 더 놓기 (${placedCount})` : '방에 놓기'}</button>`;
-    }
-  } else if (locked) {
-    btnHtml = `
-      <div class="unlock-req">🔒 ${esc(ul.label)} (${ul.cur}/${ul.need})</div>
-      <button class="btn btn-soft btn-sm" data-locked-info="${esc(ul.label)} (${ul.cur}/${ul.need})" type="button">열리는 조건</button>`;
-  } else {
-    btnHtml = `<button class="btn ${canAfford ? 'btn-primary sparkle-btn' : 'btn-soft'} btn-sm" data-buy-item="${kind}:${it.id}" type="button">✦ ${it.price} 열기</button>`;
-  }
-
-  return `
-    <div class="item-card ${owned ? 'owned' : ''} ${locked ? 'locked' : ''} ${inShop && canAfford ? 'buy-ready' : ''}">
-      ${locked ? `<span class="lock-badge">🔒 잠김</span>` : ''}
-      <div class="item-thumb"><img src="${assetUrl(it.file)}" alt="${esc(it.ko)}" loading="lazy" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.4rem>${it.icon}</span>';" /></div>
-      <div class="row-title" style="font-size:0.86rem;">${esc(it.ko)}</div>
-      ${btnHtml}
-    </div>`;
-}
-
+// 기존 상점 모달 호출 호환용 → '자동 채움 도감' 안내 창으로 전환
 export function openShopModal(ctx, mode, onRerender, toast) {
   const modal = document.getElementById('shopModal');
   const body = document.getElementById('shopBody');
   const titleEl = document.getElementById('shopModalTitle');
   if (!modal || !body) return;
 
-  let shopMode = mode === 'pet' ? 'pet' : 'indoor';
-  let cat = 'all';
-  let season = getCurrentSeason();
-  let showAllOpen = false;
-  let showLocked = false;
+  const enabledIndoor = FLOOR_ORDER.filter((id) => id !== 'RF' && isFloorEnabled(id));
+  const metrics = getProgressMetrics();
+  titleEl.textContent = '🏡 우리 집 자동 채움 도감';
 
-  function draw() {
-    const stats = getUnlockStats();
-    const coins = store.decor.coins || 0;
-    titleEl.textContent = `🏪 꾸미기 상점 (✦ ${coins})`;
+  body.innerHTML = `
+    <div class="row-sub" style="margin-bottom:10px;line-height:1.5;">
+      하루 기록(<b>${metrics.days}일</b>)과 습관 체크(<b>${metrics.habits}회</b>)가 쌓이면<br/>
+      각 방의 가구·계절 소품·반려동물이 저절로 채워져요.
+    </div>
+    <div class="auto-step-list">
+      ${enabledIndoor.map((fid) => {
+        const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
+        const info = evaluateAutoRoom(fid);
+        const full = info.unlockedSteps >= info.totalSteps;
+        return `
+          <div class="auto-step-row ${full ? 'done' : ''}" data-jump-auto-floor="${fid}" style="cursor:pointer;">
+            <div>
+              <div style="font-weight:800;">${displayFloorNum(fid)} ${esc(lbl.name)}</div>
+              <div class="row-sub" style="font-size:0.75rem;">
+                ${info.nextStep ? `다음: ${esc(info.nextStep.names)}` : '모든 소품이 채워졌어요 ✨'}
+              </div>
+            </div>
+            <span class="auto-step-badge">${info.unlockedSteps}/${info.totalSteps}</span>
+          </div>`;
+      }).join('')}
+    </div>
+  `;
 
-    const modeTabs = `
-      <div class="seg">
-        <button class="seg-btn ${shopMode === 'indoor' ? 'active' : ''}" data-smode="indoor" type="button">🛋️ 실내 가구·소품</button>
-        <button class="seg-btn ${shopMode === 'pet' ? 'active' : ''}" data-smode="pet" type="button">🐾 반려동물</button>
-      </div>`;
+  body.querySelectorAll('[data-jump-auto-floor]').forEach((row) => {
+    row.onclick = () => {
+      ctx.decorFloor = row.dataset.jumpAutoFloor;
+      modal.classList.remove('open');
+      if (onRerender) onRerender();
+    };
+  });
 
-    let openList = [];
-    let lockedList = [];
-    let kind = 'item';
-    let filterHtml = '';
-
-    if (shopMode === 'pet') {
-      kind = 'pet';
-      openList = PET_TYPES.filter((p) => !store.decor.unlockedPets.includes(p.id) && getUnlockStatus(p, stats).unlocked);
-      lockedList = PET_TYPES.filter((p) => !store.decor.unlockedPets.includes(p.id) && !getUnlockStatus(p, stats).unlocked);
-    } else {
-      kind = 'item';
-      const fFn = (it) => (cat === 'all' || it.zone === cat) && (season === 'all' || it.season === season || it.season === 'all');
-      openList = DECOR_ITEMS.filter((it) => !store.decor.unlockedItems.includes(it.id) && getUnlockStatus(it, stats).unlocked && fFn(it));
-      lockedList = DECOR_ITEMS.filter((it) => !store.decor.unlockedItems.includes(it.id) && !getUnlockStatus(it, stats).unlocked && fFn(it));
-      filterHtml = `
-        <div class="chip-bar">
-          ${DECOR_CATS.map((c) => `<button class="chip ${cat === c.id ? 'active' : ''}" data-scat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
-        </div>
-        <div class="chip-bar">
-          ${SEASONS.map((s) => `<button class="chip ${season === s.id ? 'active' : ''}" data-sseason="${s.id}" type="button">${s.icon} ${s.ko}</button>`).join('')}
-        </div>`;
-    }
-
-    const visibleOpen = showAllOpen ? openList : openList.slice(0, 4);
-    const hiddenOpenCnt = Math.max(0, openList.length - visibleOpen.length);
-
-    body.innerHTML = `
-      ${modeTabs}
-      ${filterHtml}
-      <div class="shop-sec-head">
-        <span>✨ 지금 열 수 있는 소품</span>
-        <span>${openList.length}종</span>
-      </div>
-      <div class="catalog-grid">
-        ${visibleOpen.length
-          ? visibleOpen.map((it) => renderItemCard(it, kind, ctx.decorFloor || '2F', false, 0, stats, true)).join('')
-          : `<div class="empty" style="grid-column:1/-1;">지금 열 수 있는 소품을 모두 모았어요!</div>`}
-      </div>
-      ${openList.length > 4 ? `
-        <button class="expand-toggle-btn" id="shopExpandOpenBtn" type="button">
-          ${showAllOpen ? '▲ 간단히 보기 (4개만)' : `▼ 나머지 더 보기 (+${hiddenOpenCnt}종)`}
-        </button>` : ''}
-
-      <button class="lock-toggle-btn" id="shopToggleLockedBtn" type="button">
-        <span>🔒 잠긴 소품 (${lockedList.length}종) · 조건 채우면 열려요</span>
-        <span>${showLocked ? '▲ 접기' : '▼ 보기'}</span>
-      </button>
-      ${showLocked ? `
-        <div class="catalog-grid">
-          ${lockedList.length
-            ? lockedList.map((it) => renderItemCard(it, kind, ctx.decorFloor || '2F', false, 0, stats, true)).join('')
-            : `<div class="empty" style="grid-column:1/-1;">모든 소품의 잠금이 풀렸어요!</div>`}
-        </div>` : ''}
-    `;
-
-    body.querySelectorAll('[data-smode]').forEach((b) => { b.onclick = () => { shopMode = b.dataset.smode; showAllOpen = false; showLocked = false; draw(); }; });
-    body.querySelectorAll('[data-scat]').forEach((b) => { b.onclick = () => { cat = b.dataset.scat; showAllOpen = false; draw(); }; });
-    body.querySelectorAll('[data-sseason]').forEach((b) => { b.onclick = () => { season = b.dataset.sseason; showAllOpen = false; draw(); }; });
-    body.querySelector('#shopExpandOpenBtn')?.addEventListener('click', () => { showAllOpen = !showAllOpen; draw(); });
-    body.querySelector('#shopToggleLockedBtn')?.addEventListener('click', () => { showLocked = !showLocked; draw(); });
-    body.querySelectorAll('[data-locked-info]').forEach((b) => {
-      b.onclick = () => toast(`🔒 ${b.dataset.lockedInfo} 달성(또는 오늘의 선물)으로 열려요!`);
-    });
-    body.querySelectorAll('[data-buy-item]').forEach((b) => {
-      b.onclick = () => {
-        const [k, id] = b.dataset.buyItem.split(':');
-        const res = buyDecorItem(k, id);
-        if (res.ok) {
-          toast('새 소품을 열었어요! [내 보관함]에 담겼어요 ✦');
-          onRerender();
-          draw();
-        } else if (res.reason === 'locked') {
-          toast(`🔒 ${res.req}을 먼저 채워 주세요!`);
-        } else {
-          toast('별빛 코인이 조금 부족해요. 습관을 체크해 모아보세요!');
-        }
-      };
-    });
-  }
-
-  draw();
   modal.classList.add('open');
 }
 
@@ -543,6 +743,7 @@ function renderLivingRooftopCard(ctx) {
 }
 
 export function renderDecorView(ctx, { isFloorMode = false } = {}) {
+  ensureFxStyle();
   if (isFloorMode) return renderLivingRooftopCard(ctx);
 
   const enabledIndoor = FLOOR_ORDER.filter((id) => id !== 'RF' && isFloorEnabled(id));
@@ -557,88 +758,33 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   }).join('');
 
   const room = getRoom(fid);
-  const stats = getUnlockStats();
-  const selObj = room.placed.find((o) => o.id === ctx.selectedObjId) || null;
-  if (selObj) ensureObjSizeFields(selObj);
-  const selMeta = selObj ? getObjMeta(selObj, fid) : null;
-  const shopReady = hasAffordableShopItem();
+  const autoInfo = evaluateAutoRoom(fid);
+  const pct = Math.round((autoInfo.unlockedSteps / Math.max(1, autoInfo.totalSteps)) * 100);
 
-  const placedHtml = room.placed.map((obj) => {
+  const placedHtml = autoInfo.placed.map((obj) => {
     const meta = getObjMeta(obj, fid);
     const { wPct, hPct } = computeObjBox(obj, meta);
     const rot = Number(obj.rot || 0);
     const animCls = meta.anim ? `anim-${meta.anim}` : '';
-    const stretched = Math.abs((obj.wScale || 1) - (obj.hScale || 1)) > 0.03;
     const inner = obj.kind === 'plant'
       ? renderPlantSpriteHtml(meta.plant.type, meta.plant.water)
-      : `<img class="${stretched ? 'free-stretch' : ''}" src="${assetUrl(meta.file)}" alt="${esc(meta.name)}" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.3rem>${meta.icon}</span>';" />`;
+      : `<img src="${assetUrl(meta.file)}" alt="${esc(meta.name)}" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=font-size:2.3rem>${meta.icon}</span>';" />`;
     return `
-      <div class="free-obj ${ctx.selectedObjId === obj.id ? 'selected' : ''} ${animCls}"
+      <div class="free-obj ${animCls}"
            data-obj-id="${obj.id}"
-           style="left:${obj.x}%;bottom:${obj.y}%;width:${wPct}%;height:${hPct}%;z-index:${obj.z || 3};">
+           style="left:${obj.x}%;bottom:${obj.y}%;width:${wPct}%;height:${hPct}%;z-index:${obj.z || 3};cursor:pointer;">
         <div class="obj-inner" style="transform:scaleX(${obj.flip ? -1 : 1}) rotate(${rot}deg);">${inner}</div>
       </div>`;
   }).join('');
 
-  const emptyCueHtml = room.placed.length === 0
-    ? `<div class="empty-room-cue">👇 아래 <b>[내 보관함]</b>에서 소품을 눌러 방에 놓아보세요!</div>`
-    : '';
-
   const helpBoxHtml = ctx.showDecorHelp ? `
     <div class="decor-help-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <b>💡 방 꾸미기 쉬운 사용법</b>
+        <b>🏡 자동 채움 방 안내</b>
         <button class="btn btn-soft btn-sm" style="padding:2px 8px;" data-toggle-decor-help="1" type="button">닫기</button>
       </div>
-      <div>• 아래 <b>[내 보관함]</b>에서 소품을 누르면 방에 놓여요.</div>
-      <div>• 소품을 <b>손가락으로 끌어 옮기고</b>, 톡 누르면 가로·세로 크기와 방향을 바꿀 수 있어요.</div>
-      <div>• 새 소품은 <b>[🏪 상점 열기]</b>에서 코인으로 열 수 있어요.</div>
-    </div>` : '';
-
-  const avgScale = selObj ? ((selObj.wScale + selObj.hScale) / 2).toFixed(2) : '1.00';
-  const toolbarHtml = selObj ? `
-    <div class="obj-toolbar v37-size-toolbar">
-      <div class="obj-name-row">
-        <span class="obj-name">선택됨: ${esc(selMeta.name)} <span class="rot-pill">${Number(selObj.rot || 0)}°</span></span>
-        <label class="lock-ratio-lbl">
-          <input type="checkbox" data-obj-lock="${fid}:${selObj.id}" ${selObj.lockRatio ? 'checked' : ''} />
-          비율 고정 🔒
-        </label>
-      </div>
-
-      <div class="deco-sliders-grid">
-        <label class="deco-slider-row">
-          <span>전체 크기</span>
-          <input type="range" min="0.4" max="2.2" step="0.05" value="${avgScale}" data-obj-slider="${fid}:${selObj.id}:scale" />
-          <em data-slider-val="scale">${Math.round(Number(avgScale) * 100)}%</em>
-        </label>
-        <label class="deco-slider-row">
-          <span>가로 넓이</span>
-          <input type="range" min="0.4" max="2.2" step="0.05" value="${selObj.wScale.toFixed(2)}" data-obj-slider="${fid}:${selObj.id}:w" />
-          <em data-slider-val="w">${Math.round(selObj.wScale * 100)}%</em>
-        </label>
-        <label class="deco-slider-row">
-          <span>세로 높이</span>
-          <input type="range" min="0.4" max="2.2" step="0.05" value="${selObj.hScale.toFixed(2)}" data-obj-slider="${fid}:${selObj.id}:h" />
-          <em data-slider-val="h">${Math.round(selObj.hScale * 100)}%</em>
-        </label>
-      </div>
-
-      <div class="obj-btn-row">
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:left" type="button" title="왼쪽 이동">←</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:up" type="button" title="위로 이동">↑</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:down" type="button" title="아래 이동">↓</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:right" type="button" title="오른쪽 이동">→</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rotL" type="button">↺ -5°</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rot0" type="button">0°</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:rotR" type="button">↻ +5°</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:flip" type="button">↔ 뒤집기</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:back" type="button">뒤로</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:front" type="button">앞으로</button>
-        <button class="btn btn-soft btn-sm" data-obj-op="${fid}:${selObj.id}:resetSize" type="button">↺ 원래 크기</button>
-        ${selObj.kind === 'plant' ? `<button class="btn btn-primary btn-sm" data-water-plant="${fid}" type="button">💧 물 주기</button>` : ''}
-        <button class="btn btn-danger btn-sm" data-obj-op="${fid}:${selObj.id}:remove" type="button">치우기</button>
-      </div>
+      <div>• 따로 배치하지 않아도 <b>하루 기록과 습관 체크</b>가 쌓이면 방이 저절로 채워져요.</div>
+      <div>• 계절에 따라 소품이 바뀌고, 방 안의 반려동물이나 화분을 톡 눌러 교감할 수 있어요.</div>
     </div>` : '';
 
   const waterReady = (store.decor.waterDrops || 0) > 0;
@@ -655,16 +801,10 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
     : (bgMode === 'hero' && fMeta?.altRoomImg ? '💻 서재 그림' : '🪵 빈 방');
   const darkWall = mood.id === 'night_cottage' && !useHeroBg;
 
-  const selCat = ctx.decorCat || 'all';
   const plant = store.decor.plants[fid] || { type: 'monstera', water: 0 };
   const plantSt = getPlantStage(plant.water);
-  const hasPlantInRoom = room.placed.some((o) => o.kind === 'plant');
-
-  const ownedPets = PET_TYPES.filter((p) => store.decor.unlockedPets.includes(p.id));
-  const ownedItems = DECOR_ITEMS.filter((it) => store.decor.unlockedItems.includes(it.id) && (selCat === 'all' || it.zone === selCat));
-  const visItems = ctx.bagExpanded ? ownedItems : ownedItems.slice(0, 4);
-  const hideItemCnt = Math.max(0, ownedItems.length - visItems.length);
-  const bagCats = [...DECOR_CATS, { id: 'pet', ko: `🐾 반려동물 (${ownedPets.length})` }];
+  const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+  const curSeasonName = seasonNames[getCurrentSeason()] || '계절';
 
   return `
     ${helpBoxHtml}
@@ -675,25 +815,20 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         <img class="room-bg-img" src="${assetUrl(stageBgSrc)}" alt="방 배경"
              onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${assetUrl('Room_bg_wide.png')}';}else if(s===1){this.dataset.fb='2';this.src='${assetUrl('room_bg_iso.png')}';}else if(s===2){this.dataset.fb='3';this.src='${assetUrl('room_bg_luxury.png')}';}" />
         ${useHeroBg ? '' : `<div class="room-tint" style="background:${mood.tint};"></div>`}
+        <span class="auto-stage-pill">✨ 자동 채움 ${autoInfo.unlockedSteps}/${autoInfo.totalSteps} · ${curSeasonName}</span>
         ${placedHtml}
-        ${emptyCueHtml}
       </div>
-      ${toolbarHtml}
 
-      <div class="decor-action-bar" style="grid-template-columns:repeat(3,1fr);">
+      <div class="decor-action-bar" style="grid-template-columns:repeat(2,1fr);margin-top:8px;">
         <button class="btn btn-soft" data-toggle-bgmode="${fid}" type="button">${bgBtnLabel}</button>
         <button class="btn ${ctx.showPlantPanel ? 'btn-primary' : 'btn-soft'} ${waterReady && !ctx.showPlantPanel ? 'sparkle-btn' : ''}" data-toggle-plant-panel="1" type="button">🪴 화분·분위기</button>
-        <button class="btn btn-danger" data-clear-room="${fid}" type="button">🧹 다 치우기</button>
       </div>
 
       ${ctx.showPlantPanel ? `
         <div class="decor-panel-box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
             <span style="font-size:0.86rem;font-weight:900;">🪴 자라는 화분 (${plantSt.icon} ${plantSt.ko} · ${plant.water}💧)</span>
-            <div style="display:flex;gap:5px;">
-              ${hasPlantInRoom ? '' : `<button class="btn btn-soft btn-sm" data-add-plant="${fid}" type="button">+ 방에 놓기</button>`}
-              <button class="btn btn-primary btn-sm ${waterReady ? 'sparkle-btn' : ''}" data-water-plant="${fid}" type="button">💧 물 주기 (${store.decor.waterDrops || 0})</button>
-            </div>
+            <button class="btn btn-primary btn-sm ${waterReady ? 'sparkle-btn' : ''}" data-water-plant="${fid}" type="button">💧 물 주기 (${store.decor.waterDrops || 0})</button>
           </div>
           <div class="grid-2">
             <div class="form-group">
@@ -712,104 +847,36 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         </div>` : ''}
     </section>
 
-    <section class="card">
-      <div class="card-head" style="margin-bottom:8px;">
-        <div class="card-title">
-          <img class="title-ico" src="${assetUrl('icon_itembox.png')}" alt="" onerror="this.style.display='none';" />
-          내 보관함 (${store.decor.unlockedItems.length + ownedPets.length})
-        </div>
-        <button class="shop-launch-btn ${shopReady ? 'sparkle-btn' : ''}" data-open-shop="${selCat === 'pet' ? 'pet' : 'indoor'}" type="button">
-          <img src="${assetUrl('icon_shop.png')}" alt="" onerror="this.style.display='none';" />
-          <span>상점 열기</span>
-        </button>
+    <section class="card" style="padding:11px 12px;">
+      <div class="card-head" style="margin-bottom:4px;">
+        <div class="card-title" style="font-size:0.95rem;">🏡 자동 채움 현황</div>
+        <button class="btn btn-soft btn-sm" data-open-shop="indoor" type="button">전체 방 보기</button>
       </div>
-
-      <div class="chip-bar" style="margin-bottom:10px;">
-        ${bagCats.map((c) => `<button class="chip ${selCat === c.id ? 'active' : ''}" data-decor-cat="${c.id}" type="button">${esc(c.ko)}</button>`).join('')}
+      <div class="row-sub">
+        현재 기록 <b>${autoInfo.metrics.days}일</b> · 습관 <b>${autoInfo.metrics.habits}회</b>
+        ${autoInfo.nextStep
+          ? `· 다음 도착: <b>${esc(autoInfo.nextStep.names)}</b>`
+          : '· 이 방이 모두 채워졌어요 ✨'}
       </div>
+      <div class="auto-progress-bar"><div class="auto-progress-fill" style="width:${pct}%;"></div></div>
 
-      ${selCat === 'pet' ? `
-        <div class="catalog-grid">
-          ${ownedPets.map((p) => {
-            const placed = room.placed.some((o) => o.kind === 'pet' && o.itemId === p.id) ? 1 : 0;
-            return renderItemCard(p, 'pet', fid, true, placed, stats, false);
-          }).join('')}
-        </div>` : `
-        <div class="catalog-grid">
-          ${visItems.length ? visItems.map((it) => {
-            const cnt = room.placed.filter((o) => o.kind === 'item' && o.itemId === it.id).length;
-            return renderItemCard(it, 'item', fid, true, cnt, stats, false);
-          }).join('') : `<div class="empty" style="grid-column:1/-1;">이 분류에 가진 소품이 없어요. 위 [상점 열기]에서 골라보세요!</div>`}
-        </div>
-        ${ownedItems.length > 4 ? `
-          <button class="expand-toggle-btn" data-toggle-bag-expand="1" type="button">
-            ${ctx.bagExpanded ? '▲ 간단히 보기 (4개만)' : `▼ 내 소품 모두 보기 (+${hideItemCnt}개)`}
-          </button>` : ''}`}
+      <div class="auto-step-list">
+        ${autoInfo.stepStates.map((st) => `
+          <div class="auto-step-row ${st.unlocked ? 'done' : ''}">
+            <div style="min-width:0;">
+              <div style="font-weight:800;">${esc(st.names)}</div>
+              <div class="row-sub" style="font-size:0.74rem;">${esc(st.label)}</div>
+            </div>
+            <span class="auto-step-badge">${st.unlocked ? '✓ 채워짐' : '예정'}</span>
+          </div>
+        `).join('')}
+      </div>
     </section>
   `;
 }
 
-export function bindDecorSliders(root) {
-  root.querySelectorAll('[data-obj-lock]').forEach((cb) => {
-    cb.addEventListener('change', () => {
-      const [fid, oid] = cb.dataset.objLock.split(':');
-      const obj = getRoom(fid).placed.find((o) => o.id === oid);
-      if (!obj) return;
-      obj.lockRatio = cb.checked;
-      saveConfig({ immediate: true });
-    });
-  });
-
-  root.querySelectorAll('[data-obj-slider]').forEach((inp) => {
-    const [fid, oid, kind] = inp.dataset.objSlider.split(':');
-    const applyLive = () => {
-      const room = getRoom(fid);
-      const obj = room.placed.find((o) => o.id === oid);
-      if (!obj) return;
-      ensureObjSizeFields(obj);
-      const val = clamp(parseFloat(inp.value) || 1, 0.4, 2.2);
-
-      if (kind === 'scale') {
-        obj.scale = val;
-        obj.wScale = val;
-        obj.hScale = val;
-      } else if (kind === 'w') {
-        obj.wScale = val;
-        if (obj.lockRatio) { obj.hScale = val; obj.scale = val; }
-      } else if (kind === 'h') {
-        obj.hScale = val;
-        if (obj.lockRatio) { obj.wScale = val; obj.scale = val; }
-      }
-
-      const avg = (obj.wScale + obj.hScale) / 2;
-      const syncInput = (k, num) => {
-        const el = root.querySelector(`[data-obj-slider="${fid}:${oid}:${k}"]`);
-        if (el && el !== inp) el.value = num.toFixed(2);
-        const lbl = root.querySelector(`[data-slider-val="${k}"]`);
-        if (lbl) lbl.textContent = `${Math.round(num * 100)}%`;
-      };
-      syncInput('scale', avg);
-      syncInput('w', obj.wScale);
-      syncInput('h', obj.hScale);
-
-      const domObj = root.querySelector(`.free-obj[data-obj-id="${oid}"]`);
-      if (domObj) {
-        const meta = getObjMeta(obj, fid);
-        const { wPct, hPct } = computeObjBox(obj, meta);
-        domObj.style.width = `${wPct}%`;
-        domObj.style.height = `${hPct}%`;
-        const img = domObj.querySelector('img');
-        if (img) img.classList.toggle('free-stretch', Math.abs(obj.wScale - obj.hScale) > 0.03);
-      }
-    };
-
-    inp.addEventListener('input', applyLive);
-    inp.addEventListener('change', () => {
-      applyLive();
-      saveConfig({ immediate: true });
-    });
-  });
-}
+// 기존 외부 호출 호환 유지 (자동 채움 모드에서는 슬라이더 미사용)
+export function bindDecorSliders() {}
 
 export function bindRoofDrag(root, ctx, rerender, toast) {
   const stage = root.querySelector('#roofLivingStage');
@@ -917,69 +984,39 @@ export function bindRoofDrag(root, ctx, rerender, toast) {
   });
 }
 
+// 실내 방은 드래그 대신 가벼운 터치 교감만 연결 (옥상 드래그는 그대로 유지)
 export function bindDecorDrag(root, ctx, rerender, toast) {
   bindRoofDrag(root, ctx, rerender, toast);
-  bindDecorSliders(root);
 
   const stage = root.querySelector('.iso-stage[data-stage-floor]');
   if (!stage) return;
   const fid = stage.dataset.stageFloor;
   const room = getRoom(fid);
 
-  stage.addEventListener('pointerdown', (e) => {
+  stage.addEventListener('click', (e) => {
     const el = e.target.closest('.free-obj[data-obj-id]');
-    if (!el) {
-      if (ctx.selectedObjId) { ctx.selectedObjId = ''; rerender(); }
-      return;
-    }
+    if (!el) return;
     const obj = room.placed.find((o) => o.id === el.dataset.objId);
     if (!obj) return;
 
-    e.preventDefault();
-    const rect = stage.getBoundingClientRect();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const origX = obj.x;
-    const origY = obj.y;
-    let moved = false;
-
-    try { el.setPointerCapture(e.pointerId); } catch {}
-
-    const onMove = (ev) => {
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
-      const nx = clamp(origX + (dx / rect.width) * 100, 5, 95);
-      const ny = clamp(origY - (dy / rect.height) * 100, 0, 80);
-      obj.x = Math.round(nx * 10) / 10;
-      obj.y = Math.round(ny * 10) / 10;
-      el.style.left = `${obj.x}%`;
-      el.style.bottom = `${obj.y}%`;
-    };
-
-    const onEnd = (ev) => {
-      el.removeEventListener('pointermove', onMove);
-      el.removeEventListener('pointerup', onEnd);
-      el.removeEventListener('pointercancel', onEnd);
-      try { el.releasePointerCapture(ev.pointerId); } catch {}
-      ctx.selectedObjId = obj.id;
-      if (moved) {
-        saveConfig({ immediate: true });
-      } else if (obj.kind === 'pet') {
-        const p = petTypeObj(obj.itemId);
-        toast(`${p.icon} ${p.ko}: "${p.msg}"`);
-      }
-      rerender();
-    };
-
-    el.addEventListener('pointermove', onMove);
-    el.addEventListener('pointerup', onEnd);
-    el.addEventListener('pointercancel', onEnd);
+    if (obj.kind === 'pet') {
+      const p = petTypeObj(obj.itemId);
+      playDing();
+      toast(`${p.icon} ${p.ko}: "${p.msg}"`);
+    } else if (obj.kind === 'plant') {
+      const pl = store.decor.plants[fid] || { type: obj.itemId || 'monstera', water: 0 };
+      const pt = plantTypeObj(pl.type);
+      const st = getPlantStage(pl.water);
+      toast(`🪴 ${pt.ko} · ${st.ko} 단계 (${pl.water}💧)`);
+    } else {
+      const meta = getObjMeta(obj, fid);
+      toast(`${meta.icon} ${meta.name}`);
+    }
   });
 }
 
 export function handleDecorAction(e, ctx, rerender, toast) {
-  const t = e.target.closest('[data-roof-slot],[data-plant-roof],[data-water-roof-slot],[data-clear-roof-slot],[data-close-roof-picker],[data-cycle-drag-seed],[data-decor-floor],[data-toggle-decor-help],[data-toggle-plant-panel],[data-toggle-bag-expand],[data-open-shop],[data-decor-cat],[data-add-item],[data-add-plant],[data-obj-op],[data-water-plant],[data-feed-birds],[data-toggle-pet],[data-clear-room],[data-toggle-bgmode]');
+  const t = e.target.closest('[data-roof-slot],[data-plant-roof],[data-water-roof-slot],[data-clear-roof-slot],[data-close-roof-picker],[data-cycle-drag-seed],[data-decor-floor],[data-toggle-decor-help],[data-toggle-plant-panel],[data-open-shop],[data-water-plant],[data-feed-birds],[data-toggle-bgmode]');
   if (!t) return false;
 
   if (t.dataset.cycleDragSeed) {
@@ -1040,12 +1077,10 @@ export function handleDecorAction(e, ctx, rerender, toast) {
   }
   if (t.dataset.closeRoofPicker) { ctx.selectedRoofSlot = null; rerender(); return true; }
 
-  if (t.dataset.decorFloor) { ctx.decorFloor = t.dataset.decorFloor; ctx.selectedObjId = ''; ctx.bagExpanded = false; rerender(); return true; }
+  if (t.dataset.decorFloor) { ctx.decorFloor = t.dataset.decorFloor; rerender(); return true; }
   if (t.dataset.toggleDecorHelp) { ctx.showDecorHelp = !ctx.showDecorHelp; rerender(); return true; }
   if (t.dataset.togglePlantPanel) { ctx.showPlantPanel = !ctx.showPlantPanel; rerender(); return true; }
-  if (t.dataset.toggleBagExpand) { ctx.bagExpanded = !ctx.bagExpanded; rerender(); return true; }
   if (t.dataset.openShop) { openShopModal(ctx, t.dataset.openShop, rerender, toast); return true; }
-  if (t.dataset.decorCat) { ctx.decorCat = t.dataset.decorCat; ctx.bagExpanded = false; rerender(); return true; }
 
   if (t.dataset.toggleBgmode) {
     const fid = t.dataset.toggleBgmode;
@@ -1055,78 +1090,6 @@ export function handleDecorAction(e, ctx, rerender, toast) {
     else if (room.bgMode === 'hero' && hasAlt) room.bgMode = 'alt';
     else room.bgMode = 'wide';
     saveConfig({ immediate: true }); rerender(); return true;
-  }
-
-  if (t.dataset.addItem) {
-    const [fid, itemId] = t.dataset.addItem.split(':');
-    const it = itemObj(itemId); if (!it) return true;
-    const room = getRoom(fid);
-    const pos = it.zone === 'wall' ? { x: 58, y: 50, z: 2 }
-      : it.zone === 'rug' ? { x: 50, y: 4, z: 1 }
-      : it.zone === 'lamp' ? { x: 42, y: 18, z: 5 }
-      : it.zone === 'large' ? { x: 26, y: 18, z: 2 }
-      : it.zone === 'sub' ? { x: 74, y: 17, z: 3 }
-      : { x: 48 + (room.placed.length % 3) * 6, y: 10 + (room.placed.length % 2) * 5, z: 4 };
-    const newObj = { id: genId('ob'), kind: 'item', itemId, x: pos.x, y: pos.y, scale: 1.0, wScale: 1.0, hScale: 1.0, lockRatio: true, flip: false, rot: 0, z: pos.z };
-    room.placed.push(newObj);
-    ctx.selectedObjId = newObj.id;
-    playDing(); saveConfig({ immediate: true }); rerender();
-    toast(`${it.ko}을(를) 방에 놓았어요! 끌어 옮겨보세요.`);
-    return true;
-  }
-
-  if (t.dataset.addPlant) {
-    const fid = t.dataset.addPlant;
-    const room = getRoom(fid);
-    if (!store.decor.plants[fid]) store.decor.plants[fid] = { type: 'monstera', water: 0 };
-    const plObj = { id: genId('pl'), kind: 'plant', itemId: store.decor.plants[fid].type, x: 16, y: 16, scale: 0.95, wScale: 0.95, hScale: 0.95, lockRatio: true, flip: false, rot: 0, z: 5 };
-    room.placed.push(plObj);
-    ctx.selectedObjId = plObj.id;
-    playDing(); saveConfig({ immediate: true }); rerender(); return true;
-  }
-
-  if (t.dataset.objOp) {
-    const [fid, oid, op] = t.dataset.objOp.split(':');
-    const room = getRoom(fid);
-    const obj = room.placed.find((o) => o.id === oid);
-    if (!obj) return true;
-    ensureObjSizeFields(obj);
-    if (op === 'left') obj.x = clamp(obj.x - 2, 5, 95);
-    else if (op === 'right') obj.x = clamp(obj.x + 2, 5, 95);
-    else if (op === 'up') obj.y = clamp(obj.y + 2, 0, 80);
-    else if (op === 'down') obj.y = clamp(obj.y - 2, 0, 80);
-    else if (op === 'resetSize') { obj.scale = 1; obj.wScale = 1; obj.hScale = 1; obj.lockRatio = true; }
-    else if (op === 'rotL') obj.rot = Math.max(-25, Number(obj.rot || 0) - 5);
-    else if (op === 'rotR') obj.rot = Math.min(25, Number(obj.rot || 0) + 5);
-    else if (op === 'rot0') obj.rot = 0;
-    else if (op === 'flip') obj.flip = !obj.flip;
-    else if (op === 'back') obj.z = Math.max(1, (obj.z || 3) - 1);
-    else if (op === 'front') obj.z = Math.min(20, (obj.z || 3) + 1);
-    else if (op === 'remove') { room.placed = room.placed.filter((o) => o.id !== oid); ctx.selectedObjId = ''; }
-    saveConfig({ immediate: true }); rerender(); return true;
-  }
-
-  if (t.dataset.togglePet) {
-    const [fid, pid] = t.dataset.togglePet.split(':');
-    const room = getRoom(fid);
-    const exists = room.placed.find((o) => o.kind === 'pet' && o.itemId === pid);
-    if (exists) {
-      room.placed = room.placed.filter((o) => o.id !== exists.id);
-      if (ctx.selectedObjId === exists.id) ctx.selectedObjId = '';
-    } else {
-      const po = { id: genId('pt'), kind: 'pet', itemId: pid, x: 62, y: 7, scale: 0.9, wScale: 0.9, hScale: 0.9, lockRatio: true, flip: false, rot: 0, z: 7 };
-      room.placed.push(po);
-      ctx.selectedObjId = po.id;
-    }
-    playDing(); saveConfig({ immediate: true }); rerender(); return true;
-  }
-
-  if (t.dataset.clearRoom) {
-    const fid = t.dataset.clearRoom;
-    if (confirm(`${displayFloorNum(fid)} 공간에 놓인 소품을 모두 치울까요?`)) {
-      clearRoomDecor(fid); ctx.selectedObjId = ''; toast('깨끗하게 비웠어요!'); rerender();
-    }
-    return true;
   }
 
   if (t.dataset.waterPlant) {
