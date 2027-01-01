@@ -5,6 +5,7 @@ window.CC.App = (() => {
   const Hangul = window.CC.Hangul;
   const Storage = window.CC.Storage;
 
+  const BUILD_TAG = "v40.1";
   let state = null;
   let currentTab = "memo";
   const photoCache = {};
@@ -158,7 +159,7 @@ window.CC.App = (() => {
     refreshTab(tabName);
   }
 
-  // 최초 입주 모달 (기본 칩 원본 변경 없이 로컬 목록으로 처리)
+  // 최초 입주 모달
   function openOnboardingModal() {
     const selected = new Set(["산책", "독서"]);
     const options = [...CFG.DEFAULT_WORD_CHIPS];
@@ -197,12 +198,20 @@ window.CC.App = (() => {
           });
         });
 
-        modalEl.querySelector("#ob-add-custom")?.addEventListener("click", () => {
+        const addCustom = () => {
           const val = modalEl.querySelector("#ob-custom-word").value.trim();
           if (!val) return;
           selected.add(val);
           if (!options.includes(val)) options.push(val);
           renderSheet();
+        };
+
+        modalEl.querySelector("#ob-add-custom")?.addEventListener("click", addCustom);
+        modalEl.querySelector("#ob-custom-word")?.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" && !ev.isComposing) {
+            ev.preventDefault();
+            addCustom();
+          }
         });
 
         modalEl.querySelector("#ob-skip")?.addEventListener("click", () => {
@@ -268,7 +277,7 @@ window.CC.App = (() => {
         });
       });
 
-      modalEl.querySelector("#btn-add-edit-word")?.addEventListener("click", () => {
+      const addEditWord = () => {
         const val = modalEl.querySelector("#edit-custom-word").value.trim();
         if (!val) return;
         if (!state.wordChips.some((w) => w.label === val)) {
@@ -277,6 +286,14 @@ window.CC.App = (() => {
           refreshAll();
         }
         openWordChipModal();
+      };
+
+      modalEl.querySelector("#btn-add-edit-word")?.addEventListener("click", addEditWord);
+      modalEl.querySelector("#edit-custom-word")?.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !ev.isComposing) {
+          ev.preventDefault();
+          addEditWord();
+        }
       });
     });
   }
@@ -402,7 +419,7 @@ window.CC.App = (() => {
 
     openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">설정</h2>
+        <h2 class="modal-title">설정 <span style="font-size:11px;font-weight:500;color:var(--ink-muted);">${BUILD_TAG}</span></h2>
         <button class="close-btn" data-close type="button">×</button>
       </div>
 
@@ -462,9 +479,10 @@ window.CC.App = (() => {
         }
       });
 
-      modalEl.querySelector("#btn-reset-v40")?.addEventListener("click", () => {
-        if (!confirm("층층기록(v40) 데이터를 모두 초기화할까요?\n(기존 v10 원본 데이터는 삭제되지 않습니다.)")) return;
+      modalEl.querySelector("#btn-reset-v40")?.addEventListener("click", async () => {
+        if (!confirm("층층노트(v40) 데이터를 모두 초기화할까요?\n(기존 v10 원본 데이터는 삭제되지 않습니다.)")) return;
         localStorage.removeItem(CFG.STORAGE_KEY);
+        await Storage.deletePhotoDB();
         location.reload();
       });
     });
@@ -493,7 +511,16 @@ window.CC.App = (() => {
     };
   }
 
+  function cleanupLegacyServiceWorker() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => regs.forEach((reg) => reg.unregister()))
+        .catch(() => {});
+    }
+  }
+
   function init() {
+    cleanupLegacyServiceWorker();
     state = Storage.loadState();
 
     document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -506,6 +533,9 @@ window.CC.App = (() => {
 
     document.getElementById("modal-backdrop")?.addEventListener("click", (ev) => {
       if (ev.target.id === "modal-backdrop") closeModal();
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeModal();
     });
 
     window.CC.TabMemo.requestScrollBottom();
