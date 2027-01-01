@@ -1,8 +1,8 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  FLOOR_MAP, FLOOR_ORDER, HOBBY_LIST, MICRO_WORKOUTS, SELF_REFLECTION_PROMPTS,
-  STUDY_TOPIC_IDEAS, WEATHERS, assetUrl, detectLang, floorLabel,
-  makeDefaultRoom, setLangPref
+  FLOOR_MAP, FLOOR_ORDER, HOBBY_LIST, MICRO_WORKOUTS, ROUTINE_EXAMPLES,
+  SELF_REFLECTION_PROMPTS, STUDY_TOPIC_IDEAS, WEATHERS, assetUrl, detectLang,
+  floorLabel, makeDefaultRoom, setLangPref
 } from './config.js';
 import { bindDecorDrag, handleDecorAction, hydratePlantSprites } from './decor.js';
 import { hasUnreadMail, renderMainView } from './floors_core.js';
@@ -23,13 +23,28 @@ import {
   addStudyCuriosity, addStudyPlan, addStudyTask, auth, bindStoreCallbacks,
   countOpenedDays, deleteBook, deleteCustomExpenseCat, deleteExpense,
   deleteNote, deleteStudyCuriosity, deleteStudyPlan, deleteStudyTask,
-  displayFloorNum, genId, getDayRec, getLocalDateStr, getUnlockStats, getYM,
-  hasClaimableBox, initAuthListener, isFloorEnabled, playDing, provider,
-  rewardHabitAction, saveBodyRecoverySignal, saveBook, saveConfig, saveDay,
-  saveGratitudeLine, sendStudyToHobby, setStudyCompassField, setStudyFocusTopic,
-  shiftDate, stepStudyRound, store, toggleBodyPart, toggleBodyRecoveryChip,
-  toggleGoalStep, toggleStudyTask
+  displayFloorNum, esc, genId, getDayRec, getLocalDateStr, getUnlockStats,
+  getYM, hasClaimableBox, initAuthListener, isFloorEnabled, markStageLitDay,
+  playDing, provider, rewardHabitAction, saveBodyRecoverySignal, saveBook,
+  saveConfig, saveDay, saveGratitudeLine, sendStudyToHobby,
+  setStudyCompassField, setStudyFocusTopic, shiftDate, stepStudyRound, store,
+  toggleBodyPart, toggleBodyRecoveryChip, toggleGoalStep, toggleStudyTask
 } from './store.js';
+
+const NOFILL_SEED = Date.now().toString(36);
+const CHO_LIST = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+function getChoseong(str) {
+  let out = '';
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    out += (code >= 0xAC00 && code <= 0xD7A3)
+      ? CHO_LIST[Math.floor((code - 0xAC00) / 588)]
+      : s[i].toLowerCase();
+  }
+  return out;
+}
 
 function loadMascotPos() {
   try {
@@ -42,7 +57,7 @@ function loadMascotPos() {
   return null;
 }
 
-// 모든 화면 하단 가림 방지 + 우편함 가로 정렬 보장 스타일
+// 화면 여백 · 우편함 가로 정렬 · 단면도 완성 방 배경 · 다짐 · 타이핑 추천 스타일 주입
 function injectAppPolishStyle() {
   if (document.getElementById('layerDayPolishV39')) return;
   const st = document.createElement('style');
@@ -50,11 +65,86 @@ function injectAppPolishStyle() {
   st.textContent = `
     #appMain { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
     .simple-rep-row { display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important; align-items:center !important; gap:10px !important; }
+    .seg:has([data-home-subtab]) { display:none !important; }
+
+    /* 올해 다짐 · 오늘 다짐 */
+    .year-goal-card { padding:10px 12px !important; margin-bottom:8px !important; background:rgba(255,253,248,0.92) !important; }
+    .year-motto-input { font-weight:700; font-size:0.88rem; }
+    .year-goals-box { margin-top:8px; padding-top:8px; border-top:1px dashed rgba(125,105,82,0.22); }
+    .hub-resolve-row { display:flex; align-items:center; gap:7px; margin-top:7px; }
+    .hub-resolve-lbl { font-size:0.78rem; font-weight:900; white-space:nowrap; color:var(--primary, #4A5D4E); }
+    .hub-resolve-input { flex:1; padding:6px 10px !important; font-size:0.84rem !important; }
+
+    /* 타이핑 기반 루틴 추천 칩 */
+    .typing-suggest-bar {
+      display:flex; flex-wrap:wrap; gap:5px; margin:4px 0 6px; padding:6px 8px;
+      border-radius:10px; background:rgba(94,122,97,0.08); border:1px dashed rgba(94,122,97,0.28);
+    }
+    .typing-suggest-lbl { width:100%; font-size:0.72rem; font-weight:800; color:var(--primary, #4A5D4E); margin-bottom:1px; }
+    .typing-suggest-chip {
+      border:1px solid rgba(94,122,97,0.28); background:var(--surface, #fff); color:var(--text, #2F2A24);
+      border-radius:999px; padding:4px 10px; font-size:0.78rem; font-weight:700; cursor:pointer;
+      max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+
+    /* 로비 단면도 완성 방 일러스트 & 점등 상태 */
+    .ft-art-row {
+      position:relative; min-height:74px; background-size:cover !important; background-position:center !important;
+      display:flex !important; align-items:center !important; justify-content:space-between !important;
+      padding:8px 10px !important; overflow:hidden;
+    }
+    .ft-art-row::before { content:''; position:absolute; inset:0; pointer-events:none; transition:background 0.2s ease; }
+    .ft-art-row.unlit::before { background:rgba(28,24,20,0.26); }
+    .ft-art-row.lit::before { background:linear-gradient(90deg, rgba(255,248,230,0.05), rgba(255,235,165,0.16)); }
+    .ft-art-row > * { position:relative; z-index:1; }
+    .ft-status-chip {
+      font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; flex-shrink:0;
+      background:rgba(255,252,246,0.88); color:#5C5248; border:1px solid rgba(125,105,82,0.22);
+      backdrop-filter:blur(3px);
+    }
+    .ft-status-chip.lit {
+      background:rgba(255,243,198,0.96); color:#7C4F08; border-color:rgba(212,155,42,0.48);
+    }
+    .tower-roof-cap { cursor:pointer; }
   `;
   document.head.appendChild(st);
 }
 
-// 기존 저장된 스티커 배치 가구를 비우고 각 방을 완성 일러스트(hero) 모드로 통일
+// 모바일 브라우저(삼성 인터넷·크롬) 기본 과거 입력 자동완성 팝업 차단
+function hardenNoAutofill(root = document) {
+  let seq = 0;
+  root.querySelectorAll('input, textarea').forEach((el) => {
+    const type = (el.getAttribute('type') || 'text').toLowerCase();
+    if (['date', 'time', 'checkbox', 'radio', 'file', 'range', 'hidden'].includes(type)) return;
+    el.setAttribute('autocomplete', 'off');
+    el.setAttribute('autocorrect', 'off');
+    el.setAttribute('autocapitalize', 'off');
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('data-form-type', 'other');
+    el.setAttribute('data-lpignore', 'true');
+    if (!el.dataset.nofillNamed) {
+      el.setAttribute('name', `ld_nf_${NOFILL_SEED}_${seq++}`);
+      el.dataset.nofillNamed = '1';
+    }
+  });
+}
+
+// 올해 다짐·목표를 store.yearGoal <-> store.config.yearGoal 양쪽 동기화 (로컬·클라우드 모두 보존)
+function ensureYearGoal(dateStr = getLocalDateStr()) {
+  const curYear = String(dateStr || getLocalDateStr()).slice(0, 4);
+  if (!store.yearGoal && store.config?.yearGoal) {
+    store.yearGoal = store.config.yearGoal;
+  }
+  if (!store.yearGoal || typeof store.yearGoal !== 'object') {
+    store.yearGoal = { year: curYear, motto: '', goals: [] };
+  }
+  if (!Array.isArray(store.yearGoal.goals)) store.yearGoal.goals = [];
+  if (!store.yearGoal.year) store.yearGoal.year = curYear;
+  store.config.yearGoal = store.yearGoal;
+  return store.yearGoal;
+}
+
+// 기존 스티커 가구 잔재 정리 및 완성 일러스트 모드 통일
 function normalizeRoomsToFinishedArt() {
   if (!store.decor) return;
   if (!store.decor.rooms) store.decor.rooms = {};
@@ -77,7 +167,7 @@ const ctx = {
   expandedLists: {}, openZoneGuides: {}, openKidRooms: {},
   showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
-  lobbyHubOpen: true, lobbyTowerOpen: false, showTodoTime: false,
+  lobbyHubOpen: true, lobbyTowerOpen: true, yearGoalsOpen: false, showTodoTime: false,
   pickedMicro: null, mealRecId: '', choreCat: 'floor', rolledHobby: '',
   syncText: '이 기기에 저장', syncCls: '',
   mascotTipIdx: 0, mascotOpen: false, mascotPos: loadMascotPos(),
@@ -118,6 +208,48 @@ function goLobbyInstant() {
   ctx.mascotOpen = false;
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openRooftopView() {
+  if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
+  ctx.view = 'decor';
+  ctx.homeSubTab = 'roof';
+  ctx.selectedRoofSlot = null;
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function getRoutineSuggestions(rawQuery) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return [];
+  const qCompact = q.replace(/\s+/g, '');
+  const qCho = getChoseong(qCompact);
+
+  const pool = [];
+  const seen = new Set();
+  const pushUnique = (txt) => {
+    const v = String(txt || '').trim();
+    if (!v || seen.has(v)) return;
+    seen.add(v);
+    pool.push(v);
+  };
+
+  (store.routines || []).forEach((r) => pushUnique(r.label));
+  Object.values(ROUTINE_EXAMPLES || {}).forEach((arr) => (arr || []).forEach(pushUnique));
+  (store.customHobbies || []).forEach(pushUnique);
+
+  const exact = [];
+  const choHits = [];
+  for (const item of pool) {
+    const lower = item.toLowerCase();
+    const compact = lower.replace(/\s+/g, '');
+    if (lower.includes(q) || compact.includes(qCompact)) {
+      exact.push(item);
+    } else if (qCho.length >= 2 && getChoseong(compact).includes(qCho)) {
+      choHits.push(item);
+    }
+  }
+  return [...exact, ...choHits].slice(0, 3);
 }
 
 function updateHeaderAndNav() {
@@ -165,17 +297,13 @@ function updateHeaderAndNav() {
     ind.innerHTML = '';
   } else {
     ind.style.display = 'flex';
-    const isRooms = ctx.homeSubTab === 'rooms';
-    const activeFid = isRooms ? (ctx.decorFloor || '1F') : 'RF';
-    const f = FLOOR_MAP[activeFid] || FLOOR_MAP['RF'];
-    const lbl = floorLabel(activeFid, ctx.lang, store.config.devotionOn);
-    const dNum = displayFloorNum(activeFid);
+    const f = FLOOR_MAP['RF'];
     ind.innerHTML = `
       <div class="floor-badge">
-        <span class="floor-num">${isRooms ? '방 그림' : '옥상'}</span>
+        <span class="floor-num">옥상</span>
         <img src="${assetUrl(f.badge)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
         <span style="display:none;font-size:1.55rem;">${f.icon}</span>
-        <span>${isRooms ? `${dNum} ${lbl.name}` : '옥상 정원'}</span>
+        <span>옥상 정원</span>
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
         <button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>
@@ -183,7 +311,7 @@ function updateHeaderAndNav() {
     document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
   }
 
-  // 하단 가운데 탭을 '🌻 옥상 정원'으로 표시
+  // 하단 가운데 탭을 '🌻 옥상 정원'으로 유지
   const decorBtn = document.querySelector('.bnav-btn[data-bnav="decor"]');
   if (decorBtn) {
     const img = decorBtn.querySelector('img');
@@ -250,6 +378,7 @@ async function refreshGcal(silent = true) {
 
 function goFloor(rawTarget) {
   let targetFloor = rawTarget === '4K' ? '9F' : rawTarget;
+  if (targetFloor === 'RF') { openRooftopView(); return; }
   if (targetFloor === '6F' || !isFloorEnabled(targetFloor)) {
     toast('아직 열리지 않은 방이에요! 불 켜진 날이 쌓이면 자동으로 열려요.');
     targetFloor = '1F';
@@ -326,19 +455,60 @@ function bindMascotDrag(main) {
 
 function render() {
   injectAppPolishStyle();
+  ensureYearGoal(ctx.date);
+  if (ctx.view === 'decor') ctx.homeSubTab = 'roof';
   if (ctx.view === 'floor' && !isFloorEnabled(ctx.floor)) ctx.floor = '1F';
   updateHeaderAndNav();
   const main = document.getElementById('appMain');
   main.innerHTML = renderMainView(ctx);
+
+  // 옥상 정원에서 불필요한 [완성 방 그림] 서브탭 제거
+  if (ctx.view === 'decor') {
+    main.querySelectorAll('[data-home-subtab]').forEach((btn) => btn.closest('.seg')?.remove());
+  }
+
   hydratePlantSprites(main);
   bindDecorDrag(main, ctx, render, toast);
   bindMascotDrag(main);
   bindMainInputs(main);
+  hardenNoAutofill(main);
 }
 
 function bindMainInputs(main) {
   main.querySelector('#datePickerInput')?.addEventListener('change', (e) => { ctx.date = e.target.value || getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); });
   main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); render(); });
+
+  // 🌟 올해의 다짐 & 핵심 목표
+  main.querySelector('#yearMottoInput')?.addEventListener('change', (e) => {
+    const yg = ensureYearGoal(ctx.date);
+    yg.motto = e.target.value.trim();
+    store.config.yearGoal = yg;
+    saveConfig({ immediate: true });
+    if (yg.motto) toast('🌟 올해의 다짐을 저장했어요!');
+  });
+
+  const submitYearGoal = () => {
+    const inp = main.querySelector('#newYearGoalInput');
+    const txt = inp?.value.trim();
+    if (!txt) return;
+    const yg = ensureYearGoal(ctx.date);
+    yg.goals.push({ id: genId('yg'), text: txt, done: false });
+    store.config.yearGoal = yg;
+    saveConfig({ immediate: true });
+    toast('🌟 올해 핵심 목표를 추가했어요!');
+    render();
+  };
+  main.querySelector('#addYearGoalBtn')?.addEventListener('click', submitYearGoal);
+  main.querySelector('#newYearGoalInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitYearGoal(); });
+
+  // 🎯 오늘의 다짐
+  main.querySelector('#todayResolveInput')?.addEventListener('change', (e) => {
+    const val = e.target.value.trim();
+    getDayRec(ctx.date).todayResolve = val;
+    if (val) markStageLitDay(ctx.date);
+    saveDay(ctx.date);
+    render();
+  });
 
   const submitGratitude = () => {
     const val = main.querySelector('#gratitudeInput')?.value.trim() || '';
@@ -409,15 +579,36 @@ function bindMainInputs(main) {
     updateHeaderAndNav();
   }));
 
+  // 할 일 입력 + 글자 입력 시에만 발동하는 루틴 추천
+  const todoInput = main.querySelector('#newTodoText');
+  const suggestBox = main.querySelector('#todoSuggestBox');
   const submitTodo = () => {
-    const txt = main.querySelector('#newTodoText')?.value.trim(); if (!txt) return;
+    const txt = todoInput?.value.trim(); if (!txt) return;
     const time = main.querySelector('#newTodoTime')?.value || '';
     getDayRec(ctx.date).todos.push({ id: genId('td'), text: txt, time, done: false });
     ctx.showTodoTime = false;
     saveDay(ctx.date); render();
   };
   main.querySelector('#addTodoBtn')?.addEventListener('click', submitTodo);
-  main.querySelector('#newTodoText')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitTodo(); });
+  todoInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitTodo(); });
+  todoInput?.addEventListener('input', () => {
+    if (!suggestBox) return;
+    const q = todoInput.value.trim();
+    if (!q) {
+      suggestBox.style.display = 'none';
+      suggestBox.innerHTML = '';
+      return;
+    }
+    const hits = getRoutineSuggestions(q);
+    if (!hits.length) {
+      suggestBox.style.display = 'none';
+      suggestBox.innerHTML = '';
+      return;
+    }
+    suggestBox.style.display = 'flex';
+    suggestBox.innerHTML = `<span class="typing-suggest-lbl">✨ 루틴 추천 (톡 눌러 넣기)</span>`
+      + hits.map((item) => `<button class="typing-suggest-chip" data-pick-todo-suggest="${esc(item)}" type="button">+ ${esc(item)}</button>`).join('');
+  });
 
   main.querySelector('#saveReflectBtn')?.addEventListener('click', () => {
     const inp = main.querySelector('#reflectAnswerInput');
@@ -465,13 +656,42 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     return;
   }
 
-  const t = e.target.closest('[data-toggle-lobby-tower],[data-open-book-quote],[data-toggle-body-part],[data-toggle-body-chip],[data-del-book],[data-toggle-kid-room],[data-open-gratitude],[data-open-home-tips],[data-pick-micro],[data-toggle-micro],[data-pick-meal-rec],[data-toggle-meal-tag],[data-del-meal],[data-chore-cat],[data-toggle-chore],[data-toggle-declutter-zone],[data-toggle-zone-guide],[data-pick-study-idea],[data-study-field],[data-study-to-hobby],[data-del-curiosity],[data-roll-hobby],[data-hobby-drink],[data-pick-kid-q],[data-toggle-kid-teach],[data-close-mascot],[data-mascot-next],[data-toggle-list],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
+  const t = e.target.closest('[data-open-rooftop-tab],[data-toggle-year-goals],[data-toggle-ygoal],[data-del-ygoal],[data-pick-todo-suggest],[data-toggle-lobby-tower],[data-open-book-quote],[data-toggle-body-part],[data-toggle-body-chip],[data-del-book],[data-toggle-kid-room],[data-open-gratitude],[data-open-home-tips],[data-pick-micro],[data-toggle-micro],[data-pick-meal-rec],[data-toggle-meal-tag],[data-del-meal],[data-chore-cat],[data-toggle-chore],[data-toggle-declutter-zone],[data-toggle-zone-guide],[data-pick-study-idea],[data-study-field],[data-study-to-hobby],[data-del-curiosity],[data-roll-hobby],[data-hobby-drink],[data-pick-kid-q],[data-toggle-kid-teach],[data-close-mascot],[data-mascot-next],[data-toggle-list],[data-open-gift-modal],[data-toggle-hobby-expand],[data-cycle-weather],[data-open-planner-hub],[data-add-study-plan],[data-step-study-round],[data-del-study-plan],[data-add-study-task],[data-toggle-study-task],[data-del-study-task],[data-quick-add-goal],[data-toggle-goal-step],[data-open-elev],[data-toggle-lobby-hub],[data-toggle-todo-time],[data-back-lobby],[data-shift-date],[data-go-today],[data-toggle-rest],[data-open-report],[data-open-resource-guide],[data-open-settings-floors],[data-next-quote],[data-open-quote-editor],[data-go-floor],[data-quick-decor],[data-open-guide],[data-set-weather],[data-pick-ticket],[data-gcal-connect],[data-gcal-refresh],[data-toggle-cal-blur],[data-reveal-blur],[data-toggle-todo],[data-push-todo-gcal],[data-del-todo],[data-toggle-routine],[data-pin-routine],[data-add-routine],[data-edit-routine],[data-open-mailbox],[data-open-mailbox-list],[data-reflect-cat],[data-reflect-next],[data-reflect-list],[data-reflect-pick],[data-del-thought],[data-toggle-ownpace],[data-add-prayer],[data-toggle-prayer],[data-del-prayer],[data-open-book-editor],[data-open-note-editor],[data-cycle-book],[data-del-note],[data-set-walk],[data-toggle-kid-pillar],[data-pick-slowq],[data-study-mood],[data-exp-cat],[data-exp-mood],[data-del-expense],[data-toggle-hobby],[data-set-bedtime],[data-toggle-alt]');
   if (!t) return;
 
   const rec = getDayRec(ctx.date);
 
+  if (t.dataset.openRooftopTab) { openRooftopView(); return; }
+  if (t.dataset.toggleYearGoals) { ctx.yearGoalsOpen = !ctx.yearGoalsOpen; render(); return; }
+  if (t.dataset.toggleYgoal) {
+    const yg = ensureYearGoal(ctx.date);
+    const item = yg.goals.find((g) => g.id === t.dataset.toggleYgoal);
+    if (item) {
+      item.done = !item.done;
+      store.config.yearGoal = yg;
+      saveConfig({ immediate: true });
+      render();
+    }
+    return;
+  }
+  if (t.dataset.delYgoal) {
+    const yg = ensureYearGoal(ctx.date);
+    yg.goals = yg.goals.filter((g) => g.id !== t.dataset.delYgoal);
+    store.config.yearGoal = yg;
+    saveConfig({ immediate: true });
+    render();
+    return;
+  }
+  if (t.dataset.pickTodoSuggest) {
+    const inp = document.getElementById('newTodoText');
+    const box = document.getElementById('todoSuggestBox');
+    if (inp) { inp.value = t.dataset.pickTodoSuggest; inp.focus(); }
+    if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+    return;
+  }
+
   if (t.dataset.toggleLobbyTower) { ctx.lobbyTowerOpen = !ctx.lobbyTowerOpen; render(); return; }
-  if (t.dataset.openBookQuote) { openBookQuoteEditor(ctx.date, render, toast); return; }
+  if (t.dataset.openBookQuote) { openBookQuoteEditor(ctx.date, render, toast); setTimeout(() => hardenNoAutofill(document), 60); return; }
   if (t.dataset.toggleBodyPart) { toggleBodyPart(ctx.date, t.dataset.toggleBodyPart); render(); return; }
   if (t.dataset.toggleBodyChip) { toggleBodyRecoveryChip(ctx.date, t.dataset.toggleBodyChip); render(); return; }
 
@@ -493,8 +713,8 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     render(); return;
   }
 
-  if (t.dataset.openGratitude) { openGratitudeEditor(ctx.date, render, toast); return; }
-  if (t.dataset.openHomeTips) { openHomeTipsModal(render, toast); return; }
+  if (t.dataset.openGratitude) { openGratitudeEditor(ctx.date, render, toast); setTimeout(() => hardenNoAutofill(document), 60); return; }
+  if (t.dataset.openHomeTips) { openHomeTipsModal(render, toast); setTimeout(() => hardenNoAutofill(document), 60); return; }
 
   if (t.dataset.pickMicro) { ctx.pickedMicro = MICRO_WORKOUTS[Math.floor(Math.random() * MICRO_WORKOUTS.length)]; render(); return; }
   if (t.dataset.toggleMicro) {
@@ -586,7 +806,7 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     render(); return;
   }
 
-  if (t.dataset.openPlannerHub) { openPlannerHubModal(t.dataset.openPlannerHub, render, toast); return; }
+  if (t.dataset.openPlannerHub) { openPlannerHubModal(t.dataset.openPlannerHub, render, toast); setTimeout(() => hardenNoAutofill(document), 60); return; }
 
   if (t.dataset.addStudyPlan) {
     const ownerId = t.dataset.addStudyPlan;
@@ -628,18 +848,8 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.openResourceGuide) { openResourceGuideModal(); return; }
   if (t.dataset.openSettingsFloors) { ctx.settingsTab = 'floors'; openSettingsModal(ctx, render, () => refreshGcal(false), toast, authControls); return; }
   if (t.dataset.nextQuote) { ctx.quoteOffset++; render(); return; }
-  if (t.dataset.openQuoteEditor) { openQuoteEditor(render); return; }
-  if (t.dataset.quickDecor) {
-    e.stopPropagation();
-    const target = t.dataset.quickDecor;
-    if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
-    ctx.view = 'decor';
-    ctx.homeSubTab = target === 'RF' ? 'roof' : 'rooms';
-    ctx.decorFloor = target === 'RF' ? '1F' : target;
-    ctx.selectedRoofSlot = null;
-    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
-    return;
-  }
+  if (t.dataset.openQuoteEditor) { openQuoteEditor(render); setTimeout(() => hardenNoAutofill(document), 60); return; }
+  if (t.dataset.quickDecor) { e.stopPropagation(); openRooftopView(); return; }
   if (t.dataset.openGuide) { e.stopPropagation(); openGuideModal(ctx, goFloor, (tab) => openPlannerHubModal(tab, render, toast)); return; }
   if (t.dataset.goFloor) { goFloor(t.dataset.goFloor); return; }
   if (t.dataset.setWeather) { rec.weather = t.dataset.setWeather; saveDay(ctx.date); render(); return; }
@@ -693,9 +903,9 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
     render(); return;
   }
   if (t.dataset.pinRoutine) { const rt = store.routines.find((r) => r.id === t.dataset.pinRoutine); if (rt) { rt.pinned = !rt.pinned; saveConfig(); render(); } return; }
-  if (t.dataset.addRoutine) { const [floorId, roomId] = t.dataset.addRoutine.split(':'); openRoutineEditor({ floorId, roomId }, render); return; }
-  if (t.dataset.editRoutine) { openRoutineEditor({ routineId: t.dataset.editRoutine }, render); return; }
-  if (t.dataset.openMailbox) { openMailboxEditor(ctx.date, render); return; }
+  if (t.dataset.addRoutine) { const [floorId, roomId] = t.dataset.addRoutine.split(':'); openRoutineEditor({ floorId, roomId }, render); setTimeout(() => hardenNoAutofill(document), 60); return; }
+  if (t.dataset.editRoutine) { openRoutineEditor({ routineId: t.dataset.editRoutine }, render); setTimeout(() => hardenNoAutofill(document), 60); return; }
+  if (t.dataset.openMailbox) { openMailboxEditor(ctx.date, render); setTimeout(() => hardenNoAutofill(document), 60); return; }
   if (t.dataset.openMailboxList) { openMailboxList(); return; }
 
   if (t.dataset.reflectCat) { ctx.reflectCat = t.dataset.reflectCat; ctx.reflectId = ''; render(); return; }
@@ -713,8 +923,8 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.addPrayer) { const txt = prompt('기도 제목을 적어보세요'); if (txt?.trim()) { store.prayers.unshift({ id: genId('pr'), text: txt.trim(), date: ctx.date, answered: false }); saveConfig({ immediate: true }); render(); } return; }
   if (t.dataset.togglePrayer) { const p = store.prayers.find((x) => x.id === t.dataset.togglePrayer); if (p) { p.answered = !p.answered; saveConfig({ immediate: true }); render(); } return; }
   if (t.dataset.delPrayer) { store.prayers = store.prayers.filter((x) => x.id !== t.dataset.delPrayer); saveConfig({ immediate: true }); render(); return; }
-  if (t.dataset.openBookEditor) { openBookEditor(render); return; }
-  if (t.dataset.openNoteEditor) { openNoteEditor(ctx.date, render); return; }
+  if (t.dataset.openBookEditor) { openBookEditor(render); setTimeout(() => hardenNoAutofill(document), 60); return; }
+  if (t.dataset.openNoteEditor) { openNoteEditor(ctx.date, render); setTimeout(() => hardenNoAutofill(document), 60); return; }
   if (t.dataset.cycleBook) { const b = store.books[t.dataset.cycleBook]; if (b) { b.status = b.status === 'done' ? 'reading' : 'done'; saveBook(b); render(); } return; }
   if (t.dataset.delNote) { const [nid, ds] = t.dataset.delNote.split(':'); await deleteNote(nid, ds); render(); return; }
   if (t.dataset.setWalk) { const w = Number(t.dataset.setWalk); rec.walkTier = rec.walkTier === w ? 0 : w; saveDay(ctx.date); if (rec.walkTier > 0) rewardHabitAction({ floorId: '3F', kind: 'walk', dateStr: ctx.date }); render(); return; }
@@ -748,14 +958,7 @@ document.querySelectorAll('.bnav-btn').forEach((btn) => btn.addEventListener('cl
   const k = btn.dataset.bnav;
   if (k === '1F') goLobbyInstant();
   else if (k === 'elevator') renderElevatorModal(ctx, goFloor, render, toast);
-  else if (k === 'decor') {
-    if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
-    ctx.view = 'decor';
-    ctx.homeSubTab = 'roof';
-    ctx.selectedRoofSlot = null;
-    render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+  else if (k === 'decor') openRooftopView();
   else if (k === 'report') openReportModal(7, render);
   else if (k === 'settings') openSettingsModal(ctx, render, () => refreshGcal(false), toast, authControls);
 }));
@@ -779,9 +982,11 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').ca
 
 initAuthListener(() => {
   normalizeRoomsToFinishedArt();
+  ensureYearGoal(ctx.date);
   render();
   refreshGcal(true);
   if (!store.config.onboarded) openOnboardingModal(render);
 });
 normalizeRoomsToFinishedArt();
+ensureYearGoal(ctx.date);
 render();
