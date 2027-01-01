@@ -1,478 +1,362 @@
-window.CC = window.CC || {};
+import {
+  ROOMS, ROOM_MAP, ASSETS,
+  escapeHtml, formatDate, openModal, showToast,
+} from './config.js';
+import { store } from './storage.js';
 
-window.CC.TabShelf = (() => {
-  const CFG = window.CC.CONFIG;
-  const Storage = window.CC.Storage;
+let subTab = 'timeline'; // timeline | album | essay | review
+let essayScope = 'all';  // all | RoomId
+let essayMode = 'raw';   // raw | ai
 
-  function render(container, state, app) {
-    const seasonKey = CFG.getCurrentSeason();
-    const seasonProp = CFG.ASSETS.seasonProps[seasonKey];
+function getTopRoom(notes) {
+  const counts = {};
+  notes.forEach((n) => {
+    counts[n.roomId] = (counts[n.roomId] || 0) + 1;
+  });
+  const sorted = [...ROOMS].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
+  return { room: sorted[0], count: counts[sorted[0].id] || 0, counts };
+}
 
-    const wallMemos = [...state.memos]
-      .filter((m) => Storage.getMemoPhotoIds(m).length > 0 && m.isWallPhoto)
-      .reverse();
+function openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo) {
+  const { notes, monthlyFreeAiLeft, purchasedAiCredits } = store.getState();
+  const isVip = store.hasProAccess();
+  let page = 0;
 
-    const unbound = state.memos.filter((m) => !m.bookId);
-    const unboundBody = unbound.filter((m) => m.inBook);
-    const req = Storage.getNextBookRequirement(state);
-    const nextBookNum = state.books.length + 1;
-    const pct = Math.min(100, Math.round((unbound.length / Math.max(1, req.pieces)) * 100));
+  const sampleEssayText =
+    scopedNotes.length > 0
+      ? scopedNotes
+          .slice(0, 3)
+          .map((n) => n.content)
+          .join('\n\n')
+      : '창밖을 보던 아이가 "구름이 솜사탕 같아!"라며 웃었다. 바쁘게 지나가던 하루가 그 한마디에 잠시 멈춰 섰다.\n\n거창한 계획보다 마음이 놓이는 짧은 순간들이 결국 한 해를 버티게 해주는 힘이 아닐까.';
 
-    // 현재 엮이는 책 표지 이미지 (최신 벽 사진 or 계절 수채화 소품)
-    const coverMemo = wallMemos[0] || [...unbound].reverse().find((m) => Storage.getMemoPhotoIds(m).length > 0);
-    const coverPid = coverMemo ? Storage.getMemoPhotoIds(coverMemo)[0] : null;
-    const coverImgHtml = coverPid
-      ? `<img class="linen-cover-img" data-photo-id="${coverPid}" data-photo-kind="thumb" src="${app.getCachedPhoto(coverPid, "thumb") || ""}" alt="표지 사진" />`
-      : `<img class="linen-cover-img prop-mode" src="${seasonProp.src}" alt="${seasonProp.label}" />`;
-
-    const remainPieces = Math.max(0, req.pieces - unbound.length);
-    const remainBody = Math.max(0, req.minBody - unboundBody.length);
-    const statusLine = remainPieces > 0
-      ? `기록 ${unbound.length}/${req.pieces} · 본문 ${unboundBody.length}편 (앞으로 ${remainPieces}개)`
-      : `본문(🔖) ${remainBody}편만 더 모이면 책이 완성돼요`;
-
-    // 엽서 사진 걸이 3칸 (빈 칸은 즉시 사진 선별 CTA)
-    const top3 = wallMemos.slice(0, 3);
-    let wallHtml = "";
-    for (let i = 0; i < 3; i++) {
-      const m = top3[i];
-      if (m) {
-        const pid = Storage.getMemoPhotoIds(m)[0];
-        wallHtml += `
-          <div class="postcard-frame" data-wall-memo="${m.id}" data-wall-pid="${pid}">
-            <img data-photo-id="${pid}" data-photo-kind="thumb" src="${app.getCachedPhoto(pid, "thumb") || ""}" alt="엽서 사진" />
-            <span class="postcard-date">${app.getDateKey(m.createdAt).slice(5).replace("-", ".")}</span>
-          </div>
-        `;
-      } else if (i === top3.length) {
-        wallHtml += `
-          <button class="postcard-empty cta" id="btn-wall-pick-photo" type="button">
-            <span style="font-size:18px;">+</span>
-            <span>오늘의 한 컷<br/>고르기</span>
-          </button>
-        `;
-      } else {
-        wallHtml += `
-          <button class="postcard-empty" data-wall-add-any type="button">
-            <span style="opacity:0.5;">🖼️</span>
-            <span>여백</span>
-          </button>
-        `;
-      }
-    }
-
-    const booksHtml = state.books.map((b) => {
-      const topicInfo = CFG.TOPICS[b.dominantTopic] || CFG.TOPICS.life;
+  function buildPageHtml(idx) {
+    if (idx === 0) {
       return `
-        <button class="book-spine" data-book-id="${b.id}" type="button" style="background:${topicInfo.color};">
-          <span class="spine-num">${b.number}</span>
-          <span class="spine-title">${app.escapeHtml(b.title)}</span>
-        </button>
-      `;
-    }).join("");
-
-    const draftSpineHtml = `
-      <button class="book-spine draft" id="btn-open-draft-spine" type="button">
-        <span class="spine-num">${unbound.length}/${req.pieces}</span>
-        <span class="spine-title">엮이는 중</span>
-      </button>
-    `;
-
-    container.innerHTML = `
-      <div class="shelf-wrap">
-        <div class="shelf-stage">
-          <div class="scene-caption">
-            <strong>나의 책장 · ${seasonProp.label}</strong>
-            <span>엽서 ${wallMemos.length} · 완성 ${state.books.length}권</span>
+        <div class="book-page book-cover">
+          <div class="book-tag">LAYER-DAY MONTHLY ARCHIVE</div>
+          <h2 class="book-title">${escapeHtml(monthTitle)},<br/>나의 다섯 개의 방</h2>
+          <div class="book-divider"></div>
+          <div style="font-size:14px; color:var(--muted);">총 ${scopedNotes.length}편의 기록을 엮음</div>
+        </div>`;
+    }
+    if (idx === 1) {
+      return `
+        <div class="book-page" style="justify-content:flex-start;">
+          <div style="font-size:12px; font-weight:800; color:var(--warm); margin-bottom:6px;">PROLOGUE</div>
+          <h3 style="margin:0 0 12px; font-size:19px;">이달의 집을 돌아보며</h3>
+          <p style="margin:0; font-size:15px; line-height:1.8; color:var(--ink-2);">
+            이번 달에는 총 <strong>${notes.length}번</strong> 방의 불을 켰습니다.<br/><br/>
+            그중에서도 <strong>'${topRoomInfo.room.floor}F ${topRoomInfo.room.name}'</strong>에 가장 오래 머물렀네요.
+            스쳐 지나갈 뻔한 짧은 문장과 사진들이 차곡차곡 쌓여 한 권의 기록이 되었습니다.
+          </p>
+        </div>`;
+    }
+    if (idx === 2) {
+      return `
+        <div class="book-page" style="justify-content:flex-start;">
+          <div style="font-size:12px; font-weight:800; color:var(--warm); margin-bottom:6px;">CHAPTER 1 · 에세이 펼침면</div>
+          <h3 style="margin:0 0 12px; font-size:19px;">오늘의 온도를 남기다</h3>
+          <div style="font-size:15px; line-height:1.85; color:var(--ink-2); white-space:pre-wrap;">${escapeHtml(sampleEssayText)}</div>
+          <div style="font-size:12px; color:#9E9389; margin-top:18px;">
+            — ${essayMode === 'ai' ? 'AI 에세이 다듬기 미리보기' : '원문 그대로 조판 미리보기'}
           </div>
+        </div>`;
+    }
+    return `
+      <div class="book-page" style="justify-content:flex-start;">
+        <div style="font-size:12px; font-weight:800; color:var(--warm); margin-bottom:10px;">PHOTO SPREAD · 포토 앨범</div>
+        ${
+          photoNotes.length > 0
+            ? `<img src="${photoNotes[0].photos[0]}" alt="대표 사진" style="width:100%; height:190px; object-fit:cover; border-radius:12px; margin-bottom:12px;" />
+               <p style="margin:0; font-size:15px; line-height:1.7;">"${escapeHtml(photoNotes[0].content)}"</p>`
+            : `<div class="empty-card" style="background:#F5F0E9;">
+                 📷<br/>사진 정리함에서 선별한 베스트 컷이<br/>여백 넉넉한 폴라로이드로 배치됩니다.
+               </div>`
+        }
+      </div>`;
+  }
 
-          <button id="btn-open-draft-cover" class="current-book-card" type="button">
-            <div class="linen-cover">
-              <div>
-                <div class="linen-cover-sub">Vol. ${nextBookNum}</div>
-                <div class="linen-cover-title">${nextBookNum}번째<br/>기록집</div>
-              </div>
-              ${coverImgHtml}
-              <div class="linen-cover-sub">${app.getTodayKey().slice(0, 7).replace("-", ".")}</div>
-            </div>
-            <div class="book-meta-col">
-              <span class="book-meta-kicker">지금 엮이는 책 · 눌러서 미리보기</span>
-              <div class="book-meta-title">${nextBookNum}번째 기록집</div>
-              <div class="book-meta-desc">${statusLine}</div>
-              <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-            </div>
+  function renderBookModal() {
+    openModal(
+      `
+      <div class="sheet" style="min-height:74dvh; justify-content:space-between;">
+        <div class="sheet-head">
+          <h3>기록집 미리보기 (${page + 1} / 4)</h3>
+          <button type="button" class="close-btn" data-close-modal>닫기</button>
+        </div>
+
+        <div id="book-page-slot">${buildPageHtml(page)}</div>
+
+        <div class="book-controls">
+          <button type="button" class="chip-btn" id="btn-book-prev"
+            style="height:44px; padding:0 16px; ${page === 0 ? 'opacity:0.35;' : ''}" ${page === 0 ? 'disabled' : ''}>
+            ‹ 이전
           </button>
 
-          <div class="postcard-wall">${wallHtml}</div>
-
-          <div class="bookshelf-unit">
-            <div class="shelf-row-books">
-              ${booksHtml}
-              ${draftSpineHtml}
-              <img class="shelf-prop" src="${seasonProp.src}" alt="${seasonProp.label} 소품" />
-            </div>
-            <div class="wood-plank"></div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="chip-btn" id="btn-book-copy" style="height:44px; padding:0 14px;">
+              📋 복사
+            </button>
+            ${
+              page < 3
+                ? `<button type="button" class="save-btn" id="btn-book-next" style="height:44px; padding:0 20px;">
+                     다음 ›
+                   </button>`
+                : `<button type="button" class="save-btn" id="btn-book-print"
+                     style="height:44px; padding:0 18px; background:var(--warm);">
+                     🖨️ PDF 저장
+                   </button>`
+            }
           </div>
         </div>
-
-        <div class="shelf-actions">
-          <button id="btn-save-scene" class="btn-primary" type="button">🖼️ 책장 카드 저장</button>
-          <button id="btn-all-photos" class="btn-secondary" type="button">📷 사진첩 전체</button>
-        </div>
       </div>
+      `,
+      {
+        onMount(root) {
+          root.querySelector('#btn-book-prev')?.addEventListener('click', () => {
+            if (page > 0) {
+              page -= 1;
+              renderBookModal();
+            }
+          });
+          root.querySelector('#btn-book-next')?.addEventListener('click', () => {
+            if (page < 3) {
+              page += 1;
+              renderBookModal();
+            }
+          });
+          root.querySelector('#btn-book-copy')?.addEventListener('click', async () => {
+            const plain = `[${monthTitle}, 나의 다섯 개의 방]\n\n${sampleEssayText}`;
+            try {
+              await navigator.clipboard.writeText(plain);
+              showToast('기록집 텍스트를 클립보드에 복사했어요.');
+            } catch {
+              showToast('복사 권한이 없어 직접 선택해 복사해 주세요.');
+            }
+          });
+          root.querySelector('#btn-book-print')?.addEventListener('click', () => {
+            if (essayMode === 'ai' && !isVip && monthlyFreeAiLeft + purchasedAiCredits <= 0) {
+              showToast('이번 달 무료 AI 횟수를 모두 사용했어요.');
+              return;
+            }
+            // 인쇄 직전에 4페이지를 모두 이어 붙여 한 번에 PDF로 저장되도록 구성
+            const slot = root.querySelector('#book-page-slot');
+            if (slot) {
+              slot.innerHTML = [0, 1, 2, 3].map((i) => buildPageHtml(i)).join('<div style="height:18px;"></div>');
+              window.print();
+              slot.innerHTML = buildPageHtml(page);
+            }
+          });
+        },
+      }
+    );
+  }
+
+  renderBookModal();
+}
+
+export function renderObservatoryTab(container) {
+  const { notes, monthlyFreeAiLeft, purchasedAiCredits } = store.getState();
+  const isVip = store.hasProAccess();
+  const totalAiLeft = monthlyFreeAiLeft + purchasedAiCredits;
+
+  const photoNotes = notes.filter((n) => (n.photos?.length || 0) > 0);
+  const highlightNotes = notes.filter((n) => n.isHighlight).slice(0, 3);
+  const topRoomInfo = getTopRoom(notes);
+  const scopedNotes = essayScope === 'all' ? notes : notes.filter((n) => n.roomId === essayScope);
+
+  const now = new Date();
+  const monthTitle = `${now.getFullYear()}년 ${now.getMonth() + 1}월`;
+
+  let bodyHtml = '';
+
+  if (subTab === 'timeline') {
+    bodyHtml =
+      notes.length === 0
+        ? `<div class="empty-card">아직 쌓인 기록이 없어요.<br/>로비에서 첫 한 줄을 남겨보세요.</div>`
+        : notes
+            .map((item) => {
+              const room = ROOM_MAP[item.roomId] || ROOMS[0];
+              return `
+                <article class="card note-card">
+                  <div class="note-top">
+                    <span class="room-pill" style="background:${room.bg}; color:${room.color};">
+                      ${room.floor}F ${room.name}
+                    </span>
+                    <span class="note-date">${formatDate(item.createdAt)}</span>
+                  </div>
+                  ${item.photos?.[0] ? `<img src="${item.photos[0]}" class="note-photo" alt="기록 사진" />` : ''}
+                  <div class="note-body">${escapeHtml(item.content)}</div>
+                </article>`;
+            })
+            .join('');
+  } else if (subTab === 'album') {
+    bodyHtml = `
+      <p style="margin:0; font-size:13px; color:var(--muted);">
+        스크린샷은 제외하고, 선별된 일상 사진만 폴라로이드로 모았어요.
+      </p>
+      ${
+        photoNotes.length === 0
+          ? `<div class="empty-card">사진이 담긴 기록이 아직 없어요.<br/>로비나 사진 정리함에서 베스트 컷을 남겨보세요.</div>`
+          : photoNotes
+              .map((item) => {
+                const room = ROOM_MAP[item.roomId] || ROOMS[0];
+                return `
+                  <figure class="polaroid" style="margin:0;">
+                    <img src="${item.photos[0]}" alt="앨범 사진" />
+                    <figcaption class="polaroid-cap">"${escapeHtml(item.content)}"</figcaption>
+                    <div class="polaroid-meta">${formatDate(item.createdAt, false)} · ${room.floor}F ${room.name}</div>
+                  </figure>`;
+              })
+              .join('')
+      }
     `;
-
-    bindEvents(container, state, app, wallMemos);
-    app.hydratePhotoElements(container);
-  }
-
-  function bindEvents(container, state, app, wallMemos) {
-    const openDraft = () => {
-      const unbound = state.memos.filter((m) => !m.bookId);
-      openBookModal(buildDraftBook(unbound, state.books.length + 1, app), true, state, app);
-    };
-
-    container.querySelector("#btn-open-draft-cover")?.addEventListener("click", openDraft);
-    container.querySelector("#btn-open-draft-spine")?.addEventListener("click", openDraft);
-
-    const openPicker = () => window.CC.TabMemo.openShelfPhotoPicker(state, app);
-    container.querySelector("#btn-wall-pick-photo")?.addEventListener("click", openPicker);
-    container.querySelectorAll("[data-wall-add-any]").forEach((el) => el.addEventListener("click", openPicker));
-
-    container.querySelectorAll("[data-wall-memo]").forEach((el) => {
-      el.addEventListener("click", () => {
-        const memo = state.memos.find((m) => m.id === el.dataset.wallMemo);
-        if (memo) app.openPhotoViewerModal(memo, el.dataset.wallPid);
-      });
-    });
-
-    container.querySelectorAll("[data-book-id]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const book = state.books.find((b) => b.id === btn.dataset.bookId);
-        if (book) openBookModal(book, false, state, app);
-      });
-    });
-
-    container.querySelector("#btn-all-photos")?.addEventListener("click", () => openPhotoAlbumModal(state, app));
-
-    container.querySelector("#btn-save-scene")?.addEventListener("click", () => {
-      app.openModal(`
-        <div class="modal-header">
-          <h2 class="modal-title">책장 카드 저장</h2>
-          <button class="close-btn" data-close type="button">×</button>
+  } else if (subTab === 'essay') {
+    bodyHtml = `
+      <section class="card" style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <strong style="font-size:18px;">📖 ${monthTitle} 기록집 만들기</strong>
+          <p style="margin:6px 0 0; font-size:13px; color:var(--muted); line-height:1.55;">
+            5개 방에 흩어진 조각 메모를 표지·프롤로그·에세이·포토 앨범 흐름으로 자동 조판해 드려요.
+          </p>
         </div>
-        <p style="font-size:var(--fs-sub);color:var(--ink-sub);margin:0 0 13px;">
-          기록 본문 없이 책장과 사진 엽서만 한 장의 이미지로 저장합니다.
-        </p>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <button id="exp-with-photos" class="btn-primary" type="button">사진 엽서 + 책장 함께 저장</button>
-          <button id="exp-books-only" class="btn-secondary" type="button">책장만 저장 (사진 가리기)</button>
+
+        <div>
+          <div style="font-size:13px; font-weight:700; color:var(--ink-2); margin-bottom:8px;">1. 담을 범위</div>
+          <div class="scope-row">
+            <button type="button" class="chip-btn ${essayScope === 'all' ? 'active' : ''}" data-scope="all">
+              전체 (${notes.length})
+            </button>
+            ${ROOMS.map(
+              (r) => `
+                <button type="button" class="chip-btn ${essayScope === r.id ? 'active' : ''}" data-scope="${r.id}">
+                  ${r.name}
+                </button>`
+            ).join('')}
+          </div>
         </div>
-      `, (modalEl) => {
-        modalEl.querySelector("#exp-with-photos")?.addEventListener("click", async () => {
-          app.closeModal();
-          await exportShelfImage(state, app, wallMemos, true);
-        });
-        modalEl.querySelector("#exp-books-only")?.addEventListener("click", async () => {
-          app.closeModal();
-          await exportShelfImage(state, app, [], false);
-        });
-      });
-    });
+
+        <div>
+          <div style="font-size:13px; font-weight:700; color:var(--ink-2); margin-bottom:8px;">2. 편집 스타일</div>
+          <div class="mode-grid">
+            <button type="button" class="mode-box ${essayMode === 'raw' ? 'active' : ''}" data-mode="raw">
+              <strong>원문 그대로</strong>
+              <span>평생 무료 · 날짜순 조판</span>
+            </button>
+            <button type="button" class="mode-box ${essayMode === 'ai' ? 'active' : ''}" data-mode="ai">
+              <strong>✨ AI 에세이 다듬기</strong>
+              <span>${isVip ? 'VIP / Pro 무제한' : `무료·충전권 ${totalAiLeft}회 남음`}</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="primary-btn" id="btn-open-sample-book">
+          ✨ 이번 달 기록집 미리보기 (무료)
+        </button>
+      </section>
+    `;
+  } else {
+    const maxCount = Math.max(1, ...ROOMS.map((r) => topRoomInfo.counts[r.id] || 0));
+    bodyHtml = `
+      <section class="card">
+        <div style="font-size:13px; font-weight:700; color:var(--muted);">${monthTitle}의 우리 집</div>
+        <div style="font-size:20px; margin-top:6px;">
+          총 <strong>${notes.length}개</strong>의 기록이 쌓였어요.
+        </div>
+        <div style="font-size:14px; color:var(--muted); margin-top:4px;">
+          가장 불이 자주 켜진 방: ${topRoomInfo.room.floor}F ${topRoomInfo.room.name} (${topRoomInfo.count}건)
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+          ${ROOMS.map((r) => {
+            const cnt = topRoomInfo.counts[r.id] || 0;
+            const pct = Math.round((cnt / maxCount) * 100);
+            return `
+              <div style="display:grid; grid-template-columns:66px 1fr 28px; align-items:center; gap:8px; font-size:12px;">
+                <span style="font-weight:700; color:${r.color};">${r.floor}F ${r.shortName}</span>
+                <div class="progress-track" style="margin:0;">
+                  <div class="progress-fill" style="width:${cnt ? Math.max(8, pct) : 0}%; background:${r.color};"></div>
+                </div>
+                <span style="text-align:right; color:var(--muted);">${cnt}</span>
+              </div>`;
+          }).join('')}
+        </div>
+      </section>
+
+      <strong style="font-size:16px; margin-top:4px;">⭐ 이달의 대표 문장 3선</strong>
+      ${
+        highlightNotes.length === 0
+          ? `<div class="empty-card">방에서 마음에 남는 메모에 ⭐ 별표를 눌러두면<br/>이곳에 대표 문장 3선으로 모입니다.</div>`
+          : highlightNotes
+              .map(
+                (item, idx) => `
+                  <div class="quote-card">
+                    <div class="quote-num">0${idx + 1}</div>
+                    <div class="quote-txt">"${escapeHtml(item.content)}"</div>
+                  </div>`
+              )
+              .join('')
+      }
+    `;
   }
 
-  function buildDraftBook(unbound, nextNum, app) {
-    return {
-      id: "draft",
-      number: nextNum,
-      title: `${nextNum}번째 기록집 (엮이는 중)`,
-      startDate: unbound[0] ? app.getDateKey(unbound[0].createdAt) : "-",
-      endDate: unbound[unbound.length - 1] ? app.getDateKey(unbound[unbound.length - 1].createdAt) : "-",
-      memoIds: unbound.map((m) => m.id)
-    };
-  }
-
-  function openBookModal(book, isDraft, state, app) {
-    const memos = state.memos.filter((m) => book.memoIds.includes(m.id));
-    const bodyMemos = memos.filter((m) => m.inBook);
-    const hiddenMemos = memos.filter((m) => !m.inBook);
-
-    const rhythmMap = {};
-    memos.forEach((m) => (m.rhythmTags || []).forEach((t) => { rhythmMap[t] = (rhythmMap[t] || 0) + 1; }));
-    const rhythmEntries = Object.entries(rhythmMap).sort((a, b) => b[1] - a[1]);
-
-    const rhythmHtml = rhythmEntries.length > 0
-      ? rhythmEntries.map(([k, v]) => `
-          <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:var(--fs-sub);border-bottom:1px solid var(--surface-soft);">
-            <span>${app.escapeHtml(k)}</span><strong>${v}회</strong>
-          </div>
-        `).join("")
-      : `<div style="font-size:13px;color:var(--ink-muted);">아직 집계된 반복 리듬이 없어요.</div>`;
-
-    const bodyHtml = bodyMemos.length > 0
-      ? bodyMemos.map((m) => {
-          const pids = Storage.getMemoPhotoIds(m);
-          return `
-            <div style="padding:11px 0;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:7px;">
-              <div style="font-size:11.5px;color:var(--ink-muted);">${app.getDateKey(m.createdAt)} · ${app.formatTime(m.createdAt)}</div>
-              ${m.question ? `<div class="memo-question-tag">Q. ${app.escapeHtml(m.question)}</div>` : ""}
-              ${pids.length > 0 ? `<div class="memo-photo-grid cnt-${Math.min(4, pids.length)}">${pids.map((pid) => `<img class="memo-photo" data-photo-id="${pid}" data-photo-kind="full" src="${app.getCachedPhoto(pid, "full") || ""}" alt="사진" />`).join("")}</div>` : ""}
-              ${m.rawText ? `<div class="memo-text">${app.escapeHtml(m.rawText)}</div>` : ""}
-              ${m.reflection ? `<div class="reflection-box"><span class="reflection-prefix">↳ 내 생각</span>${app.escapeHtml(m.reflection)}</div>` : ""}
-            </div>
-          `;
-        }).join("")
-      : `<div style="font-size:13px;color:var(--ink-muted);">책 본문에 담긴 기록이 아직 없어요.</div>`;
-
-    const hiddenHtml = hiddenMemos.length > 0
-      ? `
-        <details class="book-page-box" style="margin-bottom:0;">
-          <summary style="font-size:12.5px;color:var(--ink-sub);cursor:pointer;font-weight:600;">
-            메모·횟수로만 남긴 기록 (${hiddenMemos.length}건)
-          </summary>
-          <div style="margin-top:9px;display:flex;flex-direction:column;gap:6px;">
-            ${hiddenMemos.map((m) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;">
-                <span style="color:var(--ink-sub);">${app.escapeHtml(m.rawText || "사진")}</span>
-                <button class="badge-pill" data-promote-id="${m.id}" type="button">🔖 본문 담기</button>
-              </div>
-            `).join("")}
-          </div>
-        </details>
-      `
-      : "";
-
-    app.openModal(`
-      <div class="modal-header">
-        <h2 class="modal-title">${app.escapeHtml(book.title)}</h2>
-        <button class="close-btn" data-close type="button">×</button>
+  container.innerHTML = `
+    <div class="page-pad" style="padding-top:14px;">
+      <div class="banner-wrap">
+        <img src="${ASSETS.rooftop}" alt="루프탑 전망대" class="banner-img" id="rooftop-banner-img" />
+        <div class="banner-overlay">
+          <h2>RF 전망대</h2>
+          <p>쌓인 기록이 앨범과 한 권의 책이 되는 곳</p>
+        </div>
       </div>
-      <div style="font-size:12px;color:var(--ink-muted);margin-bottom:11px;display:flex;justify-content:space-between;align-items:center;">
-        <span>${book.startDate} ~ ${book.endDate} · 총 ${memos.length}건</span>
-        ${!isDraft ? `<button id="btn-rename-book" class="badge-pill" type="button">제목 수정</button>` : ""}
+
+      <div class="subtab-bar">
+        ${[
+          { key: 'timeline', label: '타임라인' },
+          { key: 'album', label: '사진첩' },
+          { key: 'essay', label: '에세이' },
+          { key: 'review', label: '회고' },
+        ]
+          .map(
+            (t) => `
+              <button type="button" class="subtab-btn ${subTab === t.key ? 'active' : ''}" data-subtab="${t.key}">
+                ${t.label}
+              </button>`
+          )
+          .join('')}
       </div>
-      <div class="book-page-box">
-        <div class="book-page-label">1쪽 · 생활의 리듬</div>
-        ${rhythmHtml}
-      </div>
-      <div class="book-page-box">
-        <div class="book-page-label">본문 · 기억할 이야기 (${bodyMemos.length}편)</div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
         ${bodyHtml}
       </div>
-      ${hiddenHtml}
-    `, (modalEl) => {
-      app.hydratePhotoElements(modalEl);
+    </div>
+  `;
 
-      modalEl.querySelector("#btn-rename-book")?.addEventListener("click", () => {
-        app.openPromptModal({
-          title: "기록집 제목 수정",
-          value: book.title,
-          placeholder: "새 제목을 입력하세요",
-          onConfirm: (nextTitle) => {
-            book.title = nextTitle;
-            Storage.saveState(state);
-            app.refreshAll();
-            openBookModal(book, false, state, app);
-          }
-        });
-      });
+  const bannerImg = container.querySelector('#rooftop-banner-img');
+  bannerImg?.addEventListener('error', () => bannerImg.classList.add('is-broken'));
 
-      modalEl.querySelectorAll("[data-promote-id]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const target = state.memos.find((m) => m.id === btn.dataset.promoteId);
-          if (!target) return;
-          target.inBook = true;
-          const events = Storage.checkMilestones(state);
-          Storage.saveState(state);
-          app.refreshAll();
-
-          if (isDraft && events.newBook) {
-            app.showToast(`${events.newBook.title}이 완성됐어요.`);
-            openBookModal(events.newBook, false, state, app);
-            return;
-          }
-          const refreshed = isDraft
-            ? buildDraftBook(state.memos.filter((m) => !m.bookId), book.number, app)
-            : book;
-          openBookModal(refreshed, isDraft, state, app);
-        });
-      });
+  container.querySelectorAll('[data-subtab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      subTab = btn.dataset.subtab;
+      renderObservatoryTab(container);
     });
-  }
+  });
 
-  function openPhotoAlbumModal(state, app) {
-    const items = [];
-    [...state.memos].reverse().forEach((m) => {
-      Storage.getMemoPhotoIds(m).forEach((pid) => items.push({ memo: m, pid }));
+  container.querySelectorAll('[data-scope]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      essayScope = btn.dataset.scope;
+      renderObservatoryTab(container);
     });
+  });
 
-    const gridHtml = items.length > 0
-      ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">
-          ${items.map(({ memo, pid }) => `
-            <div style="cursor:pointer;position:relative;" data-album-memo="${memo.id}" data-album-pid="${pid}">
-              <img data-photo-id="${pid}" data-photo-kind="thumb" src="${app.getCachedPhoto(pid, "thumb") || ""}" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;border:1px solid var(--border);" alt="앨범" />
-              ${memo.isWallPhoto ? `<span style="position:absolute;top:4px;right:4px;background:#3F634C;color:#fff;font-size:10px;padding:1px 5px;border-radius:999px;">엽서</span>` : ""}
-            </div>
-          `).join("")}
-        </div>`
-      : `<div style="text-align:center;color:var(--ink-muted);padding:22px 0;font-size:13px;">남긴 사진이 아직 없어요.</div>`;
-
-    app.openModal(`
-      <div class="modal-header">
-        <h2 class="modal-title">사진첩 전체 (${items.length})</h2>
-        <button class="close-btn" data-close type="button">×</button>
-      </div>
-      ${gridHtml}
-    `, (modalEl) => {
-      app.hydratePhotoElements(modalEl);
-      modalEl.querySelectorAll("[data-album-memo]").forEach((el) => {
-        el.addEventListener("click", () => {
-          const memo = state.memos.find((m) => m.id === el.dataset.albumMemo);
-          if (memo) app.openPhotoViewerModal(memo, el.dataset.albumPid);
-        });
-      });
+  container.querySelectorAll('[data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      essayMode = btn.dataset.mode;
+      renderObservatoryTab(container);
     });
-  }
+  });
 
-  function loadImg(src) {
-    return new Promise((resolve) => {
-      if (!src) return resolve(null);
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = src;
-    });
-  }
-
-  function drawVerticalText(ctx, text, cx, startY, lineH, maxChars) {
-    const chars = Array.from(String(text || "")).slice(0, maxChars);
-    ctx.textAlign = "center";
-    chars.forEach((ch, idx) => ctx.fillText(ch, cx, startY + idx * lineH));
-    ctx.textAlign = "left";
-  }
-
-  async function exportShelfImage(state, app, wallMemos, includePhotos) {
-    const list = includePhotos ? wallMemos.slice(0, 3) : [];
-    const hasPhotos = list.length > 0;
-    const W = 900;
-    const H = hasPhotos ? 980 : 600;
-    const seasonProp = CFG.ASSETS.seasonProps[CFG.getCurrentSeason()];
-    const todayKey = app.getTodayKey();
-    const themeObj = CFG.THEMES.find((t) => t.id === (state.prefs && state.prefs.theme)) || CFG.THEMES[0];
-    const fontObj = CFG.FONTS.find((f) => f.id === (state.prefs && state.prefs.font)) || CFG.FONTS[0];
-
-    async function drawScene(withSeasonPng) {
-      const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext("2d");
-
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, themeObj.canvasTop);
-      grad.addColorStop(1, themeObj.canvasBot);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-
-      ctx.fillStyle = themeObj.ink;
-      ctx.font = `bold 32px ${fontObj.family}`;
-      ctx.fillText("층층노트 · 나의 책장", 54, 80);
-      ctx.fillStyle = themeObj.sub;
-      ctx.font = "20px sans-serif";
-      ctx.fillText(`${todayKey} · 기록 ${state.memos.length} · 완성 ${state.books.length}권`, 54, 114);
-
-      if (hasPhotos) {
-        const startY = 165, cardW = 240, cardH = 284, gap = 36;
-        const startX = (W - (cardW * list.length + gap * (list.length - 1))) / 2;
-
-        for (let i = 0; i < list.length; i++) {
-          const x = startX + i * (cardW + gap);
-          ctx.fillStyle = "#FFFFFF";
-          ctx.shadowColor = "rgba(0,0,0,0.14)";
-          ctx.shadowBlur = 16;
-          ctx.fillRect(x, startY, cardW, cardH);
-          ctx.shadowBlur = 0;
-
-          const pid = Storage.getMemoPhotoIds(list[i])[0];
-          const dataUrl = app.getCachedPhoto(pid, "full") || await Storage.getPhotoDataUrl(pid);
-          const img = await loadImg(dataUrl);
-          if (img) {
-            const pad = 14, box = cardW - pad * 2;
-            const scale = Math.max(box / img.width, box / img.height);
-            const sw = box / scale, sh = box / scale;
-            ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x + pad, startY + pad, box, box);
-          }
-          ctx.fillStyle = "#8C8277";
-          ctx.font = "16px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(app.getDateKey(list[i].createdAt), x + cardW / 2, startY + cardH - 18);
-          ctx.textAlign = "left";
-        }
-      }
-
-      const plankY = H - 110;
-      let bx = 64;
-      const bookH = 230, bookW = 66, bookGap = 12;
-
-      state.books.slice(-7).forEach((b) => {
-        const tp = CFG.TOPICS[b.dominantTopic] || CFG.TOPICS.life;
-        ctx.fillStyle = tp.color;
-        ctx.fillRect(bx, plankY - bookH, bookW, bookH);
-        ctx.fillStyle = "rgba(0,0,0,0.14)";
-        ctx.fillRect(bx + bookW - 6, plankY - bookH, 6, bookH);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "bold 17px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(String(b.number), bx + bookW / 2, plankY - bookH + 30);
-        ctx.font = `600 16px ${fontObj.family}`;
-        drawVerticalText(ctx, b.title.replace(/\s+/g, ""), bx + bookW / 2, plankY - bookH + 62, 22, 7);
-        bx += bookW + bookGap;
-      });
-
-      const unbound = state.memos.filter((m) => !m.bookId).length;
-      const req = Storage.getNextBookRequirement(state);
-      ctx.strokeStyle = themeObj.accent;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 6]);
-      ctx.strokeRect(bx, plankY - bookH, bookW, bookH);
-      ctx.setLineDash([]);
-      ctx.fillStyle = themeObj.sub;
-      ctx.font = "bold 15px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`${unbound}/${req.pieces}`, bx + bookW / 2, plankY - bookH + 30);
-      ctx.font = `600 16px ${fontObj.family}`;
-      drawVerticalText(ctx, "엮이는중", bx + bookW / 2, plankY - bookH + 74, 24, 4);
-
-      if (withSeasonPng) {
-        const propImg = await loadImg(seasonProp.src);
-        if (propImg) ctx.drawImage(propImg, W - 175, plankY - 112, 115, 115);
-      }
-
-      const woodGrad = ctx.createLinearGradient(0, plankY, 0, plankY + 28);
-      woodGrad.addColorStop(0, "#B68F68");
-      woodGrad.addColorStop(0.6, "#8E6A47");
-      woodGrad.addColorStop(1, "#5C432B");
-      ctx.fillStyle = woodGrad;
-      ctx.fillRect(46, plankY, W - 92, 28);
-
-      return canvas;
-    }
-
-    try {
-      let canvas = await drawScene(true);
-      let url;
-      try { url = canvas.toDataURL("image/png"); }
-      catch (e) { canvas = await drawScene(false); url = canvas.toDataURL("image/png"); }
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `층층노트_책장_${todayKey}.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      app.showToast("책장 이미지를 저장했어요.");
-    } catch (e) {
-      app.showToast("이미지 저장에 실패했어요.");
-    }
-  }
-
-  return { render };
-})();
+  container.querySelector('#btn-open-sample-book')?.addEventListener('click', () => {
+    openSampleBookModal(monthTitle, scopedNotes, photoNotes, topRoomInfo);
+  });
+}
