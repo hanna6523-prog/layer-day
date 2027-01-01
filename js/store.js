@@ -74,23 +74,19 @@ function normalizePlacedList(list, stripLegacy) {
       const wScale = clamp(Number(o.wScale ?? baseScale), 0.4, 2.2);
       const hScale = clamp(Number(o.hScale ?? baseScale), 0.4, 2.2);
       return {
-        rot: 0,
-        flip: false,
-        scale: baseScale,
-        lockRatio: o.lockRatio !== false,
-        z: 3,
+        rot: 0, flip: false, scale: baseScale, lockRatio: o.lockRatio !== false, z: 3,
         ...o,
         x: clamp(Number(o.x ?? 50), 5, 95),
         y: clamp(Number(o.y ?? 16), 0, 80),
-        wScale,
-        hScale
+        wScale, hScale
       };
     });
 }
 
 export function createEmptyStore() {
   return {
-    schemaVersion: 14, updatedAt: 0, ...buildPreset(),
+    schemaVersion: 15, updatedAt: 0, ...buildPreset(),
+    yearlyGoals: {},
     daysByMonth: {}, notesByMonth: {}, books: {}, mailbox: [], expensesByMonth: {}
   };
 }
@@ -158,6 +154,8 @@ function hydrateStore(rawObj) {
     ? Array.from(new Set(rawObj.decor.stageLitDates.filter(Boolean)))
     : [];
 
+  const yearlyGoals = rawObj.yearlyGoals && typeof rawObj.yearlyGoals === 'object' ? { ...rawObj.yearlyGoals } : {};
+
   const merged = {
     ...base, ...rawObj,
     config: {
@@ -170,6 +168,7 @@ function hydrateStore(rawObj) {
       stageMode
     },
     routines: rawRoutines,
+    yearlyGoals,
     decor: {
       ...base.decor,
       ...(rawObj.decor || {}),
@@ -215,7 +214,7 @@ function hydrateStore(rawObj) {
     if (Array.isArray(cur?.placed)) {
       merged.decor.rooms[fid] = {
         mood: cur.mood || (fid === 'B1' ? 'night_cottage' : null),
-        bgMode: cur.bgMode || 'wide',
+        bgMode: cur.bgMode || 'hero',
         placed: normalizePlacedList(cur.placed, needStripLegacy)
       };
     } else {
@@ -245,21 +244,77 @@ export function bindStoreCallbacks({ syncBadge, toast }) {
 
 export function persistLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(store)); } catch {} }
 
-// ===== 1→2→3단계 자연스러운 집 넓히기 =====
+// ===== 올해의 다짐 · 목표 =====
+export function getYearGoals(year = getLocalDateStr().slice(0, 4)) {
+  const y = String(year || new Date().getFullYear());
+  if (!store.yearlyGoals || typeof store.yearlyGoals !== 'object') store.yearlyGoals = {};
+  if (!store.yearlyGoals[y]) store.yearlyGoals[y] = { motto: '', goals: [] };
+  const entry = store.yearlyGoals[y];
+  entry.motto = entry.motto || '';
+  entry.goals = Array.isArray(entry.goals) ? entry.goals : [];
+  return entry;
+}
+
+export function saveYearMotto(year, text) {
+  const entry = getYearGoals(year);
+  entry.motto = (text || '').trim();
+  saveConfig({ immediate: true });
+}
+
+export function addYearGoal(year, text) {
+  const v = (text || '').trim();
+  if (!v) return false;
+  const entry = getYearGoals(year);
+  entry.goals.push({ id: genId('yg'), text: v, done: false });
+  saveConfig({ immediate: true });
+  return true;
+}
+
+export function toggleYearGoal(year, goalId) {
+  const entry = getYearGoals(year);
+  const g = entry.goals.find((x) => x.id === goalId);
+  if (!g) return;
+  g.done = !g.done;
+  if (g.done) rewardHabitAction({ floorId: '1F', kind: `ygoal_${goalId}` });
+  saveConfig({ immediate: true });
+}
+
+export function deleteYearGoal(year, goalId) {
+  const entry = getYearGoals(year);
+  entry.goals = entry.goals.filter((x) => x.id !== goalId);
+  saveConfig({ immediate: true });
+}
+
+// ===== 1→2→3단계 자연스러운 집 넓히기 (RF 옥상 정원은 1단계부터 기본 열림) =====
 export function getHouseStage() {
   if (store.config.stageMode === 'all') return 3;
   return clamp(Number(store.config.houseStage ?? 1), 1, 3);
 }
 export function getStageInfo(stageNum = getHouseStage()) {
   const s = clamp(Number(stageNum), 1, 3);
-  return HOUSE_STAGES.find((x) => x.stage === s) || HOUSE_STAGES[0];
+  const base = HOUSE_STAGES.find((x) => x.stage === s) || HOUSE_STAGES[0];
+  if (s === 1) {
+    return {
+      ...base,
+      desc: '로비·마음방·밤 쉼터·옥상 정원으로 가볍게 시작해요.',
+      nextReward: '건강방 · 살림방'
+    };
+  }
+  if (s === 2) {
+    return {
+      ...base,
+      desc: '옥상 정원·건강방·살림방이 열렸어요.'
+    };
+  }
+  return base;
 }
 export function isFloorUnlockedByStage(id) {
+  if (id === 'RF') return true;
   if (store.config.stageMode === 'all') return true;
   return getStageInfo().unlockFloors.includes(id);
 }
 export function isDecorUnlocked() {
-  return store.config.stageMode === 'all' || getHouseStage() >= 2;
+  return true;
 }
 export const isFloorEnabled = (id) => FLOOR_ORDER.includes(id)
   && isFloorUnlockedByStage(id)
@@ -303,6 +358,7 @@ export function getStageProgress() {
 function hasDayActivity(r) {
   if (!r) return false;
   return Boolean((r.wordOfDay || '').trim())
+    || Boolean((r.todayPromise || '').trim())
     || Boolean((r.gratitude || '').trim())
     || Boolean((r.bookQuote || '').trim())
     || Boolean(r.restDay)
@@ -432,7 +488,7 @@ export function getDayRec(dateStr) {
   if (!store.daysByMonth[ym]) store.daysByMonth[ym] = {};
   if (!store.daysByMonth[ym][dateStr]) {
     store.daysByMonth[ym][dateStr] = {
-      wordOfDay: '', oneThing: '', gratitude: '',
+      wordOfDay: '', todayPromise: '', oneThing: '', gratitude: '',
       bookQuote: '', bookQuoteTitle: '',
       bodyRecovery: { parts: [], actions: [], signal: '' },
       studyQuestion: '', recallNote: '', studyVocab: '', studyMood: '',
@@ -446,6 +502,7 @@ export function getDayRec(dateStr) {
     };
   }
   const r = store.daysByMonth[ym][dateStr];
+  r.todayPromise = r.todayPromise || '';
   r.gratitude = r.gratitude || '';
   r.bookQuote = r.bookQuote || '';
   r.bookQuoteTitle = r.bookQuoteTitle || '';
@@ -715,7 +772,7 @@ export function hasClaimableBox(dateStr = getLocalDateStr()) {
   const rec = getDayRec(dateStr);
   const axes = getHealthAxesStatus(dateStr);
   const d = store.decor;
-  const ok1 = Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.oneThing || '').trim()) || axes.count >= 1;
+  const ok1 = Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.todayPromise || '').trim()) || Boolean((rec.oneThing || '').trim()) || axes.count >= 1;
   const ok2 = axes.count >= 2;
   const ok3 = axes.count >= 3;
   return (ok1 && !d.claimedBoxes[`${dateStr}:box1`])
@@ -745,12 +802,7 @@ export function getUnlockStatus(itemObjOrPet, stats = getUnlockStats()) {
 }
 
 export function hasAffordableShopItem() {
-  if (!isDecorUnlocked()) return false;
-  const d = store.decor;
-  const stats = getUnlockStats();
-  const coins = d.coins || 0;
-  return DECOR_ITEMS.some((it) => !d.unlockedItems.includes(it.id) && getUnlockStatus(it, stats).unlocked && coins >= it.price)
-    || PET_TYPES.some((p) => !d.unlockedPets.includes(p.id) && getUnlockStatus(p, stats).unlocked && coins >= p.price);
+  return false;
 }
 
 export function rewardHabitAction({ floorId, kind, dateStr = getLocalDateStr() }) {
@@ -776,21 +828,15 @@ export function claimBox(dateStr, tier) {
   if (d.claimedBoxes[k]) return null;
   const status = getHealthAxesStatus(dateStr);
   const rec = getDayRec(dateStr);
-  const unlocked = (tier === 1 && (Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.oneThing || '').trim()) || status.count >= 1))
+  const unlocked = (tier === 1 && (Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.todayPromise || '').trim()) || Boolean((rec.oneThing || '').trim()) || status.count >= 1))
     || (tier === 2 && status.count >= 2) || (tier === 3 && status.count >= 3);
   if (!unlocked) return null;
 
   d.claimedBoxes[k] = true;
-  const notOwned = DECOR_ITEMS.filter((it) => !d.unlockedItems.includes(it.id));
   playDing();
-  if ((tier === 3 || tier === 1) && notOwned.length > 0) {
-    const picked = notOwned[Math.floor(Math.random() * notOwned.length)];
-    d.unlockedItems.push(picked.id);
-    saveConfig({ immediate: true });
-    return { type: 'item', item: picked, coins: 0 };
-  }
-  const got = grantCoins(tier === 1 ? 15 : 25, dateStr);
+  const got = grantCoins(tier === 1 ? 15 : (tier === 2 ? 20 : 30), dateStr);
   d.waterDrops = (d.waterDrops || 0) + 1;
+  if (tier === 3) d.seeds = (d.seeds || 0) + 1;
   saveConfig({ immediate: true });
   return { type: 'coins', coins: got, item: null };
 }
@@ -902,7 +948,8 @@ export async function resetAllData() {
   if (currentUser) {
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
-        schemaVersion: 14, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        schemaVersion: 15, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        yearlyGoals: {},
         digitalRules: store.digitalRules, prayers: [], homeTips: store.homeTips,
         customQuotes: [], customHobbies: [], hobbyFromStudy: [], customExpenseCats: [],
         studyCompass: store.studyCompass, studyPlans: [], lifePlanners: [], goalPlanners: [],
@@ -943,7 +990,6 @@ export function countOpenedDays(ym) {
   return set.size;
 }
 
-// ===== 간소화된 주간·월간 우편함 요약 =====
 export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const dates = [];
   for (let i = 0; i < daysCount; i++) dates.push(shiftDate(baseDate, -i));
@@ -954,7 +1000,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
   const exList = yms.flatMap((ym) => store.expensesByMonth[ym] || []).filter((e) => e && dateSet.has(e.date));
 
   let litDays = 0, bodyDays = 0, mindDays = 0, restDays = 0, restDayCnt = 0;
-  let ticketDays = 0, todoDone = 0, todoTotal = 0, gratitudeDays = 0, bookQuoteDays = 0;
+  let ticketDays = 0, promiseDays = 0, todoDone = 0, todoTotal = 0, gratitudeDays = 0, bookQuoteDays = 0;
   let walkDays = 0, microDays = 0, recoveryDays = 0, thoughtCnt = 0;
   let choreCnt = 0, declutterCnt = 0;
   let studyQDays = 0, recallDays = 0, bedtimeOkDays = 0, dreamDays = 0;
@@ -974,6 +1020,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     if (hasDayActivity(rec)) litDays++;
 
     if ((rec.wordOfDay || '').trim() || (rec.oneThing || '').trim()) { ticketDays++; floorActiveSets['1F'].add(ds); }
+    if ((rec.todayPromise || '').trim()) { promiseDays++; floorActiveSets['1F'].add(ds); }
     const tds = rec.todos || [];
     todoTotal += tds.length;
     const tdDoneToday = tds.filter((x) => x.done).length;
@@ -1036,7 +1083,7 @@ export function getPeriodReport(daysCount = 7, baseDate = getLocalDateStr()) {
     const checks = floorChecks[fid] || 0;
     let summary = '';
 
-    if (fid === '1F') summary = `하루 한마디 ${ticketDays}일 · 할 일 완료 ${todoDone}/${todoTotal}건`;
+    if (fid === '1F') summary = `하루 한마디 ${ticketDays}일 · 오늘 다짐 ${promiseDays}일 · 할 일 완료 ${todoDone}/${todoTotal}건`;
     else if (fid === '2F') summary = `감사 ${gratitudeDays}일 · 책 1문장 ${bookQuoteDays}일 · 편지 ${allMail.length}통${thoughtCnt ? ` · 질문 ${thoughtCnt}건` : ''}`;
     else if (fid === '3F') summary = `걷기 ${walkDays}일 · 틈새 운동 ${microDays}일 · 303호 몸 돌보기 ${recoveryDays}일`;
     else if (fid === '4F') summary = `집안일 ${choreCnt}건 · 구역 정리 ${declutterCnt}일`;
@@ -1082,7 +1129,8 @@ export function saveConfig({ immediate = false } = {}) {
   cfgTimer = setTimeout(async () => {
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'core', 'config'), JSON.parse(JSON.stringify({
-        schemaVersion: 14, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        schemaVersion: 15, updatedAt: store.updatedAt, config: store.config, routines: store.routines,
+        yearlyGoals: store.yearlyGoals || {},
         digitalRules: store.digitalRules, prayers: store.prayers, homeTips: store.homeTips,
         customQuotes: store.customQuotes, customHobbies: store.customHobbies,
         hobbyFromStudy: store.hobbyFromStudy || [],
