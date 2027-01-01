@@ -25,9 +25,9 @@ const MASCOTS_4 = [
 ];
 
 const LOBBY_GUIDES = [
-  { file: 'mascot_cheung_wink.png', msg: '올해의 다짐과 오늘 다짐을 적고, 하루의 작은 선물을 열어봐!' },
+  { file: 'mascot_cheung_wink.png', msg: '🌟 아이콘을 눌러 올해의 다짐을 적고, 오늘의 작은 선물을 열어봐!' },
   { file: 'mascot_cheung_cheer.png', msg: '고정 습관 옆 층 버튼을 누르면 그 방으로 바로 이동해!' },
-  { file: 'mascot_cheung_elev.png', msg: '우리 집 전체 층 그림에서 방을 톡 누르면 바로 그 층으로 이동해!' },
+  { file: 'mascot_cheung_elev.png', msg: '아래 미니 방 카드를 옆으로 넘겨 톡 누르면 바로 그 층으로 이동해!' },
   { file: 'mascot_cheung_letter.png', msg: '새 기록이 쌓이면 [우편함]에 N 알림이 떠! 주간·월간 요약을 확인해 봐!' }
 ];
 
@@ -334,10 +334,11 @@ function renderStudyPlannerBlock(ctx, ownerId, title, placeholderSub, showPlanne
     </div>`;
 }
 
-// ===== 우리 집 전체 층 단면도 (완성 방 일러스트 + 1단계부터 옥상 정원 표시) =====
+// ===== 우리 집 미니 방 카드 (가로 스크롤 · 4:3 완성 방 일러스트) =====
 function fullTowerHtml(ctx, dateStr) {
   const rec = getDayRec(dateStr);
-  const enabled = FLOOR_ORDER.filter((id) => id !== 'RF' && isFloorEnabled(id));
+  const enabledOrder = ['1F', '2F', '3F', '4F', '5F', '7F', '8F', '9F', 'B1'];
+  const enabled = enabledOrder.filter((id) => FLOOR_MAP[id] && isFloorEnabled(id));
   const rf = store.decor.rooftop || { water: 0, birdVisits: 0, plots: [] };
   const plantedCnt = (rf.plots || []).filter(Boolean).length;
 
@@ -352,100 +353,77 @@ function fullTowerHtml(ctx, dateStr) {
     || (fid === '9F' && (Object.values(rec.kidPillars || {}).some(Boolean) || Object.values(rec.kidQuestions || {}).some((q) => (q || '').trim())))
     || (fid === 'B1' && (rec.restDay || rec.digitalLog.bedtimeOk === 'O' || Boolean((rec.dreamTicket || '').trim())));
 
-  const rowsHtml = enabled.map((fid) => {
+  const roofCardHtml = `
+    <button class="mini-room-card is-roof ${plantedCnt > 0 ? 'lit' : ''}" data-open-rooftop-tab="1" type="button">
+      <img src="${assetUrl('roof_bg.png')}" alt="옥상 정원"
+           onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${assetUrl('room_rf_rooftop.png')}';}" />
+      <span class="mrc-badge">🌻 RF</span>
+      <span class="mrc-lit">${plantedCnt}/5</span>
+      <span class="mrc-label">옥상 정원</span>
+    </button>`;
+
+  const roomCardsHtml = enabled.map((fid) => {
     const f = FLOOR_MAP[fid];
     const dNum = displayFloorNum(fid);
     const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
+    const shortName = lbl.name.replace('오늘 ', '').replace('·말씀방', '방').replace('·배움방', '방');
     const lit = isLit(fid);
     const roomArt = f?.roomImg || (fid === 'B1' ? 'room_b1_night.png' : 'room_1f_lobby.png');
-    const bgStyle = `background-image:url('${assetUrl(roomArt)}'), url('${assetUrl('room_bg_wide.png')}');background-size:cover;background-position:center;`;
 
     return `
-      <div class="ft-row ft-art-row ${fid === 'B1' ? 'b1-row' : ''} ${lit ? 'lit' : 'unlit'} ${ctx.floor === fid ? 'active-row' : ''}" style="${bgStyle}" data-go-floor="${fid}">
-        <span class="ft-pill">
-          <img src="${assetUrl(f.badge)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-          <span class="ft-emo" style="display:none;">${f.icon}</span>
-          <span>${dNum} ${esc(lbl.name)}</span>
-          <span class="mt-lit-dot ${lit ? 'lit' : ''}"></span>
-        </span>
-        <span class="ft-status-chip ${lit ? 'lit' : ''}">${lit ? '✨ 불 켜짐' : '들어가기 ›'}</span>
-      </div>`;
-  }).join('');
-
-  const railBtns = enabled.map((fid) => {
-    const dNum = displayFloorNum(fid);
-    if (ctx.floor === fid) {
-      return `
-        <button class="elev-rail-btn active-cab" data-go-floor="${fid}" type="button" title="현재 층 ${dNum}">
-          <img src="${assetUrl('elevator_cab.png')}" alt="${dNum}" onerror="this.style.display='none';" />
-          <span class="elev-cab-tag">${dNum}</span>
-        </button>`;
-    }
-    return `<button class="elev-rail-btn" data-go-floor="${fid}" type="button">${dNum}</button>`;
+      <button class="mini-room-card ${lit ? 'lit' : 'unlit'} ${ctx.floor === fid ? 'current' : ''}" data-go-floor="${fid}" type="button">
+        <img src="${assetUrl(roomArt)}" alt="${esc(lbl.name)}"
+             onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${assetUrl('room_1f_lobby.png')}';}" />
+        <span class="mrc-badge">${dNum}</span>
+        ${lit ? `<span class="mrc-lit on">✨</span>` : ''}
+        <span class="mrc-label">${esc(shortName)}</span>
+      </button>`;
   }).join('');
 
   return `
-    <section class="card tower-card">
-      <div class="tower-outer-frame">
-        <div class="tower-house-wrap">
-          <div class="tower-roof-cap" data-open-rooftop-tab="1">
-            <img src="${assetUrl('roof_bg.png')}" alt="옥상 정원"
-                 onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${assetUrl('room_rf_rooftop.png')}';}else if(s===1){this.dataset.fb='2';this.src='${assetUrl('tower_slice_roof.png')}';}" />
-            <span class="tower-roof-cap-label">
-              <img src="${assetUrl('badge_sunflower.png')}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-              <span style="display:none;">🌻</span>
-              <span>RF 옥상 정원 · 화분 ${plantedCnt}/5 · 새 ${rf.birdVisits || 0}</span>
-            </span>
-          </div>
-
-          <div class="full-tower-body">
-            <div class="full-tower-floors">${rowsHtml}</div>
-            <div class="ft-shaft">${railBtns}</div>
-          </div>
-        </div>
-
-        <div class="tower-off-hint">
-          <span>💡 방 그림을 톡 누르면 바로 이동하고, 오늘 기록한 방은 환하게 불이 켜져요.</span>
-          <button class="btn btn-soft btn-sm" data-open-settings-floors="1" type="button">층·방 관리</button>
-        </div>
+    <section class="card mini-room-section">
+      <div class="mini-room-strip">
+        ${roofCardHtml}
+        ${roomCardsHtml}
+      </div>
+      <div class="mini-room-foot">
+        <span>💡 옆으로 넘겨 방을 톡 눌러 이동해요 (불 켜진 방 ✨)</span>
+        <button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.74rem;" data-open-settings-floors="1" type="button">방 관리</button>
       </div>
     </section>`;
 }
 
-// ===== 올해의 다짐 · 핵심 목표 슬림 카드 =====
+// ===== 올해의 다짐 · 핵심 목표 (🌟 아이콘 눌렀을 때만 펼침) =====
 function yearGoalCardHtml(ctx, dateStr) {
+  if (!ctx.yearGoalsOpen) return '';
   const curYear = String(dateStr || getLocalDateStr()).slice(0, 4);
   const yg = store.yearGoal || { year: curYear, motto: '', goals: [] };
   const goals = Array.isArray(yg.goals) ? yg.goals : [];
   const doneCnt = goals.filter((g) => g.done).length;
-  const open = Boolean(ctx.yearGoalsOpen);
 
   return `
     <section class="card year-goal-card">
       <div class="card-head" style="margin-bottom:6px;">
-        <div class="card-title" style="font-size:0.92rem;">🌟 ${esc(curYear)} 올해의 다짐</div>
-        <button class="btn btn-soft btn-sm" style="padding:3px 9px;font-size:0.75rem;" data-toggle-year-goals="1" type="button">
-          목표 ${goals.length ? `${doneCnt}/${goals.length}` : '추가'} ${open ? '▲' : '▾'}
-        </button>
+        <div class="card-title" style="font-size:0.9rem;">🌟 ${esc(curYear)} 올해의 다짐 ${goals.length ? `<span class="pill pill-accent" style="font-size:0.72rem;">${doneCnt}/${goals.length}</span>` : ''}</div>
+        <button class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:0.74rem;" data-toggle-year-goals="1" type="button">닫기 ✕</button>
       </div>
       <input class="input year-motto-input" id="yearMottoInput" name="ld_year_motto" ${NO_AF}
              value="${esc(yg.motto || '')}" placeholder="예: 서두르지 않고 꾸준히 나만의 리듬을 지키는 한 해" />
-      ${open ? `
-        <div class="year-goals-box">
-          <div class="inline-add" style="margin-bottom:6px;">
-            <input class="input" id="newYearGoalInput" name="ld_new_ygoal" ${NO_AF} placeholder="올해 꼭 이루고 싶은 핵심 목표 1가지" />
-            <button class="btn btn-primary btn-sm" id="addYearGoalBtn" type="button">+ 추가</button>
-          </div>
-          ${goals.length ? `
-            <div class="list" style="gap:4px;">
-              ${goals.map((g) => `
-                <div class="compact-row ${g.done ? 'done' : ''}">
-                  <button class="status-box" style="${g.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-ygoal="${g.id}" type="button">${g.done ? '✓' : ''}</button>
-                  <div class="row-main"><div class="row-title">${esc(g.text)}</div></div>
-                  <button class="btn btn-soft btn-sm" style="padding:2px 7px;" data-del-ygoal="${g.id}" type="button">×</button>
-                </div>`).join('')}
-            </div>` : `<div class="row-sub" style="text-align:center;padding:3px 0;">올해 핵심 목표 3~5가지를 적어두고 매일 눈으로 확인해 보세요.</div>`}
-        </div>` : ''}
+      <div class="year-goals-box">
+        <div class="inline-add" style="margin-bottom:6px;">
+          <input class="input" id="newYearGoalInput" name="ld_new_ygoal" ${NO_AF} placeholder="올해 꼭 이루고 싶은 핵심 목표 1가지" />
+          <button class="btn btn-primary btn-sm" id="addYearGoalBtn" type="button">+ 추가</button>
+        </div>
+        ${goals.length ? `
+          <div class="list" style="gap:4px;">
+            ${goals.map((g) => `
+              <div class="compact-row ${g.done ? 'done' : ''}">
+                <button class="status-box" style="${g.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-ygoal="${g.id}" type="button">${g.done ? '✓' : ''}</button>
+                <div class="row-main"><div class="row-title">${esc(g.text)}</div></div>
+                <button class="btn btn-soft btn-sm" style="padding:2px 7px;" data-del-ygoal="${g.id}" type="button">×</button>
+              </div>`).join('')}
+          </div>` : `<div class="row-sub" style="text-align:center;padding:3px 0;">올해 핵심 목표 3~5가지를 적어두세요.</div>`}
+      </div>
     </section>`;
 }
 
@@ -495,6 +473,7 @@ function renderLobby(ctx, dateStr) {
           </button>
         </div>
         <div style="display:flex;gap:4px;align-items:center;">
+          <button class="btn ${ctx.yearGoalsOpen ? 'btn-primary' : 'btn-soft'} btn-sm" style="padding:4px 8px;font-size:0.84rem;" data-toggle-year-goals="1" type="button" title="올해의 다짐 · 목표">🌟</button>
           <button class="btn btn-soft btn-sm" style="padding:4px 9px;font-size:0.78rem;" data-open-planner-hub="goal" type="button">🧭 계획${totalPlanners ? ` (${totalPlanners})` : ''}</button>
           <button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.78rem;" data-toggle-lobby-hub="1" type="button">${hubOpen ? '▲ 접기' : '▼ 펼치기'}</button>
         </div>
@@ -622,7 +601,7 @@ function renderLobby(ctx, dateStr) {
 
     <div class="tower-collapse-wrap">
       <button class="tower-toggle-bar" data-toggle-lobby-tower="1" type="button">
-        <span>🏠 우리 집 전체 층 보기 (${openFloorCount}곳 열림)</span>
+        <span>🏠 우리 집 방 보기 (${openFloorCount}곳 열림)</span>
         <span style="font-size:0.8rem;color:var(--primary);font-weight:900;">${ctx.lobbyTowerOpen ? '▲ 접기' : '▼ 펼치기'}</span>
       </button>
       ${ctx.lobbyTowerOpen ? fullTowerHtml(ctx, dateStr) : ''}
