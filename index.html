@@ -2,172 +2,74 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF7F2" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="층층일기" />
-  <meta name="theme-color" id="themeColorMeta" content="#F8F5EF" />
-  <title>층층일기 · 멈춤, 비움 그리고 세움</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./icon.png" />
-  <link rel="apple-touch-icon" href="./icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Poor+Story&family=Sunflower:wght@300;500;700&display=swap" rel="stylesheet" />
-  <link rel="preload" as="image" href="./assets/items/tower_slice_roof.png?v=39" />
-  <link rel="preload" as="image" href="./assets/items/tower_slice_floor.png?v=39" />
-  <link rel="preload" as="image" href="./assets/items/room_bg_wide.png?v=39" />
-  <link rel="stylesheet" href="./styles.css?v=39" />
-  <script>
-    (function () {
-      try {
-        var pref = localStorage.getItem('layer_day_theme') || 'system';
-        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.setAttribute('data-theme', pref === 'system' ? (sysDark ? 'dark' : 'light') : pref);
-        var fs = localStorage.getItem('layer_day_fontscale') || 'md';
-        document.documentElement.setAttribute('data-fontscale', fs);
-        var sm = localStorage.getItem('layer_day_simple') || '0';
-        document.documentElement.setAttribute('data-simple', sm);
-        var md = localStorage.getItem('layer_day_mood') || 'french_wood';
-        document.documentElement.setAttribute('data-mood', md);
-        var fn = localStorage.getItem('layer_day_font') || 'dodum';
-        if (fn === 'gaegu') fn = 'poor';
-        if (fn === 'default') fn = 'sunflower';
-        document.documentElement.setAttribute('data-font', fn);
-      } catch (e) {}
-    })();
-  </script>
+  <title>층층기록</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <div class="inapp-banner" id="inappBanner"></div>
-
-    <header class="app-header minimal-header">
-      <button class="brand brand-home-btn" id="brandHomeBtn" type="button" title="1F 로비 첫 화면으로">
-        <span class="brand-title-row">
-          <img class="brand-mini-ico" src="./assets/items/floor_icon_lobby.png?v=39" alt="" onerror="this.style.display='none';" />
-          <h1 id="appTitle">층층일기</h1>
-        </span>
-        <p id="appSubtitle">멈춤, 비움 그리고 세움</p>
-      </button>
-      <div class="header-right-stack">
-        <div class="header-right-clean">
-          <button class="unified-reward-pill" id="unifiedRewardChip" type="button" title="코인 · 물방울 · 씨앗 안내">
-            ✦ 0 · 💧 0 · 🌱 0
-          </button>
-          <button class="theme-circle-btn" id="themeToggleBtn" type="button" title="화면 테마 전환">🌙</button>
-        </div>
-        <span class="header-lit-mini" id="headerLitMini">🪟 이번 달 0일 불 켜짐</span>
+  <div id="app" class="app-shell">
+    <!-- 상단 고정 헤더 -->
+    <header class="app-header">
+      <div class="brand-wrap">
+        <h1 class="brand-title">층층기록</h1>
+        <span id="header-piece-badge" class="piece-badge">0조각</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-search" class="icon-btn" type="button" aria-label="검색">🔍</button>
+        <button id="btn-mailbox" class="icon-btn" type="button" aria-label="우편함">
+          <img id="img-mailbox" src="assets/items/mailbox_closed.png" alt="우편함" />
+          <span id="mailbox-dot" class="unread-dot hidden"></span>
+        </button>
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="설정">
+          <img src="assets/items/nav_settings.png" alt="설정" />
+        </button>
       </div>
     </header>
 
-    <div class="floor-indicator" id="floorIndicator"></div>
-    <main id="appMain"></main>
+    <!-- 메인 3탭 영역 -->
+    <main class="app-main">
+      <section id="view-memo" class="tab-view active" aria-label="메모"></section>
+      <section id="view-shelf" class="tab-view" aria-label="서재"></section>
+      <section id="view-drawer" class="tab-view" aria-label="서랍"></section>
+    </main>
+
+    <!-- 하단 3탭 네비게이션 -->
+    <nav class="bottom-nav" aria-label="하단 메뉴">
+      <button class="nav-btn active" data-tab="memo" type="button">
+        <span class="nav-ico">📝</span>
+        <span class="nav-label">메모</span>
+      </button>
+      <button class="nav-btn" data-tab="shelf" type="button">
+        <span class="nav-ico">📚</span>
+        <span class="nav-label">서재</span>
+        <span id="shelf-dot" class="nav-dot hidden"></span>
+      </button>
+      <button class="nav-btn" data-tab="drawer" type="button">
+        <span class="nav-ico">🗂️</span>
+        <span class="nav-label">서랍</span>
+      </button>
+    </nav>
   </div>
 
-  <div class="elevator-overlay" id="elevatorOverlay" aria-hidden="true">
-    <div class="elevator-cab">
-      <div class="elevator-door left"></div>
-      <div class="elevator-door right"></div>
-      <div class="elevator-display">
-        <div class="elev-arrow" id="elevAnimArrow">▲</div>
-        <div class="elev-floor-text" id="elevAnimFloor">2F</div>
-        <div class="elev-sub-text" id="elevAnimSub">DING~</div>
-      </div>
-    </div>
+  <!-- 공통 모달 -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modal-content" class="modal-card"></div>
   </div>
 
-  <nav class="bottom-nav" id="bottomNav" aria-label="Navigation">
-    <button class="bnav-btn active" data-bnav="1F" type="button">
-      <span class="nav-dot" id="dotLobby" style="display:none;"></span>
-      <span class="bnav-ico"><img src="./assets/items/nav_lobby.png?v=39" alt="로비" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🏠</em></span>
-      <span class="bnav-lbl" id="bn1F">로비</span>
-    </button>
-    <button class="bnav-btn" data-bnav="elevator" type="button">
-      <span class="bnav-ico"><img src="./assets/items/nav_elev.png?v=39" alt="층 이동" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛗</em></span>
-      <span class="bnav-lbl" id="bnElev">층 이동</span>
-    </button>
-    <button class="bnav-btn" data-bnav="decor" type="button">
-      <span class="nav-dot" id="dotDecor" style="display:none;"></span>
-      <span class="bnav-ico"><img src="./assets/items/nav_decor.png?v=39" alt="꾸미기" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">🛋️</em></span>
-      <span class="bnav-lbl" id="bnDecor">꾸미기</span>
-    </button>
-    <button class="bnav-btn mail-nav-btn" data-bnav="report" type="button">
-      <span class="nav-dot mail" id="dotMail" style="display:none;">N</span>
-      <span class="bnav-ico mail-ico-wrap" aria-hidden="true">
-        <svg viewBox="0 0 44 44" width="38" height="38" fill="none">
-          <rect x="4" y="9" width="36" height="26" rx="7" fill="#FFF8EA" stroke="#4A403A" stroke-width="2.6"/>
-          <path d="M6 12L22 24L38 12" stroke="#4A403A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="22" cy="24" r="5" fill="#D95D67" stroke="#4A403A" stroke-width="1.8"/>
-          <path d="M22 21.8C22 21.8 20.5 23.2 20.5 24.3C20.5 25.1 21.2 25.7 22 25.7C22.8 25.7 23.5 25.1 23.5 24.3C23.5 23.2 22 21.8 22 21.8Z" fill="#FFF8EA"/>
-        </svg>
-      </span>
-      <span class="bnav-lbl" id="bnReport">우편함</span>
-    </button>
-    <button class="bnav-btn" data-bnav="settings" type="button">
-      <span class="bnav-ico"><img src="./assets/items/nav_settings.png?v=39" alt="설정" loading="eager" decoding="sync" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><em style="display:none;">⚙️</em></span>
-      <span class="bnav-lbl" id="bnSet">설정</span>
-    </button>
-  </nav>
+  <!-- 토스트 -->
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
-  <div class="modal-backdrop" id="elevatorModal"><div class="modal">
-    <div class="modal-header"><h2 id="elevModalTitle">🛗 층 이동</h2><button class="btn btn-soft btn-sm" id="closeElevatorBtn" type="button">닫기</button></div>
-    <div class="modal-body" id="elevatorBody"></div>
-  </div></div>
-
-  <div class="modal-backdrop" id="shopModal"><div class="modal">
-    <div class="modal-header"><h2 id="shopModalTitle">🏪 꾸미기 상점</h2><button class="btn btn-soft btn-sm" id="closeShopBtn" type="button">닫기</button></div>
-    <div class="modal-body" id="shopBody"></div>
-  </div></div>
-
-  <div class="modal-backdrop" id="settingsModal"><div class="modal">
-    <div class="modal-header"><h2 id="settingsModalTitle">⚙️ 설정</h2><button class="btn btn-soft btn-sm" id="closeSettingsBtn" type="button">닫기</button></div>
-    <div class="modal-body" id="settingsBody"></div>
-  </div></div>
-
-  <div class="modal-backdrop" id="onboardingModal"><div class="modal">
-    <div class="modal-header"><h2 id="obModalTitle">🏠 층층일기 입주 안내</h2><button class="btn btn-soft btn-sm" id="closeOnboardX" type="button" style="display:none;">닫기</button></div>
-    <div class="modal-body" id="onboardingBody"></div>
-  </div></div>
-
-  <div class="modal-backdrop" id="editorModal"><div class="modal">
-    <div class="modal-header"><h2 id="editorModalTitle">기록</h2><button class="btn btn-soft btn-sm" id="closeEditorBtn" type="button">닫기</button></div>
-    <div class="modal-body" id="editorBody"></div>
-  </div></div>
-
-  <div class="modal-backdrop" id="rewardModal"><div class="modal">
-    <div class="modal-header"><h2 id="rewardModalTitle">🎁 오늘의 선물</h2><button class="btn btn-soft btn-sm" id="closeRewardBtn" type="button">닫기</button></div>
-    <div class="modal-body" id="rewardBody"></div>
-  </div></div>
-
-  <div class="modal-backdrop" id="guideModal"><div class="modal">
-    <div class="modal-header"><h2 id="guideModalTitle">🗺️ 우리 집 안내도</h2><button class="btn btn-soft btn-sm" id="closeGuideBtn" type="button">닫기</button></div>
-    <div class="modal-body" id="guideBody"></div>
-  </div></div>
-
-  <div class="toast-pop" id="toastPop" aria-live="polite"></div>
-
-  <script type="importmap">
-  {
-    "imports": {
-      "./js/config.js": "./js/config.js?v=39",
-      "./js/store.js": "./js/store.js?v=39",
-      "./js/gcal.js": "./js/gcal.js?v=39",
-      "./js/decor.js": "./js/decor.js?v=39",
-      "./js/floors_core.js": "./js/floors_core.js?v=39",
-      "./js/modals.js": "./js/modals.js?v=39"
-    }
-  }
-  </script>
-  <script>
-    window.addEventListener('error', function (e) {
-      var m = document.getElementById('appMain');
-      if (m) m.innerHTML = '<div style="padding:14px;background:#fff;border:2px solid #b45353;border-radius:12px;color:#2f2923;font-size:14px;white-space:pre-wrap;">에러: ' + (e.message || '') + '\n' + (e.filename || '') + ':' + (e.lineno || '') + '</div>';
-    });
-    window.addEventListener('unhandledrejection', function (e) {
-      var m = document.getElementById('appMain');
-      if (m) m.innerHTML = '<div style="padding:14px;background:#fff;border:2px solid #b45353;border-radius:12px;color:#2f2923;font-size:14px;white-space:pre-wrap;">비동기 에러: ' + (e.reason && (e.reason.message || e.reason)) + '</div>';
-    });
-  </script>
-  <script type="module" src="./js/app.js?v=39"></script>
+  <!-- 일반 스크립트 순차 로드 (로컬 더블클릭 / 웹 즉시 실행) -->
+  <script src="js/config.js"></script>
+  <script src="js/hangul.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/classifier.js"></script>
+  <script src="js/tabMemo.js"></script>
+  <script src="js/tabShelf.js"></script>
+  <script src="js/tabDrawer.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
