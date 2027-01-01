@@ -17,22 +17,52 @@ export const ASSETS = {
   },
 };
 
-const preloadedImages = [];
-export function preloadIllustrations() {
-  [ASSETS.icon, ASSETS.houseSection, ASSETS.rooftop, ...Object.values(ASSETS.rooms)].forEach((url) => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = url;
-    if (typeof img.decode === 'function') img.decode().catch(() => {});
-    preloadedImages.push(img);
-  });
+// 첫 화면이 뜬 뒤 유휴 시간에 순차 프리로드 (초기 로딩 병목 방지)
+const preloaded = [];
+export function preloadIllustrationsIdle() {
+  const urls = [
+    ASSETS.houseSection,
+    ASSETS.mascotSheet,
+    ASSETS.rooftop,
+    ...Object.values(ASSETS.rooms),
+  ];
+  const run = () => {
+    urls.forEach((url, idx) => {
+      setTimeout(() => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = url;
+        if (typeof img.decode === 'function') img.decode().catch(() => {});
+        preloaded.push(img);
+      }, idx * 120);
+    });
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 1500 });
+  } else {
+    setTimeout(run, 400);
+  }
 }
 
-// 수채화 톤에 맞춘 따뜻한 듀오톤 선화 SVG 아이콘 세트
+// 3열 x 2행 mascot-sheet.png 좌표 매핑
+export const MASCOT_POS = {
+  lobby: '8% 12%',
+  daily: '50% 12%',
+  talk: '92% 12%',
+  study: '8% 88%',
+  workshop: '50% 88%',
+  thought: '92% 88%',
+};
+
+export function renderMascot(pose = 'lobby') {
+  const pos = MASCOT_POS[pose] || MASCOT_POS.lobby;
+  return `<div class="mascot-spot" style="background-position:${pos};" aria-hidden="true"></div>`;
+}
+
 export const ICONS = {
-  pen: `<svg class="svg-ico lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" fill="currentColor" fill-opacity="0.14"/></svg>`,
-  house: `<svg class="svg-ico lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5" fill="currentColor" fill-opacity="0.12"/><path d="M9.5 20v-5.5h5V20"/></svg>`,
-  telescope: `<svg class="svg-ico lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m21 7-15 6 2 4 14-7z" fill="currentColor" fill-opacity="0.14"/><path d="m6 13-3 1.2 1 2.4 3-1.2"/><path d="m12 14-3 7"/><path d="m12 14 3 7"/></svg>`,
+  pen: `<svg class="svg-ico lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" fill="currentColor" fill-opacity="0.16"/></svg>`,
+  house: `<svg class="svg-ico lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5" fill="currentColor" fill-opacity="0.14"/><path d="M9.5 20v-5.5h5V20"/></svg>`,
+  telescope: `<svg class="svg-ico lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m21 7-15 6 2 4 14-7z" fill="currentColor" fill-opacity="0.16"/><path d="m6 13-3 1.2 1 2.4 3-1.2"/><path d="m12 14-3 7"/><path d="m12 14 3 7"/></svg>`,
   search: `<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" fill="currentColor" fill-opacity="0.09"/><path d="m20 20-3.5-3.5"/></svg>`,
   settings: `<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.16"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
   target: `<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.1"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>`,
@@ -60,8 +90,8 @@ export function getIcon(key) { return ICONS[key] || ICONS.note; }
 
 export const ROOMS = [
   {
-    id: 'daily', floor: 1, color: '#C67D5B', bg: '#FDF1E8',
-    ko: { short: '일상', name: '일상방', sub: '보통의 하루와 소소한 감사', guide: '오늘 마주한 따뜻한 장면, 감사한 일, 일상 사진을 담는 방이에요.', examples: ['감사: 따뜻한 차 마시며 잠시 숨 고른 오후', '저녁 산책길 노을이 유난히 포근했다'] },
+    id: 'daily', floor: 1, color: '#C67D5B', bg: '#FDF2E8',
+    ko: { short: '일상', name: '일상방', sub: '보통의 하루와 소소한 감사', guide: '오늘 마주한 따뜻한 장면, 감사한 일, 소소한 일상 사진을 담는 방이에요.', examples: ['감사: 따뜻한 차 마시며 잠시 숨 고른 오후', '저녁 산책길 노을이 유난히 포근했다'] },
     en: { short: 'Daily', name: 'Daily Room', sub: 'Ordinary warmth & gratitude', guide: 'Keep quiet gratitude, gentle daily moments, and everyday photos here.', examples: ['Gratitude: A quiet cup of tea in the afternoon sun', 'Soft sunset during my evening walk'] },
   },
   {
@@ -89,31 +119,11 @@ export const ROOMS = [
 export const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 
 export const ROOM_FILTERS = {
-  daily: [
-    { key: 'all', icon: '', ko: '전체', en: 'All' },
-    { key: 'gratitude', icon: 'gratitude', ko: '감사', en: 'Gratitude' },
-    { key: 'photo', icon: 'photo', ko: '사진', en: 'Photos' },
-  ],
-  talk: [
-    { key: 'all', icon: '', ko: '전체', en: 'All' },
-    { key: 'quote', icon: 'quote', ko: '어록', en: 'Quotes' },
-    { key: 'photo', icon: 'photo', ko: '사진', en: 'Photos' },
-  ],
-  study: [
-    { key: 'all', icon: '', ko: '전체', en: 'All' },
-    { key: 'photo', icon: 'photo', ko: '사진', en: 'Photos' },
-    { key: 'highlight', icon: 'highlight', ko: '대표문장', en: 'Highlights' },
-  ],
-  workshop: [
-    { key: 'all', icon: '', ko: '전체', en: 'All' },
-    { key: 'schedule', icon: 'schedule', ko: '일정', en: 'Plans' },
-    { key: 'todo', icon: 'todo', ko: '할 일', en: 'To-Do' },
-  ],
-  thought: [
-    { key: 'all', icon: '', ko: '전체', en: 'All' },
-    { key: 'idea', icon: 'idea', ko: '글감', en: 'Seeds' },
-    { key: 'highlight', icon: 'highlight', ko: '대표문장', en: 'Highlights' },
-  ],
+  daily:    [{ key: 'all', icon: '', ko: '전체', en: 'All' }, { key: 'gratitude', icon: 'gratitude', ko: '감사', en: 'Gratitude' }, { key: 'photo', icon: 'photo', ko: '사진', en: 'Photos' }],
+  talk:     [{ key: 'all', icon: '', ko: '전체', en: 'All' }, { key: 'quote', icon: 'quote', ko: '어록', en: 'Quotes' }, { key: 'photo', icon: 'photo', ko: '사진', en: 'Photos' }],
+  study:    [{ key: 'all', icon: '', ko: '전체', en: 'All' }, { key: 'photo', icon: 'photo', ko: '사진', en: 'Photos' }, { key: 'highlight', icon: 'highlight', ko: '대표 문장', en: 'Highlights' }],
+  workshop: [{ key: 'all', icon: '', ko: '전체', en: 'All' }, { key: 'schedule', icon: 'schedule', ko: '일정', en: 'Plans' }, { key: 'todo', icon: 'todo', ko: '할 일', en: 'To-Do' }],
+  thought:  [{ key: 'all', icon: '', ko: '전체', en: 'All' }, { key: 'idea', icon: 'idea', ko: '글감', en: 'Seeds' }, { key: 'highlight', icon: 'highlight', ko: '대표 문장', en: 'Highlights' }],
 };
 
 export function getRoomText(roomId, lang = 'ko') {
@@ -149,135 +159,155 @@ export const DEFAULT_HABITS = {
 };
 
 export const DEFAULT_GOALS = [
-  { id: 'goal_1', title: '매일 감사와 일상 1줄 남기기', roomId: 'daily', targetPerMonth: 20 },
-  { id: 'goal_2', title: '책 읽고 인상 깊은 문장 모으기', roomId: 'study', targetPerMonth: 8 },
-  { id: 'goal_3', title: '나만의 에세이 초안 꾸준히 쌓기', roomId: 'thought', targetPerMonth: 4 },
+  { id: 'goal_1', title: '매일 감사와 일상 1줄 남기기', titleEn: 'Write 1 daily gratitude line', roomId: 'daily', targetPerMonth: 20 },
+  { id: 'goal_2', title: '책 읽고 인상 깊은 문장 모으기', titleEn: 'Collect favorite book passages', roomId: 'study', targetPerMonth: 8 },
+  { id: 'goal_3', title: '나만의 에세이 초안 꾸준히 쌓기', titleEn: 'Gather essay seeds steadily', roomId: 'thought', targetPerMonth: 4 },
 ];
 
 export const I18N = {
   ko: {
     brand: '층층노트', brandSub: 'Layer-Day', langSwitch: 'EN',
     tabMemo: '로비', tabHouse: '우리 집', tabObs: '전망대',
-    close: '닫기', save: '기록하기', saveSimple: '저장', delete: '삭제',
-    moodMorning: '차분한 아침의 기록', moodAfternoon: '보통의 오후를 잠시 내려놓아요', moodEvening: '오늘 하루를 따뜻하게 정리해요',
-    lobbyPlaceholder: '오늘 감사한 일, 다가올 일정, 스친 생각까지\n아무 형식 없이 편하게 적어보세요.\n\n적고 나면 알맞은 방으로 알아서 정리해 드려요.',
-    destAutoOne: '{room}으로 갈 예정이에요', destAutoMany: '{n}개 카드로 알맞은 방에 나눠 담겨요',
-    changeRoomBtn: '변경', doneChangeBtn: '완료', keepSingleBtn: '한 장으로 묶기', autoSplitBtn: '줄별 자동 분리',
-    manualRoomHint: '직접 보낼 방을 고르거나 분리 방식을 바꿀 수 있어요',
-    toolPhoto: '사진', toolHabit: '습관', toolInbox: '정리함', selectedHabit: '오늘의 습관',
-    upcomingBar: '일정 {s}건 · 남은 할 일 {t}건', todayBar: '오늘 남긴 기록 {n}건 보기',
-    savedReceiptOne: '{room}에 불이 켜졌어요', savedReceiptMany: '{n}개 기록이 방별로 정리되었어요',
-    changeAfterSave: '방 바꾸기', viewAfterSave: '확인하기', emptyInput: '마음에 남은 한 줄을 적어보세요.',
-    todayTitle: '오늘의 기록 ({n})', upcomingSection: '다가오는 일정 · 할 일',
-    todayEmpty: '아직 오늘 남긴 기록이 없어요.\n로비 종이에 첫 한 줄을 가볍게 내려놓아 보세요.',
-    editTitle: '기록 수정 · 방 옮기기', editSaved: '기록이 수정되었어요.', deleteConfirm: '이 기록을 삭제할까요?',
-    actPin: '상단고정', actUnpin: '고정됨', actStar: '대표문장', actStarOn: '대표선정', actEdit: '수정', actDel: '삭제',
-    pinnedZoneLabel: '이 방 맨 위에 고정된 기록',
-    goalTitle: '올해 목표', goalEmpty: '등록된 올해 목표가 없어요. 아래에서 새 목표를 추가해 보세요.',
-    goalAddTitle: '+ 새 목표 추가', goalPlaceholder: '예: 매주 감사와 독서 문장 남기기',
-    goalFreqLabel: '한 달 목표 횟수', goalUnitPrefix: '월', goalUnitSuffix: '회',
+    close: '닫기', save: '담아두기', saveSimple: '저장', delete: '지우기',
+    moodMorning: '차분한 아침의 첫 페이지', moodAfternoon: '보통의 오후를 잠시 내려놓아요', moodEvening: '오늘 하루를 따뜻하게 정리해요',
+    lobbyPlaceholder: '오늘 마음에 남은 한 줄을 가볍게 내려놓아요.\n감사, 일정, 스친 생각까지 알맞은 방으로 찾아가요.',
+    destHigh: '으로 가요', destTie: '에 둘게요 · 혹시', destLow: '에 둘게요',
+    destMany: '{n}가지 이야기로 나눠 담겨요',
+    changeRoomBtn: '다른 방', pickRoomBtn: '방 고르기', doneChangeBtn: '완료',
+    keepSingleBtn: '한 장으로 묶기', autoSplitBtn: '줄별 나눠 담기',
+    manualRoomHint: '직접 보낼 방을 고르거나 나누기 방식을 바꿀 수 있어요',
+    toolPhoto: '사진', toolHabit: '습관', toolInbox: '사진 정리', selectedHabit: '오늘의 습관',
+    upcomingBar: '다가오는 일정 {s}건 · 남은 할 일 {t}건',
+    todayBarZero: '오늘의 첫 한 줄을 기다리고 있어요',
+    todayBarCount: '오늘 쌓인 하루 {n}건 보기',
+    savedReceiptOne: '{room}에 따뜻한 불이 켜졌어요',
+    savedReceiptMany: '{n}가지 이야기가 방별로 정리되었어요',
+    changeAfterSave: '방 옮기기', viewAfterSave: '확인하기',
+    emptyInput: '짧은 한 단어도 좋아요. 마음을 먼저 적어주세요.',
+    todayTitle: '오늘 쌓인 하루 ({n})', upcomingSection: '다가오는 일정 · 할 일',
+    todayEmpty: '아직 오늘 남긴 이야기가 없어요.\n로비 종이에 첫 한 줄을 가볍게 내려놓아 볼까요?',
+    editTitle: '이야기 고치기 · 방 옮기기', editSaved: '깔끔하게 고쳐두었어요.', deleteConfirm: '이 이야기를 정말 지울까요?',
+    actPin: '맨 위 고정', actUnpin: '고정됨', actStar: '대표 문장', actStarOn: '대표 선정', actEdit: '고치기', actDel: '지우기',
+    pinnedZoneLabel: '이 방 맨 위에 붙여둔 메모',
+    goalTitle: '이달의 리듬 · 목표', goalEmpty: '아직 정해둔 리듬이 없어요. 아래에서 가볍게 추가해 볼까요?',
+    goalAddTitle: '+ 새 목표 더하기', goalPlaceholder: '예: 매주 감사와 독서 문장 남기기',
+    goalFreqLabel: '한 달 목표 횟수', goalUnitPrefix: '월', goalUnitSuffix: '번',
     goalPreset1: '주 1회 (월 4)', goalPreset2: '주 2회 (월 8)', goalPreset3: '평일 (월 20)',
-    goalAddBtn: '목표 추가', goalLinked: '{room} 연동', goalProgress: '누적 {c}회 / 월 목표 {m}회 ({p}%)',
-    goalNeedText: '목표 내용을 입력해 주세요.', goalAdded: '새 목표가 추가되었어요.',
-    searchTitle: '기록 검색', searchPlaceholder: '단어 또는 초성(예: ㄱㅅ, ㅇㅈ) 입력...',
-    searchEmpty: '검색 결과가 없어요.\n초성이나 방 이름으로도 찾을 수 있어요.',
-    houseTitle: '우리 집', houseSub: '오늘 기록이 쌓인 방에 따뜻한 불이 켜져요', rooftopBadge: 'RF 전망대',
-    backHouse: '‹ 우리 집', addMemo: '+ 메모', roomWriteTitle: '{room}에 바로 쓰기', roomCount: '기록 {n}건',
-    roomGuideTip: '예시 카드를 누르면 바로 써볼 수 있어요 · [상단고정]은 방 맨 위에, [대표문장]은 전망대 회고에 모여요.',
-    roomFilterEmpty: '선택한 조건에 맞는 기록이 아직 없어요.',
-    obsTitle: 'RF 전망대', obsSub: '쌓인 하루가 앨범과 한 권의 책이 되는 곳',
+    goalAddBtn: '목표 더하기', goalLinked: '{room} 연동', goalProgress: '이번 달 {c}번 / 목표 {m}번 ({p}%)',
+    goalNeedText: '어떤 목표인지 한 줄로 적어주세요.', goalAdded: '새 목표를 담아두었어요.',
+    searchTitle: '이야기 찾기', searchPlaceholder: '단어, 여러 단어, 초성(예: ㄱㅅ)으로 찾기...',
+    searchEmpty: '찾는 이야기가 아직 없어요.\n다른 단어나 초성으로 다시 찾아볼까요?',
+    houseTitle: '우리 집', houseSub: '오늘 머문 방에 따뜻한 불이 켜져요', rooftopBadge: 'RF 전망대',
+    backHouse: '‹ 우리 집', addMemo: '+ 쓰기', roomWriteTitle: '{room}에 바로 쓰기', roomCount: '이야기 {n}건',
+    roomGuideTip: '아래 문장을 눌러 가볍게 시작해 볼까요?',
+    roomFilterEmpty: '이 조건에 맞는 이야기는 아직 비어 있어요.',
+    obsTitle: 'RF 전망대', obsSub: '쌓인 하루가 사진첩과 한 권의 책이 되는 곳',
     subTimeline: '타임라인', subAlbum: '사진첩', subEssay: '에세이', subReview: '회고',
-    timelineEmpty: '아직 쌓인 기록이 없어요.\n로비에서 오늘의 첫 한 줄을 남겨보세요.',
-    albumHint: '스크린샷은 빼고, 선별된 일상 사진만 폴라로이드로 모았어요.',
-    albumEmpty: '사진이 담긴 기록이 아직 없어요.\n로비에서 사진을 첨부하거나 정리함을 이용해 보세요.',
-    essayTitle: '{month} 기록집 만들기', essayDesc: '5개 방에 모인 감사·대화·생각 조각을 단행본 감성으로 자동 조판해요.',
-    essayScope: '1. 담을 범위', essayAll: '전체 ({n})', essayStyle: '2. 편집 스타일',
-    styleRaw: '원문 그대로', styleRawDesc: '날짜순 · 내가 쓴 문장 원형 보존',
-    styleStory: '에세이 다듬기', styleStoryDesc: '감사·대화·생각을 수필 문단으로 연결',
-    previewBookBtn: '이번 달 기록집 미리보기',
-    reviewHouseTitle: '{month}의 우리 집', reviewTotal: '총 {n}개의 기록이 쌓였어요.',
-    reviewTopRoom: '가장 불이 자주 켜진 방: {room} ({c}건)', reviewGratitude: '감사 {n}건 · 완료한 할 일 {d}건',
+    timelineEmpty: '아직 쌓인 이야기가 없어요.\n로비에서 오늘의 첫 한 줄을 남겨볼까요?',
+    albumHint: '캡처는 빼고, 소중한 일상 장면만 폴라로이드로 모았어요.',
+    albumEmpty: '사진이 담긴 이야기가 아직 없어요.\n로비에서 사진을 첨부하거나 사진 정리를 이용해 보세요.',
+    essayTitle: '{month}의 기록집', essayDesc: '다섯 방에 쌓인 하루를 표지와 이야기가 있는 한 권으로 엮어드려요.',
+    essayScope: '1. 담을 방 고르기', essayAll: '전체 ({n})', essayStyle: '2. 엮는 방식',
+    styleRaw: '적은 그대로', styleRawDesc: '날짜순 · 내가 쓴 문장 그대로',
+    styleStory: '에세이로 엮기', styleStoryDesc: '감사·대화·생각을 수필처럼 연결',
+    previewBookBtn: '기록집 펼쳐보기',
+    reviewHouseTitle: '{month}의 우리 집', reviewTotal: '총 {n}개의 하루가 쌓였어요.',
+    reviewEmptyMonth: '아직 이번 달 불빛이 없어요. 로비에서 첫 불을 켜볼까요?',
+    reviewTopRoom: '가장 오래 머문 방: {room} ({c}건)', reviewGratitude: '감사 {n}건 · 마친 할 일 {d}건',
     reviewHighlights: '이달의 대표 문장 3선',
-    reviewHighlightsEmpty: '방에서 마음에 드는 기록의 [대표문장]을 눌러두면\n이곳에 이달의 대표 문장 3선으로 모입니다.',
+    reviewHighlightsEmpty: '오래 기억하고 싶은 글에 [대표 문장]을 눌러두면,\n이곳에 차곡차곡 모여요.',
     bookModalTitle: '기록집 미리보기 ({cur} / 4)', bookCoverTitle: '{month},\n나의 다섯 개의 방',
     bookCoverMeta: '총 {n}편의 하루를 엮음', bookPrologueTitle: '이달의 집을 돌아보며',
-    bookChapterTitle: '오늘의 온도를 남기다', bookPhotoEmpty: '소중한 일상 사진이 쌓이면\n이곳에 폴라로이드 화보로 채워집니다.',
-    bookPrev: '‹ 이전', bookNext: '다음 ›', bookCopy: '복사', bookPrint: 'PDF 저장', bookCopied: '기록집 텍스트를 복사했어요.',
-    inboxTitle: '사진 정리함 ({n})', inboxPick: '갤러리에서 사진·캡처 불러오기', inboxConfirmAll: '추천대로 한 번에 저장 ({n}건)',
-    inboxHint: '원본 갤러리는 건드리지 않으며, 선택한 베스트 컷만 가볍게 압축해 저장해요.',
-    inboxEmpty: '갤러리에서 정리할 사진을 골라보세요.\n연사는 베스트 1장만 고르고, 스크린샷은 텍스트로 깔끔히 정리해 드려요.',
-    inboxTrackPhoto: '베스트 컷 선별', inboxTrackShot: '스크린샷 텍스트 정리',
-    inboxSkip: '건너뛰기', inboxSaveText: '텍스트만 깔끔히 저장', inboxSaveRoom: '이 방에 저장',
-    inboxNotePlaceholder: '함께 남길 한 줄 메모를 입력하세요',
+    bookChapterTitle: '오늘의 온도를 남기다', bookPhotoEmpty: '소중한 일상 사진이 쌓이면\n이곳에 폴라로이드 화보로 채워져요.',
+    bookPrev: '‹ 이전', bookNext: '다음 ›', bookCopy: '복사', bookPrint: 'PDF 저장', bookCopied: '기록집 글을 복사해 두었어요.',
+    inboxTitle: '사진 정리 ({n})', inboxPick: '갤러리에서 사진 · 캡처 고르기', inboxConfirmAll: '추천대로 한 번에 담기 ({n}건)',
+    inboxHint: '원본 사진첩은 건드리지 않으며, 고른 장면만 가볍게 담아두어요.',
+    inboxEmpty: '사진첩에서 남기고 싶은 장면을 골라보세요.\n비슷한 연사는 베스트 1장만, 캡처는 글만 깔끔히 담아둘 수 있어요.',
+    inboxTrackPhoto: '베스트 장면 고르기', inboxTrackShot: '캡처 글로 옮기기',
+    inboxPreviewShow: '캡처 화면 보기 ▾', inboxPreviewHide: '캡처 화면 접기 ▴',
+    inboxSkip: '건너뛰기', inboxSaveText: '글만 깔끔히 담기', inboxSaveRoom: '이 방에 담기',
+    inboxNotePlaceholder: '함께 남길 한 줄을 적어보세요',
     settingsTitle: '설정', langSection: '언어 (Language)', fontSizeSection: '글씨 크기',
-    fontSection: '글씨체 선택', backupSection: '데이터 백업 · 안내',
-    exportJson: '내 기록 파일로 백업 (JSON)', importJson: '백업 파일 불러오기',
-    roomGuideMenu: '5개의 방 역할 & 사용 가이드', resetAll: '모든 기록 및 데이터 초기화',
-    resetConfirm: '정말 모든 기록을 삭제하고 초기화할까요? 복구할 수 없습니다.',
+    fontSection: '글씨체 선택', storageSection: '내 저장 공간', backupSection: '백업 · 사용 안내',
+    exportText: '글만 가볍게 백업 (JSON)', exportFull: '사진까지 모두 백업 (JSON)',
+    importJson: '백업 파일 불러오기', roomGuideMenu: '5개의 방 역할 & 사용 가이드',
+    clearLearned: '자동 분류 학습 초기화', clearLearnedDone: '자동 분류 학습 기록을 비웠어요.',
+    resetAll: '모든 기록 및 사진 초기화',
+    resetConfirm: '지금까지 쌓인 모든 방의 기록과 사진이 지워져요. 정말 처음부터 다시 시작할까요?',
     guideModalTitle: '층층노트 사용 가이드',
-    guideIntro: '로비에 형식 없이 적기만 하면 내용에 맞는 방으로 자동 정리됩니다. 각 방에서 [상단고정]을 누르면 방 맨 위에 고정되고, [대표문장]을 누르면 전망대 회고에 모입니다.',
+    guideIntro: '로비에 형식 없이 적기만 하면 내용에 맞는 방으로 알아서 찾아가요. 각 방에서 [맨 위 고정]을 누르면 방 맨 위에 붙고, [대표 문장]을 누르면 전망대 회고에 모여요.',
   },
   en: {
     brand: 'Layer-Day', brandSub: '층층노트', langSwitch: '한',
     tabMemo: 'Lobby', tabHouse: 'My House', tabObs: 'Rooftop',
-    close: 'Close', save: 'Save Layer', saveSimple: 'Save', delete: 'Delete',
+    close: 'Close', save: 'Keep Layer', saveSimple: 'Save', delete: 'Delete',
     moodMorning: 'A quiet morning page', moodAfternoon: 'Unwind your ordinary afternoon', moodEvening: 'Wrap up today with warmth',
-    lobbyPlaceholder: 'Write gratitude, plans, tasks, or fleeting thoughts.\nNo folders needed — Layer-Day sorts them into your rooms automatically.',
-    destAutoOne: 'Heading to {room}', destAutoMany: 'Splitting into {n} room cards',
-    changeRoomBtn: 'Change', doneChangeBtn: 'Done', keepSingleBtn: 'Keep as 1 card', autoSplitBtn: 'Auto-split lines',
+    lobbyPlaceholder: 'Drop a quiet line from today.\nGratitude, plans, or passing thoughts find their room gently.',
+    destHigh: '', destTie: '· or maybe', destLow: 'for now',
+    destMany: 'Splitting into {n} cozy layers',
+    changeRoomBtn: 'Other Room', pickRoomBtn: 'Pick Room', doneChangeBtn: 'Done',
+    keepSingleBtn: 'Keep as 1 note', autoSplitBtn: 'Split by line',
     manualRoomHint: 'Pick a room manually or toggle line splitting',
-    toolPhoto: 'Photo', toolHabit: 'Habit', toolInbox: 'Inbox', selectedHabit: 'Habit',
-    upcomingBar: '{s} Plans · {t} Open To-Dos', todayBar: "Today's layers ({n})",
-    savedReceiptOne: 'Lit up {room}', savedReceiptMany: 'Sorted {n} layers into your rooms',
-    changeAfterSave: 'Move Room', viewAfterSave: 'View', emptyInput: 'Write at least one line to keep.',
-    todayTitle: "Today's Notes ({n})", upcomingSection: 'Upcoming Plans · To-Dos',
-    todayEmpty: 'No entries yet today.\nDrop a quiet thought or plan in the Lobby.',
-    editTitle: 'Edit Note · Move Room', editSaved: 'Note updated.', deleteConfirm: 'Delete this entry?',
+    toolPhoto: 'Photo', toolHabit: 'Habit', toolInbox: 'Curate', selectedHabit: 'Habit',
+    upcomingBar: '{s} Upcoming Plans · {t} Open To-Dos',
+    todayBarZero: 'Waiting for your first line today',
+    todayBarCount: "View today's {n} layers",
+    savedReceiptOne: 'Warm light turned on in {room}',
+    savedReceiptMany: 'Sorted {n} stories into your rooms',
+    changeAfterSave: 'Move Room', viewAfterSave: 'View',
+    emptyInput: 'Even one short word is lovely. Write a line first.',
+    todayTitle: "Today's Layers ({n})", upcomingSection: 'Upcoming Plans · To-Dos',
+    todayEmpty: 'No stories yet today.\nLeave a gentle line on the Lobby page.',
+    editTitle: 'Edit Story · Move Room', editSaved: 'Updated cleanly.', deleteConfirm: 'Remove this story?',
     actPin: 'Pin Top', actUnpin: 'Pinned', actStar: 'Highlight', actStarOn: 'Featured', actEdit: 'Edit', actDel: 'Delete',
-    pinnedZoneLabel: 'Pinned to top of this room',
-    goalTitle: 'Yearly Goals', goalEmpty: 'No goals yet. Add one below to link it with a room.',
+    pinnedZoneLabel: 'Pinned to the top of this room',
+    goalTitle: 'Monthly Rhythm · Goals', goalEmpty: 'No rhythm set yet. Add a gentle goal below.',
     goalAddTitle: '+ Add New Goal', goalPlaceholder: 'e.g., Write one gratitude line every day',
     goalFreqLabel: 'Monthly Target', goalUnitPrefix: '', goalUnitSuffix: '/ mo',
     goalPreset1: '1x/wk (4)', goalPreset2: '2x/wk (8)', goalPreset3: 'Weekdays (20)',
-    goalAddBtn: 'Add Goal', goalLinked: 'Linked to {room}', goalProgress: '{c} logged / {m} monthly goal ({p}%)',
-    goalNeedText: 'Please enter a goal title.', goalAdded: 'New goal added.',
-    searchTitle: 'Search Notes', searchPlaceholder: 'Search words, rooms, or Korean initials...',
-    searchEmpty: 'No matching entries found.',
-    houseTitle: 'My House', houseSub: 'Rooms light up gently whenever you leave a note', rooftopBadge: 'RF Rooftop',
-    backHouse: '‹ House', addMemo: '+ Note', roomWriteTitle: 'Write in {room}', roomCount: '{n} entries',
-    roomGuideTip: 'Tap an example to try · [Pin Top] keeps a note at the top of this room, and [Highlight] features it in Rooftop Review.',
-    roomFilterEmpty: 'No entries match this filter yet.',
+    goalAddBtn: 'Add Goal', goalLinked: 'Linked to {room}', goalProgress: '{c} this month / {m} goal ({p}%)',
+    goalNeedText: 'Write a short title for your goal.', goalAdded: 'New rhythm added.',
+    searchTitle: 'Find Stories', searchPlaceholder: 'Search words, multiple terms, or initials...',
+    searchEmpty: 'No matching stories yet.\nTry another keyword.',
+    houseTitle: 'My House', houseSub: 'Rooms glow gently whenever you visit', rooftopBadge: 'RF Rooftop',
+    backHouse: '‹ House', addMemo: '+ Write', roomWriteTitle: 'Write in {room}', roomCount: '{n} stories',
+    roomGuideTip: 'Tap an example below to begin gently.',
+    roomFilterEmpty: 'Nothing under this filter yet.',
     obsTitle: 'RF Rooftop', obsSub: 'Where ordinary layers become albums & books',
     subTimeline: 'Timeline', subAlbum: 'Album', subEssay: 'Book', subReview: 'Review',
-    timelineEmpty: 'No entries yet.\nLeave your first line in the Lobby.',
+    timelineEmpty: 'No stories gathered yet.\nLeave your first line in the Lobby.',
     albumHint: 'Curated everyday photos only — screenshots stay out of your album.',
-    albumEmpty: 'No photo entries yet.\nAttach a photo in Lobby or Photo Inbox.',
-    essayTitle: 'Build {month} Book', essayDesc: 'Automatically weave gratitude, quotes, and reflections into an editorial monthly book.',
-    essayScope: '1. Select Scope', essayAll: 'All ({n})', essayStyle: '2. Reading Style',
-    styleRaw: 'Original Notes', styleRawDesc: 'Chronological · exact words preserved',
-    styleStory: 'Essay Flow', styleStoryDesc: 'Weave notes into flowing essay chapters',
-    previewBookBtn: 'Preview Monthly Book',
-    reviewHouseTitle: 'Your House in {month}', reviewTotal: '{n} layers collected.',
-    reviewTopRoom: 'Most lit room: {room} ({c} entries)', reviewGratitude: '{n} Gratitude · {d} To-Dos done',
+    albumEmpty: 'No photo stories yet.\nAttach a photo in Lobby or try Photo Curate.',
+    essayTitle: '{month} Keepsake Book', essayDesc: 'Weave your five rooms into a cozy book with a cover and flowing chapters.',
+    essayScope: '1. Choose Rooms', essayAll: 'All ({n})', essayStyle: '2. Reading Style',
+    styleRaw: 'As Written', styleRawDesc: 'Chronological · your exact words',
+    styleStory: 'Essay Flow', styleStoryDesc: 'Weave gratitude, quotes & ideas smoothly',
+    previewBookBtn: 'Open Keepsake Book',
+    reviewHouseTitle: 'Your House in {month}', reviewTotal: '{n} layers gathered.',
+    reviewEmptyMonth: 'No warm lights this month yet. Shall we start in the Lobby?',
+    reviewTopRoom: 'Most visited room: {room} ({c})', reviewGratitude: '{n} Gratitude · {d} To-Dos done',
     reviewHighlights: 'Top 3 Highlight Lines',
-    reviewHighlightsEmpty: 'Tap [Highlight] on favorite notes inside rooms\nto collect your top 3 lines here.',
+    reviewHighlightsEmpty: 'Tap [Highlight] on lines you want to keep forever,\nand they will gather here.',
     bookModalTitle: 'Book Preview ({cur} / 4)', bookCoverTitle: '{month},\nMy Five Rooms',
     bookCoverMeta: '{n} layers woven together', bookPrologueTitle: 'Looking Back on This Month',
     bookChapterTitle: 'Keeping the Warmth of Today', bookPhotoEmpty: 'Everyday photos you save will appear\nhere as clean polaroid spreads.',
-    bookPrev: '‹ Prev', bookNext: 'Next ›', bookCopy: 'Copy', bookPrint: 'Save PDF', bookCopied: 'Book text copied to clipboard.',
-    inboxTitle: 'Photo Inbox ({n})', inboxPick: 'Pick Photos & Screenshots', inboxConfirmAll: 'Save All as Suggested ({n})',
-    inboxHint: 'Original gallery stays untouched; only chosen cuts are compressed.',
-    inboxEmpty: 'Pick photos from your gallery to curate.\nChoose 1 best shot from bursts, and turn screenshots into clean text.',
-    inboxTrackPhoto: 'Best Shot Pick', inboxTrackShot: 'Screenshot Note',
-    inboxSkip: 'Skip', inboxSaveText: 'Save Text Only', inboxSaveRoom: 'Save to Room',
-    inboxNotePlaceholder: 'Add a short caption or note...',
+    bookPrev: '‹ Prev', bookNext: 'Next ›', bookCopy: 'Copy', bookPrint: 'Save PDF', bookCopied: 'Book text copied.',
+    inboxTitle: 'Photo Curate ({n})', inboxPick: 'Pick Photos & Screenshots', inboxConfirmAll: 'Save All as Suggested ({n})',
+    inboxHint: 'Your original gallery stays untouched; only chosen cuts are kept.',
+    inboxEmpty: 'Pick moments from your gallery.\nKeep 1 best shot from bursts, and turn screenshots into clean text.',
+    inboxTrackPhoto: 'Best Shot Pick', inboxTrackShot: 'Screenshot to Text',
+    inboxPreviewShow: 'Show screenshot ▾', inboxPreviewHide: 'Hide screenshot ▴',
+    inboxSkip: 'Skip', inboxSaveText: 'Keep Text Only', inboxSaveRoom: 'Keep in Room',
+    inboxNotePlaceholder: 'Add a short note to go with it...',
     settingsTitle: 'Settings', langSection: 'Language (언어)', fontSizeSection: 'Text Size',
-    fontSection: 'Typography', backupSection: 'Backup & Guide',
-    exportJson: 'Export Backup (JSON)', importJson: 'Import Backup File',
-    roomGuideMenu: 'Room Roles & Quick Guide', resetAll: 'Reset All Data',
-    resetConfirm: 'Delete all notes and reset everything? This cannot be undone.',
+    fontSection: 'Typography', storageSection: 'Local Storage', backupSection: 'Backup & Guide',
+    exportText: 'Light Backup · Text Only (JSON)', exportFull: 'Full Backup · With Photos (JSON)',
+    importJson: 'Restore from Backup', roomGuideMenu: 'Room Roles & Quick Guide',
+    clearLearned: 'Reset Auto-Sort Learning', clearLearnedDone: 'Auto-sort learning cleared.',
+    resetAll: 'Reset All Stories & Photos',
+    resetConfirm: 'All stories and photos across every room will be erased. Start fresh?',
     guideModalTitle: 'Layer-Day Guide',
-    guideIntro: 'Just write freely in the Lobby — entries sort automatically into the right room. [Pin Top] sticks a note to the top of its room, and [Highlight] features it in Rooftop Review.',
+    guideIntro: 'Write freely in the Lobby — stories find their room automatically. [Pin Top] keeps a note at the top of its room, and [Highlight] gathers it in Rooftop Review.',
   },
 };
 
@@ -324,18 +354,28 @@ export function showToast(message, { iconKey = '', actionLabel = '', onAction = 
   toastTimer = setTimeout(() => { root.innerHTML = ''; }, duration);
 }
 
+let onModalOpenHook = null;
+export function setModalOpenHook(fn) { onModalOpenHook = fn; }
+
 export function isModalOpen() {
   const root = document.getElementById('modal-root');
   return Boolean(root && root.innerHTML.trim().length > 0);
 }
 
-export function openModal(html, { center = false, onMount = null } = {}) {
+export function openModal(html, { center = false, onMount = null, skipHistory = false } = {}) {
   const root = document.getElementById('modal-root');
   if (!root) return;
+  const wasOpen = isModalOpen();
   root.innerHTML = `<div class="modal-backdrop ${center ? 'center' : ''}" id="active-modal-backdrop">${html}</div>`;
   const backdrop = document.getElementById('active-modal-backdrop');
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+
+  // 드래그 선택 중 손가락이 바깥으로 나갔을 때 실수로 닫히는 현상 방지
+  let downOnBackdrop = false;
+  backdrop.addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === backdrop; });
+  backdrop.addEventListener('click', (e) => { if (downOnBackdrop && e.target === backdrop) closeModal(); });
   root.querySelectorAll('[data-close-modal]').forEach((btn) => btn.addEventListener('click', closeModal));
+
+  if (!wasOpen && !skipHistory && typeof onModalOpenHook === 'function') onModalOpenHook();
   if (typeof onMount === 'function') onMount(root);
 }
 
