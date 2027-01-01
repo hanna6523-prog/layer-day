@@ -1,21 +1,15 @@
 import {
-  FLOOR_MAP, FLOOR_ORDER, ROOF_PLANTS, ROOF_PLOTS, assetUrl, floorLabel,
-  getCurrentSeason, getPlantStage, makeDefaultRoofPlots, makeDefaultRoom,
-  plantTypeObj, roofPlantObj
+  ROOF_PLANTS, ROOF_PLOTS, assetUrl, getCurrentSeason, getPlantStage,
+  makeDefaultRoofPlots, plantTypeObj, roofPlantObj
 } from './config.js';
 import {
-  clearRoofPlot, displayFloorNum, esc, feedRoofBirds, getUnlockStats,
-  harvestRoofPlot, isFloorEnabled, plantRoofPlot, playDing, saveConfig,
-  store, waterPlant, waterRoofPlot
+  clearRoofPlot, esc, feedRoofBirds, harvestRoofPlot, plantRoofPlot,
+  playDing, saveConfig, store, waterPlant, waterRoofPlot
 } from './store.js';
 
 const STRIP_PLANTS = new Set(['monstera']);
 const plantCropCache = new Map();
 
-// 1층부터 차례대로 보기 좋은 실내 방 순서
-const INDOOR_GALLERY_ORDER = ['1F', '2F', '3F', '4F', '5F', '7F', '8F', '9F', 'B1'];
-
-// 계절별 옥상 정원 추천 작물
 const SEASON_ROOF_REC = {
   spring: new Set(['tulip', 'strawberry']),
   summer: new Set(['sunflower', 'tomato', 'lemon']),
@@ -106,18 +100,6 @@ function ensureFxStyle() {
       background:rgba(125,105,82,0.07); border:1px solid rgba(125,105,82,0.14);
     }
     .coin-exchange-btns { display:flex; gap:6px; flex-wrap:wrap; }
-    .finished-room-stage {
-      position:relative; width:100%; aspect-ratio: 16 / 10;
-      border-radius:16px; overflow:hidden; background:#EFE8DC;
-      border:1px solid rgba(125,105,82,0.18);
-      box-shadow:inset 0 0 0 1px rgba(255,255,255,0.4);
-    }
-    .finished-room-stage img {
-      width:100%; height:100%; object-fit:cover; display:block;
-    }
-    .finished-room-meta {
-      margin-top:10px; display:flex; flex-direction:column; gap:6px;
-    }
     .rec-mini-tag {
       font-size:0.68rem; font-weight:800; color:#4E6E52;
       background:rgba(94,122,97,0.14); padding:1px 5px; border-radius:999px; margin-left:3px;
@@ -146,7 +128,7 @@ function ensureFxStyle() {
 
 export function spawnStageFx(kind, targetPos = null) {
   ensureFxStyle();
-  const stage = document.querySelector('.roof-living-stage') || document.querySelector('.finished-room-stage') || document.querySelector('#appMain');
+  const stage = document.querySelector('.roof-living-stage') || document.querySelector('#appMain');
   if (!stage) return;
   if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
 
@@ -208,7 +190,6 @@ export function spawnStageFx(kind, targetPos = null) {
   setTimeout(() => layer.remove(), 1700);
 }
 
-// 호환용 화분 스프라이트 헬퍼 유지
 function cropPlantStage(img, idx, forceStrip) {
   const nw = img.naturalWidth || 0;
   const nh = img.naturalHeight || 0;
@@ -270,14 +251,6 @@ export function hydratePlantSprites(root = document) {
   });
 }
 
-function getRoom(floorId) {
-  if (!store.decor.rooms[floorId]) {
-    store.decor.rooms[floorId] = makeDefaultRoom(floorId);
-  }
-  return store.decor.rooms[floorId];
-}
-
-// 기존 상점 모달 호출 호환용 → 코인 교환소
 export function openShopModal(ctx, mode, onRerender, toast) {
   const modal = document.getElementById('shopModal');
   const body = document.getElementById('shopBody');
@@ -339,7 +312,8 @@ export function openShopModal(ctx, mode, onRerender, toast) {
   modal.classList.add('open');
 }
 
-function renderLivingRooftopCard(ctx) {
+export function renderDecorView(ctx) {
+  ensureFxStyle();
   const rf = store.decor.rooftop || { water: 0, birdVisits: 0, plots: makeDefaultRoofPlots(), harvested: 0 };
   if (!Array.isArray(rf.plots) || rf.plots.length !== 5) rf.plots = makeDefaultRoofPlots();
   const coins = store.decor.coins || 0;
@@ -429,88 +403,13 @@ function renderLivingRooftopCard(ctx) {
     </section>`;
 }
 
-function renderFinishedRoomGallery(ctx) {
-  const enabledIndoor = INDOOR_GALLERY_ORDER.filter((id) => FLOOR_MAP[id] && isFloorEnabled(id));
-  const fallbackFid = enabledIndoor[0] || '1F';
-  const fid = enabledIndoor.includes(ctx.decorFloor) ? ctx.decorFloor : fallbackFid;
-  ctx.decorFloor = fid;
-
-  const fMeta = FLOOR_MAP[fid] || FLOOR_MAP['1F'];
-  const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
-  const dNum = displayFloorNum(fid);
-  const room = getRoom(fid);
-  const hasAlt = Boolean(fMeta.altRoomImg);
-  const showingAlt = hasAlt && room.bgMode === 'alt';
-  const imgSrc = showingAlt ? fMeta.altRoomImg : (fMeta.roomImg || 'room_1f_lobby.png');
-
-  const floorChips = enabledIndoor.map((id) => {
-    const fl = floorLabel(id, ctx.lang, store.config.devotionOn);
-    return `<button class="chip ${id === fid ? 'active' : ''}" data-decor-floor="${id}" type="button">${displayFloorNum(id)} ${esc(fl.name)}</button>`;
-  }).join('');
-
-  return `
-    <section class="card" style="padding:11px 12px;">
-      <div class="chip-bar" style="margin-bottom:9px;">${floorChips}</div>
-
-      <div class="finished-room-stage">
-        <img src="${assetUrl(imgSrc)}" alt="${esc(lbl.name)}"
-             onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${assetUrl('room_1f_lobby.png')}';}" />
-      </div>
-
-      <div class="finished-room-meta">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <div style="font-size:0.96rem;font-weight:900;">${fMeta.icon} ${dNum} ${esc(lbl.name)}</div>
-          ${hasAlt ? `<button class="btn btn-soft btn-sm" data-toggle-alt-room="${fid}" type="button">${showingAlt ? '📖 공부방 그림' : '💻 서재 그림'}</button>` : ''}
-        </div>
-        <div class="row-sub" style="margin:0;line-height:1.45;">${esc(fMeta.tipKo || lbl.desc)}</div>
-        <button class="btn btn-primary" style="margin-top:4px;" data-go-floor="${fid}" type="button">🚪 ${dNum} ${esc(lbl.name)}으로 들어가기</button>
-      </div>
-    </section>`;
-}
-
-export function renderDecorView(ctx, { isFloorMode = false } = {}) {
-  ensureFxStyle();
-  if (isFloorMode) return renderLivingRooftopCard(ctx);
-
-  const subTab = ctx.homeSubTab === 'rooms' ? 'rooms' : 'roof';
-  const switcherHtml = `
-    <div class="seg" style="margin-bottom:8px;">
-      <button class="seg-btn ${subTab === 'roof' ? 'active' : ''}" data-home-subtab="roof" type="button">🌻 옥상 정원</button>
-      <button class="seg-btn ${subTab === 'rooms' ? 'active' : ''}" data-home-subtab="rooms" type="button">🏠 완성 방 그림</button>
-    </div>`;
-
-  return `${switcherHtml}${subTab === 'rooms' ? renderFinishedRoomGallery(ctx) : renderLivingRooftopCard(ctx)}`;
-}
-
-// 기존 외부 호출 호환 유지
 export function bindDecorSliders() {}
 export function bindRoofDrag() {}
 export function bindDecorDrag() {}
 
 export function handleDecorAction(e, ctx, rerender, toast) {
-  const t = e.target.closest('[data-home-subtab],[data-roof-slot],[data-plant-roof],[data-water-roof-slot],[data-clear-roof-slot],[data-close-roof-picker],[data-exchange-coin],[data-decor-floor],[data-toggle-alt-room],[data-open-shop],[data-water-plant],[data-feed-birds]');
+  const t = e.target.closest('[data-roof-slot],[data-plant-roof],[data-water-roof-slot],[data-clear-roof-slot],[data-close-roof-picker],[data-exchange-coin],[data-open-shop],[data-water-plant],[data-feed-birds]');
   if (!t) return false;
-
-  if (t.dataset.homeSubtab) {
-    ctx.homeSubTab = t.dataset.homeSubtab;
-    rerender();
-    return true;
-  }
-
-  if (t.dataset.decorFloor) {
-    ctx.decorFloor = t.dataset.decorFloor;
-    rerender();
-    return true;
-  }
-
-  if (t.dataset.toggleAltRoom) {
-    const fid = t.dataset.toggleAltRoom;
-    const room = getRoom(fid);
-    room.bgMode = room.bgMode === 'alt' ? 'hero' : 'alt';
-    saveConfig({ immediate: true });
-    rerender();
-    return true;
-  }
 
   if (t.dataset.exchangeCoin) {
     const kind = t.dataset.exchangeCoin;
@@ -570,7 +469,7 @@ export function handleDecorAction(e, ctx, rerender, toast) {
       rerender();
       spawnStageFx('water', pMeta ? { x: pMeta.left, y: 100 - pMeta.bottom } : null);
     } else if (res.reason === 'no_water') {
-      toast('물방울이 부족해요. 아래 [✦15 물방울 +2] 교환이나 건강·마음방 체크로 모아보세요!');
+      toast('물방울이 부족해요. 아래 [✦15 물방울 +2] 교환이나 체크로 모아보세요!');
     } else if (res.reason === 'max') {
       toast('이미 다 자랐어요! 화분을 톡 눌러 수확(+20✦)해 보세요!');
     }
