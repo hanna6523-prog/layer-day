@@ -23,7 +23,7 @@ import {
   countOpenedDays, deleteBook, deleteCustomExpenseCat, deleteExpense,
   deleteNote, deleteStudyCuriosity, deleteStudyPlan, deleteStudyTask,
   displayFloorNum, genId, getDayRec, getLocalDateStr, getYM,
-  hasAffordableShopItem, hasClaimableBox, initAuthListener, isDecorUnlocked,
+  hasClaimableBox, initAuthListener, isDecorUnlocked,
   isFloorEnabled, playDing, provider, rewardHabitAction,
   saveBodyRecoverySignal, saveBook, saveConfig, saveDay, saveGratitudeLine,
   sendStudyToHobby, setStudyCompassField, setStudyFocusTopic, shiftDate,
@@ -47,7 +47,7 @@ const ctx = {
   decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false,
   selectedObjId: '', selectedRoofSlot: null, dragSeedId: 'tulip',
   expandedLists: {}, openZoneGuides: {}, openKidRooms: {},
-  showDecorHelp: false, showPlantPanel: false,
+  showDecorHelp: false, showPlantPanel: false, showAutoSteps: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
   lobbyHubOpen: true, lobbyTowerOpen: false, showTodoTime: false,
   pickedMicro: null, mealRecId: '', choreCat: 'floor', rolledHobby: '',
@@ -140,7 +140,7 @@ function updateHeaderAndNav() {
     const dNum = displayFloorNum(activeFid);
     ind.innerHTML = `
       <div class="floor-badge">
-        <span class="floor-num">꾸미기</span>
+        <span class="floor-num">우리 집</span>
         <img src="${assetUrl(f.badge)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
         <span style="display:none;font-size:1.55rem;">${f.icon}</span>
         <span>${dNum} ${lbl.name}</span>
@@ -148,11 +148,20 @@ function updateHeaderAndNav() {
       <div style="display:flex;gap:5px;align-items:center;">
         ${activeFid !== '1F' ? `<button class="btn btn-soft btn-sm" id="indBackRoomBtn" type="button">← ${dNum}로</button>` : ''}
         <button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>
-        <button class="btn ${ctx.showDecorHelp ? 'btn-primary' : 'btn-soft'} help-big-btn" id="indHelpBtn" type="button" title="꾸미기 도움말">? 도움말</button>
       </div>`;
     document.getElementById('indBackRoomBtn')?.addEventListener('click', () => goFloor(activeFid));
     document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
-    document.getElementById('indHelpBtn')?.addEventListener('click', () => { ctx.showDecorHelp = !ctx.showDecorHelp; render(); });
+  }
+
+  // 하단 '꾸미기' 라벨을 '우리 집'으로 자연스럽게 표시
+  const decorBtn = document.querySelector('.bnav-btn[data-bnav="decor"]');
+  if (decorBtn) {
+    decorBtn.childNodes.forEach((n) => {
+      if (n.nodeType === 3 && n.textContent.trim() === '꾸미기') n.textContent = '우리 집';
+    });
+    decorBtn.querySelectorAll('span').forEach((sp) => {
+      if (sp.textContent.trim() === '꾸미기') sp.textContent = '우리 집';
+    });
   }
 
   document.querySelectorAll('.bnav-btn').forEach((b) => {
@@ -167,7 +176,7 @@ function updateHeaderAndNav() {
   const dotMail = document.getElementById('dotMail');
   const unreadMail = hasUnreadMail(ctx.date);
   if (dotLobby) dotLobby.style.display = hasClaimableBox(ctx.date) ? 'block' : 'none';
-  if (dotDecor) dotDecor.style.display = (isDecorUnlocked() && (hasAffordableShopItem() || (d.waterDrops || 0) > 0 || (d.seeds || 0) > 0)) ? 'block' : 'none';
+  if (dotDecor) dotDecor.style.display = 'none';
   if (dotMail) {
     dotMail.style.display = unreadMail ? 'inline-flex' : 'none';
     dotMail.textContent = 'N';
@@ -595,12 +604,12 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.quickDecor) {
     e.stopPropagation();
     if (!isDecorUnlocked()) {
-      toast('불 켜진 날 2일이 되면 방 꾸미기와 옥상 텃밭이 열려요! (설정에서 바로 열 수도 있어요)');
+      toast('불 켜진 날 2일이 되면 우리 집 방 보기와 옥상 정원이 열려요! (설정에서 바로 열 수도 있어요)');
       return;
     }
     if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
     ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor === 'RF' ? '2F' : t.dataset.quickDecor;
-    ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false;
+    ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false; ctx.showAutoSteps = false;
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -714,14 +723,14 @@ document.querySelectorAll('.bnav-btn').forEach((btn) => btn.addEventListener('cl
   else if (k === 'elevator') renderElevatorModal(ctx, goFloor, render, toast);
   else if (k === 'decor') {
     if (!isDecorUnlocked()) {
-      toast('불 켜진 날 2일이 되면 방 꾸미기와 옥상 텃밭이 열려요! (설정에서 바로 열 수도 있어요)');
+      toast('불 켜진 날 2일이 되면 우리 집 방 보기와 옥상 정원이 열려요! (설정에서 바로 열 수도 있어요)');
       return;
     }
     if (ctx.view === 'floor') {
       ctx.prevFloor = ctx.floor;
       ctx.decorFloor = (ctx.floor !== 'RF' && isFloorEnabled(ctx.floor)) ? ctx.floor : '2F';
     }
-    ctx.view = 'decor'; ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false;
+    ctx.view = 'decor'; ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false; ctx.showAutoSteps = false;
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   else if (k === 'report') openReportModal(7, render);
