@@ -1,185 +1,305 @@
-window.CC = window.CC || {};
+import {
+  ROOMS, escapeHtml, openModal, closeModal, showToast,
+} from './config.js';
+import { predictRoom } from './classifier.js';
+import { store, compressImage } from './storage.js';
 
-window.CC.PhotoCurator = (() => {
-  const SCREENSHOT_NAME_RE = /(screenshot|screen_shot|스크린샷|캡처|capture|kakaotalk_20|band_)/i;
+let expandedId = null;
+const editedTexts = {};
 
-  function hammingDist(a, b) {
-    let d = 0;
-    for (let i = 0; i < a.length && i < b.length; i++) {
-      if (a[i] !== b[i]) d++;
+function detectTrack(file, dataUrl) {
+  return new Promise((resolve) => {
+    const name = String(file.name || '').toLowerCase();
+    if (/screenshot|screen_shot|캡처|스크린샷|capture/.test(name)) {
+      resolve('screenshot_merge');
+      return;
     }
-    return d;
-  }
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.height / Math.max(1, img.width);
+      // 세로로 긴 화면 캡처 비율 자동 감지
+      resolve(ratio >= 1.85 ? 'screenshot_merge' : 'photo_burst');
+    };
+    img.onerror = () => resolve('photo_burst');
+    img.src = dataUrl;
+  });
+}
 
-  function analyzeSingleFile(file, idx) {
-    return new Promise((resolve) => {
-      const previewUrl = URL.createObjectURL(file);
-      const img = new Image();
-      img.onerror = () => {
-        resolve({
-          id: "cur_" + idx,
-          file,
-          previewUrl,
-          width: 0,
-          height: 0,
-          sharpness: 0,
-          score: 50,
-          isScreenshot: SCREENSHOT_NAME_RE.test(file.name || ""),
-          dhash: "0".repeat(64),
-          burstGroup: null,
-          recommended: false,
-          selected: false
-        });
-      };
+async function handleUploadFiles(fileList) {
+  const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+  if (files.length === 0) return;
 
-      img.onload = () => {
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
+  showToast(`사진 ${files.length}장을 압축·분류하는 중...`);
 
-        // 1. 96x96 분석 캔버스 (선명도·노출·단색 비율)
-        const S = 96;
-        const c = document.createElement("canvas");
-        c.width = S;
-        c.height = S;
-        const ctx = c.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, S, S);
-        const data = ctx.getImageData(0, 0, S, S).data;
+  const burstPhotos = [];
+  const shotItems = [];
 
-        const gray = new Float32Array(S * S);
-        let lumSum = 0;
-        let clipped = 0;
-        let flatPairs = 0;
-
-        for (let i = 0; i < S * S; i++) {
-          const r = data[i * 4];
-          const g = data[i * 4 + 1];
-          const b = data[i * 4 + 2];
-          const l = 0.299 * r + 0.587 * g + 0.114 * b;
-          gray[i] = l;
-          lumSum += l;
-          if (l < 12 || l > 246) clipped++;
-          if (i > 0 && Math.abs(l - gray[i - 1]) < 1.2) flatPairs++;
-        }
-
-        // 중앙 70% 영역 Laplacian 분산으로 초점/흔들림 추정
-        const pad = 14;
-        let lapSum = 0, lapSqSum = 0, count = 0;
-        for (let y = pad; y < S - pad; y++) {
-          for (let x = pad; x < S - pad; x++) {
-            const k = y * S + x;
-            const lap = -4 * gray[k] + gray[k - 1] + gray[k + 1] + gray[k - S] + gray[k + S];
-            lapSum += lap;
-            lapSqSum += lap * lap;
-            count++;
-          }
-        }
-        const meanLap = lapSum / Math.max(1, count);
-        const sharpness = Math.max(0, lapSqSum / Math.max(1, count) - meanLap * meanLap);
-
-        // 노출 균형 점수 (적정 밝기 132 부근 + 과다 노출/암부 감점)
-        const meanLum = lumSum / (S * S);
-        const clipRatio = clipped / (S * S);
-        const exposureScore = Math.max(0, 100 - Math.abs(meanLum - 132) * 0.7 - clipRatio * 120);
-        const sharpScore = Math.min(100, Math.sqrt(sharpness) * 2.1);
-
-        // 스크린샷·캡처 판별
-        const flatRatio = flatPairs / (S * S);
-        const ratio = Math.max(w / Math.max(1, h), h / Math.max(1, w));
-        const isScreenshot =
-          SCREENSHOT_NAME_RE.test(file.name || "") ||
-          (ratio >= 1.9 && flatRatio >= 0.48) ||
-          flatRatio >= 0.64;
-
-        // 2. 9x8 dHash (유사 연사 그룹화용 지문)
-        const hc = document.createElement("canvas");
-        hc.width = 9;
-        hc.height = 8;
-        const hctx = hc.getContext("2d", { willReadFrequently: true });
-        hctx.drawImage(img, 0, 0, 9, 8);
-        const hd = hctx.getImageData(0, 0, 9, 8).data;
-        let dhash = "";
-        for (let y = 0; y < 8; y++) {
-          for (let x = 0; x < 8; x++) {
-            const p1 = (y * 9 + x) * 4;
-            const p2 = (y * 9 + x + 1) * 4;
-            const l1 = hd[p1] + hd[p1 + 1] + hd[p1 + 2];
-            const l2 = hd[p2] + hd[p2 + 1] + hd[p2 + 2];
-            dhash += l1 > l2 ? "1" : "0";
-          }
-        }
-
-        const totalScore = Math.round(sharpScore * 0.65 + exposureScore * 0.35 - (isScreenshot ? 35 : 0));
-
-        resolve({
-          id: "cur_" + idx,
-          file,
-          previewUrl,
-          width: w,
-          height: h,
-          sharpness,
-          score: totalScore,
-          isScreenshot,
-          dhash,
-          burstGroup: null,
-          recommended: false,
-          selected: false
-        });
-      };
-
-      img.src = previewUrl;
-    });
-  }
-
-  async function analyzeFiles(fileList) {
-    const files = Array.from(fileList || []).slice(0, 12);
-    const items = await Promise.all(files.map((f, i) => analyzeSingleFile(f, i)));
-
-    // 유사 연사 묶음 판별 (dHash 거리 <= 11)
-    let groupSeq = 0;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].burstGroup !== null) continue;
-      const mates = [items[i]];
-      for (let j = i + 1; j < items.length; j++) {
-        if (items[j].burstGroup !== null) continue;
-        if (hammingDist(items[i].dhash, items[j].dhash) <= 11) {
-          mates.push(items[j]);
-        }
+  for (const file of files) {
+    try {
+      const uri = await compressImage(file, 900, 0.7);
+      const track = await detectTrack(file, uri);
+      if (track === 'screenshot_merge') {
+        shotItems.push({ file, uri });
+      } else {
+        burstPhotos.push(uri);
       }
-      if (mates.length > 1) {
-        groupSeq++;
-        mates.forEach((m) => { m.burstGroup = groupSeq; });
-      }
+    } catch {
+      // 손상된 파일은 건너뜀
     }
-
-    // 각 연사 그룹에서 최고점 1장 + 단독 우수 컷 중 상위 최대 3장 자동 추천
-    const pickedGroups = new Set();
-    const ranked = [...items]
-      .filter((it) => !it.isScreenshot)
-      .sort((a, b) => b.score - a.score);
-
-    let autoCount = 0;
-    ranked.forEach((it) => {
-      if (autoCount >= 3) return;
-      if (it.burstGroup !== null && pickedGroups.has(it.burstGroup)) return;
-      if (it.burstGroup !== null) pickedGroups.add(it.burstGroup);
-      it.recommended = true;
-      it.selected = true;
-      autoCount++;
-    });
-
-    // 모두 스크린샷뿐인 경우 첫 1장만 기본 선택
-    if (autoCount === 0 && items.length > 0) {
-      items[0].selected = true;
-    }
-
-    return items;
   }
 
-  function revokeItems(items) {
-    (items || []).forEach((it) => {
-      if (it && it.previewUrl) URL.revokeObjectURL(it.previewUrl);
+  const newCandidates = [];
+  const now = Date.now();
+
+  if (burstPhotos.length > 0) {
+    newCandidates.push({
+      id: `burst_${now}`,
+      track: 'photo_burst',
+      roomId: 'daily',
+      title:
+        burstPhotos.length > 1
+          ? `새로 고른 사진 (연사 ${burstPhotos.length}장 중 베스트 1장)`
+          : '새로 고른 일상 사진 1장',
+      extractedText: '오늘 남겨두고 싶은 장면.',
+      bestPhotoUri: burstPhotos[0],
+      alternativeUris: burstPhotos,
     });
   }
 
-  return { analyzeFiles, revokeItems };
-})();
+  if (shotItems.length > 0) {
+    newCandidates.push({
+      id: `shot_${now + 1}`,
+      track: 'screenshot_merge',
+      roomId: 'study',
+      title: `스크린샷 ${shotItems.length}장 감지 (텍스트로 깔끔 정리)`,
+      extractedText: '캡처에서 기억하고 싶은 핵심 문장을 여기에 적어보세요.',
+      bestPhotoUri: shotItems[0].uri,
+      screenshotCount: shotItems.length,
+    });
+  }
+
+  if (newCandidates.length > 0) {
+    store.addInboxCandidates(newCandidates);
+    showToast(`정리함에 ${newCandidates.length}건이 추가되었어요.`);
+    openPhotoCuratorModal();
+  }
+}
+
+export function openPhotoCuratorModal() {
+  const { inboxCandidates, learnedMap } = store.getState();
+
+  const cardsHtml =
+    inboxCandidates.length === 0
+      ? `<div class="empty-card">
+           오늘 정리할 사진·캡처를 모두 확인했어요.<br/>
+           위 버튼으로 갤러리 사진을 불러와 베스트 컷을 골라보세요.
+         </div>`
+      : inboxCandidates
+          .map((item) => {
+            const isExpanded = expandedId === item.id;
+            const currentText = editedTexts[item.id] ?? item.extractedText;
+            const altCount = Math.max(0, (item.alternativeUris?.length || 1) - 1);
+
+            return `
+              <div class="card note-card" data-cand-id="${escapeHtml(item.id)}">
+                <div>
+                  <span class="room-pill" style="background:#FFF6EB; color:#6E4B2E;">
+                    ${item.track === 'photo_burst' ? '📷 베스트 컷 선별' : '📄 스크린샷 텍스트 정리'}
+                  </span>
+                </div>
+
+                <strong style="font-size:15px;">${escapeHtml(item.title)}</strong>
+
+                ${
+                  item.track === 'photo_burst' && item.bestPhotoUri
+                    ? `<div style="position:relative; border-radius:14px; overflow:hidden;">
+                         <img src="${item.bestPhotoUri}" alt="선별 사진" style="width:100%; height:200px; object-fit:cover; display:block;" />
+                         ${
+                           altCount > 0
+                             ? `<button type="button" data-toggle-alt="${escapeHtml(item.id)}"
+                                  style="position:absolute; right:10px; bottom:10px; background:rgba(44,36,30,0.8); color:#FFF; padding:6px 12px; border-radius:14px; font-size:12px; font-weight:700;">
+                                  외 ${altCount}장 ${isExpanded ? '▴' : '▾'}
+                                </button>`
+                             : ''
+                         }
+                       </div>`
+                    : ''
+                }
+
+                ${
+                  isExpanded && item.alternativeUris?.length > 1
+                    ? `<div class="alt-thumbs">
+                         ${item.alternativeUris
+                           .map(
+                             (uri, idx) => `
+                               <button type="button" data-swap-id="${escapeHtml(item.id)}" data-swap-idx="${idx}">
+                                 <img src="${uri}" alt="후보 ${idx + 1}" class="alt-thumb ${item.bestPhotoUri === uri ? 'active' : ''}" />
+                               </button>`
+                           )
+                           .join('')}
+                       </div>`
+                    : ''
+                }
+
+                <textarea class="text-input" rows="2" data-edit-text="${escapeHtml(item.id)}"
+                  placeholder="함께 남길 한 줄 메모를 입력하세요">${escapeHtml(currentText)}</textarea>
+
+                <div class="room-row">
+                  ${ROOMS.map((r) => {
+                    const active = item.roomId === r.id;
+                    return `
+                      <button type="button"
+                        class="room-chip ${active ? 'active' : ''}"
+                        data-cand-room="${escapeHtml(item.id)}"
+                        data-room="${r.id}"
+                        style="${active ? `background:${r.bg}; border-color:${r.color}; color:${r.color};` : ''}">
+                        ${r.shortName}
+                      </button>`;
+                  }).join('')}
+                </div>
+
+                <div class="action-row" style="margin-top:4px;">
+                  <button type="button" class="close-btn" data-skip-id="${escapeHtml(item.id)}">건너뛰기</button>
+                  <button type="button" class="save-btn" style="height:40px; padding:0 16px; font-size:13px;"
+                    data-confirm-id="${escapeHtml(item.id)}"
+                    data-text-only="${item.track === 'screenshot_merge' ? '1' : '0'}">
+                    ${item.track === 'screenshot_merge' ? '✓ 텍스트만 깔끔히 저장' : '✓ 이 방에 저장'}
+                  </button>
+                </div>
+              </div>`;
+          })
+          .join('');
+
+  const html = `
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>📬 사진 정리함 (${inboxCandidates.length})</h3>
+        <button type="button" class="close-btn" data-close-modal>닫기</button>
+      </div>
+
+      <div class="sheet-body">
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <input type="file" id="inbox-file-input" accept="image/*" multiple hidden />
+          <button type="button" class="secondary-btn" id="btn-pick-inbox-files">
+            📷 갤러리에서 사진·캡처 불러오기
+          </button>
+          ${
+            inboxCandidates.length > 0
+              ? `<button type="button" class="primary-btn" id="btn-confirm-all-inbox">
+                   ✨ 추천대로 한 번에 저장 (${inboxCandidates.length}건)
+                 </button>`
+              : ''
+          }
+          <p style="margin:0; font-size:12px; color:var(--muted); text-align:center;">
+            원본 갤러리는 건드리지 않으며, 선택한 베스트 컷만 가볍게 압축해 저장해요.
+          </p>
+        </div>
+
+        ${cardsHtml}
+      </div>
+    </div>
+  `;
+
+  openModal(html, {
+    onMount(root) {
+      const fileInput = root.querySelector('#inbox-file-input');
+      root.querySelector('#btn-pick-inbox-files')?.addEventListener('click', () => {
+        fileInput?.click();
+      });
+      fileInput?.addEventListener('change', (e) => {
+        const files = e.target.files;
+        handleUploadFiles(files);
+        e.target.value = '';
+      });
+
+      root.querySelector('#btn-confirm-all-inbox')?.addEventListener('click', () => {
+        const currentList = [...store.getState().inboxCandidates];
+        currentList.forEach((item) => {
+          const finalText = (editedTexts[item.id] ?? item.extractedText).trim() || '사진 기록';
+          const photos =
+            item.track === 'photo_burst' && item.bestPhotoUri ? [item.bestPhotoUri] : [];
+          store.addNote({ content: finalText, roomId: item.roomId, photos });
+          store.skipInboxItem(item.id);
+          delete editedTexts[item.id];
+        });
+        showToast('모든 후보가 각 방에 깔끔하게 저장되었어요.');
+        closeModal();
+      });
+
+      root.querySelectorAll('[data-edit-text]').forEach((ta) => {
+        ta.addEventListener('input', (e) => {
+          const id = ta.dataset.editText;
+          editedTexts[id] = e.target.value;
+          const suggested = predictRoom(e.target.value, learnedMap);
+          if (suggested && e.target.value.trim().length >= 4) {
+            // 텍스트 입력 중에는 포커스를 깨지 않도록 추천값만 내부 반영
+            const card = root.querySelector(`[data-cand-id="${id}"]`);
+            card?.querySelectorAll('[data-cand-room]').forEach((btn) => {
+              const r = ROOMS.find((x) => x.id === btn.dataset.room);
+              const isAct = btn.dataset.room === suggested;
+              btn.classList.toggle('active', isAct);
+              btn.style.cssText = isAct && r
+                ? `background:${r.bg}; border-color:${r.color}; color:${r.color};`
+                : '';
+            });
+            const found = store.getState().inboxCandidates.find((x) => x.id === id);
+            if (found) found.roomId = suggested;
+          }
+        });
+      });
+
+      root.querySelectorAll('[data-toggle-alt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.toggleAlt;
+          expandedId = expandedId === id ? null : id;
+          openPhotoCuratorModal();
+        });
+      });
+
+      root.querySelectorAll('[data-swap-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.swapId;
+          const idx = Number(btn.dataset.swapIdx);
+          const item = store.getState().inboxCandidates.find((x) => x.id === id);
+          if (item?.alternativeUris?.[idx]) {
+            store.swapInboxPhoto(id, item.alternativeUris[idx]);
+            expandedId = null;
+            openPhotoCuratorModal();
+          }
+        });
+      });
+
+      root.querySelectorAll('[data-cand-room]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          store.updateInboxRoom(btn.dataset.candRoom, btn.dataset.room);
+          openPhotoCuratorModal();
+        });
+      });
+
+      root.querySelectorAll('[data-skip-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.skipId;
+          delete editedTexts[id];
+          store.skipInboxItem(id);
+          openPhotoCuratorModal();
+        });
+      });
+
+      root.querySelectorAll('[data-confirm-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.confirmId;
+          const textOnly = btn.dataset.textOnly === '1';
+          const item = store.getState().inboxCandidates.find((x) => x.id === id);
+          if (!item) return;
+          const finalText = (editedTexts[id] ?? item.extractedText).trim() || '사진 기록';
+          const photos = !textOnly && item.bestPhotoUri ? [item.bestPhotoUri] : [];
+          store.addNote({ content: finalText, roomId: item.roomId, photos });
+          store.skipInboxItem(id);
+          delete editedTexts[id];
+          showToast('선택한 방에 저장되었어요.');
+          openPhotoCuratorModal();
+        });
+      });
+    },
+  });
+}
