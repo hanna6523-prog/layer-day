@@ -1,6 +1,6 @@
 {
-  "name": "층층기록",
-  "short_name": "층층기록",
+  "name": "층층노트",
+  "short_name": "층층노트",
   "description": "막 던져도 층층이 쌓이는 나의 기록집",
   "start_url": "./index.html",
   "display": "standalone",
