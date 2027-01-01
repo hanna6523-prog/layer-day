@@ -1,4 +1,4 @@
-const CACHE_NAME = 'layer-day-v39';
+const CACHE_NAME = 'layer-day-v39-2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isDocOrCode) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
