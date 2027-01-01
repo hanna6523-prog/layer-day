@@ -1,74 +1,43 @@
 <!DOCTYPE html>
-<html lang="ko" data-font="batang" data-size="md" data-theme="paper" data-bgart="on">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#F7F3EB" />
+  <meta name="theme-color" content="#FBF9F5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>층층노트</title>
-  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Layer-Day" />
+  <title>Layer-Day · 층층</title>
+  <link rel="icon" href="./assets/images/icon.png" />
+  <link rel="apple-touch-icon" href="./assets/images/icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=42.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
-  <div id="app" class="app-shell">
-    <header class="app-header">
-      <div class="brand-wrap">
-        <h1 class="brand-title">층층노트</h1>
-        <span id="header-piece-badge" class="piece-badge">기록 0</span>
-      </div>
-      <div class="header-actions">
-        <button id="btn-style" class="icon-btn style-aa-btn" type="button" aria-label="글꼴 및 화면 설정">Aa</button>
-        <button id="btn-search" class="icon-btn" type="button" aria-label="검색">🔍</button>
-        <button id="btn-mailbox" class="icon-btn" type="button" aria-label="우편함">
-          <img id="img-mailbox" src="assets/items/mailbox_closed.png" alt="우편함" />
-          <span id="mailbox-dot" class="unread-dot hidden"></span>
-        </button>
-        <button id="btn-settings" class="icon-btn" type="button" aria-label="설정">
-          <img src="assets/items/nav_settings.png" alt="설정" />
-        </button>
-      </div>
-    </header>
+<body data-font="gothic">
+  <div id="app-shell">
+    <main id="app-viewport"></main>
 
-    <main class="app-main">
-      <section id="view-memo" class="tab-view view-memo active" aria-label="기록"></section>
-      <section id="view-shelf" class="tab-view view-shelf" aria-label="책장"></section>
-      <section id="view-drawer" class="tab-view view-drawer" aria-label="정리"></section>
-    </main>
-
-    <nav class="bottom-nav" aria-label="하단 메뉴">
-      <button class="nav-btn active" data-tab="memo" type="button">
-        <span class="nav-ico">✏️</span>
-        <span class="nav-label">기록</span>
+    <nav id="tab-bar" aria-label="메인 탭">
+      <button class="tab-btn active" data-tab="memo" type="button">
+        <span class="tab-icon">✏️</span>
+        <span class="tab-label">로비</span>
       </button>
-      <button class="nav-btn" data-tab="shelf" type="button">
-        <span class="nav-ico">📖</span>
-        <span class="nav-label">책장</span>
-        <span id="shelf-dot" class="nav-dot hidden"></span>
+      <button class="tab-btn" data-tab="house" type="button">
+        <span class="tab-icon">🏠</span>
+        <span class="tab-label">우리 집</span>
       </button>
-      <button class="nav-btn" data-tab="drawer" type="button">
-        <span class="nav-ico">📅</span>
-        <span class="nav-label">정리</span>
+      <button class="tab-btn" data-tab="observatory" type="button">
+        <span class="tab-icon">🔭</span>
+        <span class="tab-label">전망대</span>
       </button>
     </nav>
   </div>
 
-  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div id="modal-content" class="modal-card"></div>
-  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
 
-  <div id="toast-root" class="toast-root" aria-live="polite"></div>
-
-  <script src="js/config.js?v=42.0"></script>
-  <script src="js/hangul.js?v=42.0"></script>
-  <script src="js/storage.js?v=42.0"></script>
-  <script src="js/classifier.js?v=42.0"></script>
-  <script src="js/photoCurator.js?v=42.0"></script>
-  <script src="js/tabMemo.js?v=42.0"></script>
-  <script src="js/tabShelf.js?v=42.0"></script>
-  <script src="js/tabDrawer.js?v=42.0"></script>
-  <script src="js/app.js?v=42.0"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>
