@@ -1,16 +1,25 @@
 import {
-  ROOMS, ASSETS, ENTRY_TYPES, DEFAULT_HABITS, ICONS, getIcon,
-  getRoomText, t, escapeHtml, formatDate, openModal, closeModal, showToast,
+  ROOMS, ASSETS, ENTRY_TYPES, DEFAULT_HABITS, ICONS, renderMascot, getIcon,
+  getRoomText, t, escapeHtml, openModal, showToast,
 } from './config.js';
 import { parseSmartInput } from './classifier.js';
 import { matchHangul } from './hangul.js';
-import { store, compressImage } from './storage.js';
+import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js';
 import { openPhotoCuratorModal } from './photoCurator.js';
+import { renderNoteCard, bindNoteCardActions, openEditNoteModal } from './noteUi.js';
 
 const draft = {
-  text: '', roomId: 'daily', manualPicked: false, manualDrawerOpen: false,
-  allowMultiSplit: true, photos: [], habitBarOpen: false, selectedHabit: '',
+  text: draftStorage.load(),
+  roomId: 'daily',
+  manualPicked: false,
+  manualDrawerOpen: false,
+  allowMultiSplit: true,
+  photoIds: [],
+  habitBarOpen: false,
+  selectedHabit: '',
 };
+
+let pendingResetTextarea = null;
 
 function getTodayNotes(notes) {
   const start = new Date(); start.setHours(0, 0, 0, 0);
@@ -24,96 +33,13 @@ function getMoodKey() {
   return 'moodEvening';
 }
 
-function renderCardHtml(item, lang) {
-  const rt = getRoomText(item.roomId, lang);
-  const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
-  const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
-  const body = item.entryType === 'todo'
-    ? `<button type="button" class="todo-row" data-toggle-todo="${escapeHtml(item.id)}">
-         <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
-         <span class="note-body todo-text ${item.isDone ? 'done' : ''}">${escapeHtml(item.content)}</span>
-       </button>`
-    : `<div class="note-body ${item.entryType === 'quote' ? 'is-quote' : ''}">${item.entryType === 'quote' ? `"${escapeHtml(item.content.replace(/^["']|["']$/g, ''))}"` : escapeHtml(item.content)}</div>`;
-
-  return `
-    <article class="card note-card ${cls}">
-      <div class="note-top">
-        <div class="pill-group">
-          <span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(rt.full)}</span>
-          ${item.entryType !== 'note' ? `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)} ${escapeHtml(et[lang] || et.ko)}${item.scheduledText ? ` · ${escapeHtml(item.scheduledText)}` : ''}</span>` : ''}
-        </div>
-        <span class="note-date">${formatDate(item.createdAt, lang)}</span>
-      </div>
-      ${item.photos?.[0] ? `<img src="${item.photos[0]}" class="note-photo" alt="기록 사진" />` : ''}
-      ${body}
-      <div class="note-footer">
-        <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel || '')}</span>
-        <div class="note-actions">
-          <button type="button" class="act-chip ${item.isPinned ? 'on' : ''}" data-pin="${escapeHtml(item.id)}">${getIcon('pin')} ${escapeHtml(item.isPinned ? t('actUnpin', lang) : t('actPin', lang))}</button>
-          <button type="button" class="act-chip ${item.isHighlight ? 'star-on' : ''}" data-star="${escapeHtml(item.id)}">${getIcon('highlight')} ${escapeHtml(item.isHighlight ? t('actStarOn', lang) : t('actStar', lang))}</button>
-          <button type="button" class="act-chip" data-edit="${escapeHtml(item.id)}">${getIcon('edit')} ${escapeHtml(t('actEdit', lang))}</button>
-          <button type="button" class="act-chip del" data-del="${escapeHtml(item.id)}">${getIcon('trash')}</button>
-        </div>
-      </div>
-    </article>`;
-}
-
-function openEditModal(note, onAfterSave) {
-  const { lang } = store.getState();
-  openModal(
-    `<div class="sheet">
-      <div class="sheet-head">
-        <h3>${getIcon('edit')} ${escapeHtml(t('editTitle', lang))}</h3>
-        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
-      </div>
-      <div class="sheet-body">
-        <textarea id="edit-note-content" class="text-input" rows="5" style="line-height:1.68;">${escapeHtml(note.content)}</textarea>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <select id="edit-note-room" class="text-input">
-            ${ROOMS.map((r) => `<option value="${r.id}" ${note.roomId === r.id ? 'selected' : ''}>${escapeHtml(getRoomText(r.id, lang).full)}</option>`).join('')}
-          </select>
-          <select id="edit-note-type" class="text-input">
-            ${Object.entries(ENTRY_TYPES).map(([k, v]) => `<option value="${k}" ${note.entryType === k ? 'selected' : ''}>${escapeHtml(v[lang] || v.ko)}</option>`).join('')}
-          </select>
-        </div>
-        <input type="text" id="edit-note-schedule" class="text-input" value="${escapeHtml(note.scheduledText || '')}" placeholder="${lang === 'en' ? 'Schedule time (optional, e.g. Fri 3pm)' : '일정 날짜·시간 (선택, 예: 내일 오후 3시)'}" />
-        <button type="button" class="primary-btn" id="btn-save-edit">${escapeHtml(t('saveSimple', lang))}</button>
-      </div>
-    </div>`,
-    {
-      onMount(root) {
-        root.querySelector('#btn-save-edit')?.addEventListener('click', () => {
-          const content = root.querySelector('#edit-note-content')?.value.trim();
-          if (!content) { showToast(t('emptyInput', lang)); return; }
-          const roomId = root.querySelector('#edit-note-room')?.value || note.roomId;
-          const entryType = root.querySelector('#edit-note-type')?.value || 'note';
-          const scheduledText = root.querySelector('#edit-note-schedule')?.value.trim() || '';
-          store.updateNote(note.id, { content, roomId, entryType, scheduledText });
-          showToast(t('editSaved', lang), { iconKey: 'lamp' });
-          if (typeof onAfterSave === 'function') onAfterSave(); else closeModal();
-        });
-      },
-    }
-  );
-}
-
-function bindCardActions(scopeEl, refreshFn, lang) {
-  scopeEl.querySelectorAll('[data-toggle-todo]').forEach((b) => b.addEventListener('click', () => { store.toggleTodo(b.dataset.toggleTodo); refreshFn(); }));
-  scopeEl.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', () => { store.togglePin(b.dataset.pin); refreshFn(); }));
-  scopeEl.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', () => { store.toggleHighlight(b.dataset.star); refreshFn(); }));
-  scopeEl.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
-    const target = store.getState().notes.find((n) => n.id === b.dataset.edit);
-    if (target) openEditModal(target, refreshFn);
-  }));
-  scopeEl.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
-    if (window.confirm(t('deleteConfirm', lang))) { store.deleteNote(b.dataset.del); refreshFn(); }
-  }));
-}
-
 function openTodaySheet() {
   const { notes, lang } = store.getState();
   const todayNotes = getTodayNotes(notes);
-  const plans = [...notes.filter((n) => n.entryType === 'schedule').slice(0, 6), ...notes.filter((n) => n.entryType === 'todo' && !n.isDone).slice(0, 8)];
+  const plans = [
+    ...notes.filter((n) => n.entryType === 'schedule' && !n.isDone).slice(0, 6),
+    ...notes.filter((n) => n.entryType === 'todo' && !n.isDone).slice(0, 8),
+  ];
   const todayOnly = todayNotes.filter((n) => !plans.some((p) => p.id === n.id));
 
   openModal(
@@ -123,30 +49,34 @@ function openTodaySheet() {
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body" id="today-sheet-body">
-        ${plans.length ? `<div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); display:flex; align-items:center; gap:6px;">${getIcon('schedule')} ${escapeHtml(t('upcomingSection', lang))}</div>${plans.map((n) => renderCardHtml(n, lang)).join('')}<div class="divider"></div>` : ''}
-        ${!todayOnly.length && !plans.length ? `<div class="empty-card">${escapeHtml(t('todayEmpty', lang)).replace(/\n/g, '<br/>')}</div>` : todayOnly.map((n) => renderCardHtml(n, lang)).join('')}
+        ${plans.length ? `<div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); display:flex; align-items:center; gap:6px;">${getIcon('schedule')} ${escapeHtml(t('upcomingSection', lang))}</div>${plans.map((n) => renderNoteCard(n, lang)).join('')}<div class="divider"></div>` : ''}
+        ${!todayOnly.length && !plans.length ? `<div class="empty-card">${renderMascot('lobby')}${escapeHtml(t('todayEmpty', lang)).replace(/\n/g, '<br/>')}</div>` : todayOnly.map((n) => renderNoteCard(n, lang)).join('')}
       </div>
     </div>`,
-    { onMount(root) { bindCardActions(root, openTodaySheet, lang); } }
+    { onMount(root) { bindNoteCardActions(root.querySelector('#today-sheet-body'), openTodaySheet, lang); } }
   );
 }
 
 function openGoalSheet() {
   const { goals, notes, lang } = store.getState();
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
   const goalsHtml = !goals.length
     ? `<div class="empty-card">${escapeHtml(t('goalEmpty', lang))}</div>`
     : goals.map((g) => {
         const rt = getRoomText(g.roomId, lang);
-        const current = notes.filter((n) => n.roomId === g.roomId).length;
-        const pct = Math.min(100, Math.round((current / Math.max(1, g.targetPerMonth)) * 100));
+        const monthlyCount = notes.filter((n) => n.roomId === g.roomId && n.createdAt >= monthStart).length;
+        const pct = Math.min(100, Math.round((monthlyCount / Math.max(1, g.targetPerMonth)) * 100));
+        const goalTitle = lang === 'en' && g.titleEn ? g.titleEn : g.title;
         return `
           <div class="card">
             <div class="note-top" style="margin-bottom:6px;">
               <span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(t('goalLinked', lang, { room: rt.full }))}</span>
               <button type="button" class="close-btn" style="font-size:var(--fs-xs);" data-del-goal="${escapeHtml(g.id)}">${escapeHtml(t('delete', lang))}</button>
             </div>
-            <strong style="font-size:var(--fs-body);">${escapeHtml(g.title)}</strong>
-            <div style="font-size:var(--fs-xs); color:var(--muted); margin-top:4px;">${escapeHtml(t('goalProgress', lang, { c: current, m: g.targetPerMonth, p: pct }))}</div>
+            <strong style="font-size:var(--fs-body);">${escapeHtml(goalTitle)}</strong>
+            <div style="font-size:var(--fs-xs); color:var(--muted); margin-top:4px;">${escapeHtml(t('goalProgress', lang, { c: monthlyCount, m: g.targetPerMonth, p: pct }))}</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${rt.color};"></div></div>
           </div>`;
       }).join('');
@@ -159,7 +89,7 @@ function openGoalSheet() {
       </div>
       <div class="sheet-body">
         ${goalsHtml}
-        <div class="card" style="display:flex; flex-direction:column; gap:10px; background:#FAF7F2;">
+        <div class="card" style="display:flex; flex-direction:column; gap:10px; background:#FAF5EE;">
           <strong style="font-size:var(--fs-sm);">${escapeHtml(t('goalAddTitle', lang))}</strong>
           <input type="text" id="new-goal-title" class="text-input" placeholder="${escapeHtml(t('goalPlaceholder', lang))}" />
           <select id="new-goal-room" class="text-input">
@@ -183,12 +113,8 @@ function openGoalSheet() {
     {
       onMount(root) {
         const targetInput = root.querySelector('#new-goal-target');
-        root.querySelectorAll('[data-goal-preset]').forEach((b) => b.addEventListener('click', () => {
-          if (targetInput) targetInput.value = b.dataset.goalPreset;
-        }));
-        root.querySelectorAll('[data-del-goal]').forEach((b) => b.addEventListener('click', () => {
-          store.deleteGoal(b.dataset.delGoal); openGoalSheet();
-        }));
+        root.querySelectorAll('[data-goal-preset]').forEach((b) => b.addEventListener('click', () => { if (targetInput) targetInput.value = b.dataset.goalPreset; }));
+        root.querySelectorAll('[data-del-goal]').forEach((b) => b.addEventListener('click', () => { store.deleteGoal(b.dataset.delGoal); openGoalSheet(); }));
         root.querySelector('#btn-add-goal')?.addEventListener('click', () => {
           const title = root.querySelector('#new-goal-title')?.value.trim();
           if (!title) { showToast(t('goalNeedText', lang)); return; }
@@ -202,8 +128,9 @@ function openGoalSheet() {
 }
 
 function openSearchSheet() {
-  const { notes, lang } = store.getState();
+  const { lang } = store.getState();
   const buildList = (q) => {
+    const { notes } = store.getState();
     const filtered = q.trim()
       ? notes.filter((n) => {
           const rt = getRoomText(n.roomId, lang);
@@ -211,7 +138,9 @@ function openSearchSheet() {
           return matchHangul(n.content, q) || matchHangul(rt.name, q) || matchHangul(et[lang] || et.ko, q) || matchHangul(n.scheduledText || '', q);
         })
       : notes.slice(0, 14);
-    return filtered.length ? filtered.map((n) => renderCardHtml(n, lang)).join('') : `<div class="empty-card">${escapeHtml(t('searchEmpty', lang)).replace(/\n/g, '<br/>')}</div>`;
+    return filtered.length
+      ? filtered.map((n) => renderNoteCard(n, lang)).join('')
+      : `<div class="empty-card">${escapeHtml(t('searchEmpty', lang)).replace(/\n/g, '<br/>')}</div>`;
   };
 
   openModal(
@@ -227,9 +156,13 @@ function openSearchSheet() {
       onMount(root) {
         const input = root.querySelector('#search-modal-input');
         const box = root.querySelector('#search-results-box');
-        const rerender = () => { if (!box) return; box.innerHTML = buildList(input?.value || ''); bindCardActions(box, rerender, lang); };
+        const rerender = () => {
+          if (!box) return;
+          box.innerHTML = buildList(input?.value || '');
+          bindNoteCardActions(box, rerender, lang);
+        };
         input?.focus();
-        bindCardActions(box, rerender, lang);
+        bindNoteCardActions(box, rerender, lang);
         input?.addEventListener('input', rerender);
       },
     }
@@ -242,6 +175,7 @@ function buildDestStripHtml(text, learnedMap, lang) {
 
   const hasMultiLines = text.trim().split(/\r?\n/).filter((l) => l.trim()).length > 1;
   let summaryHtml = '';
+  let altChipHtml = '';
 
   if (parsed.length > 1) {
     const badges = parsed.slice(0, 3).map((p) => {
@@ -249,15 +183,26 @@ function buildDestStripHtml(text, learnedMap, lang) {
       const rt = getRoomText(p.roomId, lang);
       return `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)} ${escapeHtml(rt.short)}</span>`;
     }).join('');
-    summaryHtml = `<span>${escapeHtml(t('destAutoMany', lang, { n: parsed.length }))}</span> ${badges}`;
+    summaryHtml = `<span>${escapeHtml(t('destMany', lang, { n: parsed.length }))}</span> ${badges}`;
   } else {
     const single = parsed[0];
-    const rt = getRoomText(draft.manualPicked ? draft.roomId : single.roomId, lang);
+    const effectiveRoom = draft.manualPicked ? draft.roomId : single.roomId;
+    const rt = getRoomText(effectiveRoom, lang);
     const et = ENTRY_TYPES[single.entryType] || ENTRY_TYPES.note;
+    const tail = draft.manualPicked ? t('destHigh', lang)
+      : single.confidence === 'tie' ? t('destTie', lang)
+      : single.confidence === 'low' ? t('destLow', lang)
+      : t('destHigh', lang);
+
     summaryHtml = `
       <span class="type-pill" style="background:${rt.bg}; color:${rt.color};">${getIcon(et.iconKey)} ${escapeHtml(rt.full)}</span>
       ${single.scheduledText ? `<span class="type-pill" style="background:#EBF2FA; color:#3F658B;">${getIcon('schedule')} ${escapeHtml(single.scheduledText)}</span>` : ''}
-      <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(t('destAutoOne', lang, { room: '' }).replace('으로', '').trim() || '')}</span>`;
+      <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(tail)}</span>`;
+
+    if (!draft.manualPicked && single.confidence === 'tie' && single.altRoomId && single.altRoomId !== effectiveRoom) {
+      const altRt = getRoomText(single.altRoomId, lang);
+      altChipHtml = `<button type="button" class="dest-alt-btn" data-alt-room="${altRt.id}">${escapeHtml(altRt.full)}</button>`;
+    }
   }
 
   const drawerHtml = draft.manualDrawerOpen
@@ -278,8 +223,10 @@ function buildDestStripHtml(text, learnedMap, lang) {
 
   return `
     <div class="dest-strip">
-      <div class="dest-left">${summaryHtml}</div>
-      <button type="button" class="dest-change-btn" id="btn-toggle-manual">${escapeHtml(draft.manualDrawerOpen ? t('doneChangeBtn', lang) : t('changeRoomBtn', lang))}</button>
+      <div class="dest-left">${summaryHtml}${altChipHtml}</div>
+      <button type="button" class="dest-change-btn" id="btn-toggle-manual">
+        ${escapeHtml(draft.manualDrawerOpen ? t('doneChangeBtn', lang) : (draft.manualPicked ? t('changeRoomBtn', lang) : t('pickRoomBtn', lang)))}
+      </button>
     </div>
     ${drawerHtml}`;
 }
@@ -288,7 +235,7 @@ export function renderMemoTab(container, { openSettings }) {
   const state = store.getState();
   const { lang, learnedMap } = state;
   const todayNotes = getTodayNotes(state.notes);
-  const schedCount = state.notes.filter((n) => n.entryType === 'schedule').length;
+  const schedCount = state.notes.filter((n) => n.entryType === 'schedule' && !n.isDone).length;
   const todoCount = state.notes.filter((n) => n.entryType === 'todo' && !n.isDone).length;
   const habits = DEFAULT_HABITS[lang] || DEFAULT_HABITS.ko;
 
@@ -336,9 +283,13 @@ export function renderMemoTab(container, { openSettings }) {
             <button type="button" id="btn-clear-habit" style="padding:2px 8px;">✕</button>
           </div>` : ''}
 
-        ${draft.photos.length ? `
+        ${draft.photoIds.length ? `
           <div class="attach-preview">
-            ${draft.photos.map((uri, i) => `<div class="attach-thumb-wrap"><img src="${uri}" class="attach-thumb" alt="첨부 ${i + 1}" /><button type="button" class="attach-remove" data-rm-photo="${i}">✕</button></div>`).join('')}
+            ${draft.photoIds.map((pid, i) => `
+              <div class="attach-thumb-wrap">
+                <img data-media-id="${escapeHtml(pid)}" class="attach-thumb" alt="첨부 ${i + 1}" />
+                <button type="button" class="attach-remove" data-rm-photo="${i}">✕</button>
+              </div>`).join('')}
           </div>` : ''}
 
         ${draft.habitBarOpen ? `
@@ -358,11 +309,17 @@ export function renderMemoTab(container, { openSettings }) {
       </section>
 
       <button type="button" class="today-bar" id="btn-open-today">
-        <span>${escapeHtml(t('todayBar', lang, { n: todayNotes.length }))}</span>
+        <span>${escapeHtml(todayNotes.length ? t('todayBarCount', lang, { n: todayNotes.length }) : t('todayBarZero', lang))}</span>
         <span style="font-size:20px; color:var(--muted);">›</span>
       </button>
     </div>
   `;
+
+  // 첨부 썸네일 연결
+  container.querySelectorAll('img[data-media-id]').forEach(async (img) => {
+    const url = await mediaStore.getUrl(img.dataset.mediaId);
+    if (url && img.isConnected) img.src = url;
+  });
 
   container.querySelector('#brand-avatar-img')?.addEventListener('error', (e) => { e.target.parentElement.style.display = 'none'; });
   container.querySelector('#btn-toggle-lang')?.addEventListener('click', () => store.toggleLang());
@@ -375,6 +332,11 @@ export function renderMemoTab(container, { openSettings }) {
 
   const textarea = container.querySelector('#lobby-textarea');
   const destSlot = container.querySelector('#dest-preview-slot');
+
+  if (pendingResetTextarea && textarea) {
+    textarea.value = '';
+    pendingResetTextarea = null;
+  }
 
   function refreshDest() {
     if (!destSlot) return;
@@ -390,6 +352,11 @@ export function renderMemoTab(container, { openSettings }) {
       draft.allowMultiSplit = !draft.allowMultiSplit;
       refreshDest();
     });
+    destSlot.querySelectorAll('[data-alt-room]').forEach((b) => b.addEventListener('click', () => {
+      draft.roomId = b.dataset.altRoom;
+      draft.manualPicked = true;
+      refreshDest();
+    }));
     destSlot.querySelectorAll('[data-pick-room]').forEach((b) => b.addEventListener('click', () => {
       draft.roomId = b.dataset.pickRoom;
       draft.manualPicked = true;
@@ -399,7 +366,16 @@ export function renderMemoTab(container, { openSettings }) {
   }
 
   refreshDest();
-  textarea?.addEventListener('input', (e) => { draft.text = e.target.value; refreshDest(); });
+
+  textarea?.addEventListener('input', (e) => {
+    draft.text = e.target.value;
+    draftStorage.save(draft.text);
+    if (!draft.text.trim()) {
+      draft.manualPicked = false;
+      draft.allowMultiSplit = true;
+    }
+    refreshDest();
+  });
 
   container.querySelector('#btn-lobby-habit')?.addEventListener('click', () => { draft.habitBarOpen = !draft.habitBarOpen; renderMemoTab(container, { openSettings }); });
   container.querySelector('#btn-clear-habit')?.addEventListener('click', () => { draft.selectedHabit = ''; renderMemoTab(container, { openSettings }); });
@@ -414,20 +390,29 @@ export function renderMemoTab(container, { openSettings }) {
     const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
     e.target.value = '';
     if (!files.length) return;
-    showToast(lang === 'en' ? 'Attaching photos...' : '사진을 가볍게 담는 중...', { iconKey: 'photo' });
-    for (const file of files.slice(0, 4)) {
-      try { draft.photos.push(await compressImage(file, 850, 0.68)); } catch { /* skip */ }
+    const remain = Math.max(0, 4 - draft.photoIds.length);
+    if (!remain) { showToast(lang === 'en' ? 'Up to 4 photos per note.' : '사진은 한 번에 4장까지 담을 수 있어요.'); return; }
+    showToast(lang === 'en' ? 'Compressing photos...' : '사진을 가볍게 담는 중...', { iconKey: 'photo' });
+    for (const file of files.slice(0, remain)) {
+      try {
+        const blob = await compressImageToBlob(file, 960, 0.72);
+        const pid = await mediaStore.putBlob(blob);
+        draft.photoIds.push(pid);
+      } catch { /* skip */ }
     }
     renderMemoTab(container, { openSettings });
   });
-  container.querySelectorAll('[data-rm-photo]').forEach((b) => b.addEventListener('click', () => {
-    draft.photos.splice(Number(b.dataset.rmPhoto), 1);
+
+  container.querySelectorAll('[data-rm-photo]').forEach((b) => b.addEventListener('click', async () => {
+    const idx = Number(b.dataset.rmPhoto);
+    const [removed] = draft.photoIds.splice(idx, 1);
+    if (removed) await mediaStore.removeIds([removed]);
     renderMemoTab(container, { openSettings });
   }));
 
   container.querySelector('#btn-lobby-save')?.addEventListener('click', () => {
     const trimmed = draft.text.trim();
-    if (!trimmed && !draft.photos.length && !draft.selectedHabit) {
+    if (!trimmed && !draft.photoIds.length && !draft.selectedHabit) {
       showToast(t('emptyInput', lang));
       textarea?.focus();
       return;
@@ -440,18 +425,32 @@ export function renderMemoTab(container, { openSettings }) {
     const payloads = parsedItems.map((p, idx) => ({
       content: p.content,
       roomId: parsedItems.length === 1 && draft.manualPicked ? draft.roomId : p.roomId,
-      photos: idx === 0 ? [...draft.photos] : [],
+      photoIds: idx === 0 ? [...draft.photoIds] : [],
       manualChanged: parsedItems.length === 1 && draft.manualPicked,
       habitLabel: idx === 0 ? draft.selectedHabit : '',
-      entryType: p.entryType, scheduledText: p.scheduledText, isDone: p.isDone,
+      entryType: p.entryType,
+      scheduledText: p.scheduledText,
+      isDone: p.isDone,
     }));
 
-    // 저장 직전 draft 초기화 (리렌더 시 깨끗한 빈 종이 유지)
-    draft.text = ''; draft.photos = []; draft.selectedHabit = '';
-    draft.habitBarOpen = false; draft.manualPicked = false; draft.manualDrawerOpen = false;
-    draft.allowMultiSplit = true; draft.roomId = 'daily';
+    draft.text = '';
+    draft.photoIds = [];
+    draft.selectedHabit = '';
+    draft.habitBarOpen = false;
+    draft.manualPicked = false;
+    draft.manualDrawerOpen = false;
+    draft.allowMultiSplit = true;
+    draft.roomId = 'daily';
+    draftStorage.clear();
+    pendingResetTextarea = true;
 
     const created = store.addNotesBatch(payloads);
+    if (!created.length) return;
+
+    // 모바일에서 포커스가 유지된 채 저장되어도 입력창과 프리뷰가 즉시 초기화되도록 보장
+    if (textarea) textarea.value = '';
+    refreshDest();
+
     if (created.length === 1) {
       const savedNote = created[0];
       showToast(t('savedReceiptOne', lang, { room: getRoomText(savedNote.roomId, lang).full }), {
@@ -460,12 +459,15 @@ export function renderMemoTab(container, { openSettings }) {
         duration: 4200,
         onAction: () => {
           const latest = store.getState().notes.find((n) => n.id === savedNote.id);
-          if (latest) openEditModal(latest);
+          if (latest) openEditNoteModal(latest);
         },
       });
     } else {
       showToast(t('savedReceiptMany', lang, { n: created.length }), {
-        iconKey: 'lamp', actionLabel: t('viewAfterSave', lang), duration: 4200, onAction: openTodaySheet,
+        iconKey: 'lamp',
+        actionLabel: t('viewAfterSave', lang),
+        duration: 4200,
+        onAction: openTodaySheet,
       });
     }
   });
