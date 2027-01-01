@@ -24,17 +24,20 @@ export function closeModal(id) { document.getElementById(id)?.classList.remove('
 
 function badgeImgHtml(f, size = 44) {
   return `
-    <img src="${assetUrl(f.badge)}" style="width:${size}px;height:${size}px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+    <img src="${assetUrl(f.badge)}" style="width:${size}px;height:${size}px;border-radius:10px;object-fit:contain;flex-shrink:0;" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
     <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.72)}px;flex-shrink:0;">${f.icon}</span>`;
 }
 
-// 우편함 요약에서 '0일 · 0건 · 0통' 같은 빈 수치 정리
+// 우편함 요약에서 '0일 · 0건 · 0통 · 0원' 등 빈 수치 깔끔하게 제거
 function compactReportSummary(raw) {
   const text = String(raw || '').trim();
   if (!text) return '';
   const parts = text.split('·').map((s) => s.trim()).filter(Boolean);
-  const nonZero = parts.filter((p) => !/(^|\s)0\s*(일|건|통|회|권|개|분)(\s|$)/.test(p) && !/\b0\/0\b/.test(p));
-  return (nonZero.length ? nonZero : parts).join(' · ');
+  const nonZero = parts.filter((p) => (
+    !/(^|\s)0\s*(일|건|통|회|권|개|분|원|보|쪽|시간)(\s|$)/.test(p)
+    && !/\b0\/0(건)?\b/.test(p)
+  ));
+  return nonZero.join(' · ');
 }
 
 // ===== 책 15분 읽기 + 1문장 전용 모달 =====
@@ -273,7 +276,7 @@ export function openGiftModal(dateStr, onRefresh, toast) {
 
 export function openResourceGuideModal() {
   const st = getUnlockStats();
-  document.getElementById('guideModalTitle').textContent = '💡 코인 · 물방울 · 씨앗 안내';
+  document.getElementById('guideModalTitle').textContent = '💡 자동 채움 · 물방울 · 씨앗 안내';
   document.getElementById('guideBody').innerHTML = `
     <div class="modal-hero-banner">
       <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
@@ -672,10 +675,10 @@ export function openReportModal(initialDays = 7, onRefresh) {
               const lbl = floorLabel(s.fid, 'ko', store.config.devotionOn);
               const cleanSum = compactReportSummary(s.summary);
               return `
-                <div class="simple-rep-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface-soft);border:1px solid rgba(125,105,82,0.12);">
+                <div class="simple-rep-row" style="display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface-soft);border:1px solid rgba(125,105,82,0.12);">
                   ${badgeImgHtml(f, 34)}
                   <div class="sr-main" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">
-                    <div class="sr-top" style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:800;font-size:0.88rem;line-height:1.25;">
+                    <div class="sr-top" style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:6px;font-weight:800;font-size:0.88rem;line-height:1.25;">
                       <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${dNum} ${esc(lbl.name)}</span>
                       <span class="pill pill-accent" style="padding:1px 8px;font-size:0.72rem;flex-shrink:0;">${s.activeDays}일</span>
                     </div>
@@ -1423,7 +1426,8 @@ export function openBookEditor(onDone) {
 
 export function openNoteEditor(dateStr, onDone) {
   document.getElementById('editorModalTitle').textContent = '📝 독서 · 마음 3줄 기록';
-  document.getElementById('editorBody').innerHTML = `
+  const body = document.getElementById('editorBody');
+  body.innerHTML = `
     <div class="form-group"><label>책 제목 (선택)</label><input class="input" id="ntBook" /></div>
     <div class="form-group"><label>1. 마음에 남은 문장</label><textarea class="input" id="ntQuote"></textarea></div>
     <div class="form-group"><label>2. 떠오른 질문</label><input class="input" id="ntQ" /></div>
