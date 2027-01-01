@@ -3,7 +3,6 @@ import { extractKeyword } from './classifier.js';
 
 const STORAGE_KEY = 'layer_day_web_v2';
 
-// 오프라인에서도 깨지지 않는 초기 체험용 샘플 SVG 이미지
 const DEMO_PHOTO_1 =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
@@ -15,7 +14,7 @@ const DEMO_PHOTO_1 =
       <circle cx="460" cy="110" r="56" fill="#FFF5E4" opacity="0.8"/>
       <rect x="210" y="210" width="180" height="110" rx="22" fill="#FFFDF9"/>
       <path d="M390 235 h26 a24 24 0 0 1 0 48 h-26" fill="none" stroke="#FFFDF9" stroke-width="16"/>
-      <text x="300" y="365" text-anchor="middle" font-size="22" fill="#6E4B2E" font-family="sans-serif">오후의 따뜻한 차 한 잔 (샘플)</text>
+      <text x="300" y="365" text-anchor="middle" font-size="22" fill="#6E4B2E" font-family="sans-serif">오후의 따뜻한 차 한 잔</text>
     </svg>`
   );
 
@@ -46,10 +45,24 @@ function createDefaultState() {
     inboxCandidates: INITIAL_INBOX,
     goals: DEFAULT_GOALS,
     fontKey: 'gothic',
+    lang: 'ko',
     hasSeenOnboarding: false,
-    vipTier: 'developer',
-    monthlyFreeAiLeft: 3,
-    purchasedAiCredits: 0,
+  };
+}
+
+function normalizeNote(n) {
+  return {
+    id: n.id || `note_${Date.now()}`,
+    roomId: n.roomId || 'daily',
+    content: String(n.content || ''),
+    photos: Array.isArray(n.photos) ? n.photos : [],
+    habitLabel: n.habitLabel || '',
+    entryType: n.entryType || 'note',
+    scheduledText: n.scheduledText || '',
+    isDone: Boolean(n.isDone),
+    isPinned: Boolean(n.isPinned),
+    isHighlight: Boolean(n.isHighlight),
+    createdAt: Number(n.createdAt) || Date.now(),
   };
 }
 
@@ -57,7 +70,12 @@ function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
-    return { ...createDefaultState(), ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...createDefaultState(),
+      ...parsed,
+      notes: Array.isArray(parsed.notes) ? parsed.notes.map(normalizeNote) : [],
+    };
   } catch {
     return createDefaultState();
   }
@@ -66,13 +84,19 @@ function loadState() {
 let state = loadState();
 const listeners = new Set();
 
-function persistAndNotify() {
+function persist(notify = true) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    showToast('저장 공간이 부족해요. 설정에서 백업 후 오래된 사진을 정리해 주세요.');
+    showToast(
+      state.lang === 'en'
+        ? 'Storage is full. Back up in Settings and remove old photos.'
+        : '저장 공간이 부족해요. 설정에서 백업 후 오래된 사진을 정리해 주세요.'
+    );
   }
-  listeners.forEach((fn) => fn(state));
+  if (notify) {
+    listeners.forEach((fn) => fn(state));
+  }
 }
 
 export const store = {
@@ -83,30 +107,54 @@ export const store = {
     return () => listeners.delete(fn);
   },
 
-  addNote({ content, roomId, photos = [], manualChanged = false, habitLabel = '' }) {
-    const note = {
-      id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      roomId: roomId || 'daily',
-      content: String(content || '').trim(),
-      photos,
-      habitLabel,
-      isPinned: false,
-      isHighlight: false,
-      createdAt: Date.now(),
-    };
+  addNote(payload) {
+    return this.addNotesBatch([payload])[0];
+  },
+
+  addNotesBatch(payloads = []) {
+    if (!payloads.length) return [];
+    const now = Date.now();
     const nextLearned = { ...state.learnedMap };
-    if (manualChanged) {
-      const kw = extractKeyword(note.content);
-      if (kw) nextLearned[kw] = note.roomId;
-    }
-    state = { ...state, notes: [note, ...state.notes], learnedMap: nextLearned };
-    persistAndNotify();
-    return note;
+
+    const created = payloads.map((p, idx) => {
+      const note = normalizeNote({
+        id: `note_${now + idx}_${Math.random().toString(36).slice(2, 6)}`,
+        roomId: p.roomId || 'daily',
+        content: String(p.content || '').trim(),
+        photos: p.photos || [],
+        habitLabel: p.habitLabel || '',
+        entryType: p.entryType || 'note',
+        scheduledText: p.scheduledText || '',
+        isDone: Boolean(p.isDone),
+        createdAt: now + idx,
+      });
+      if (p.manualChanged) {
+        const kw = extractKeyword(note.content);
+        if (kw) nextLearned[kw] = note.roomId;
+      }
+      return note;
+    });
+
+    state = {
+      ...state,
+      notes: [...created.reverse(), ...state.notes],
+      learnedMap: nextLearned,
+    };
+    persist(true);
+    return created;
+  },
+
+  updateNote(id, patch) {
+    state = {
+      ...state,
+      notes: state.notes.map((n) => (n.id === id ? normalizeNote({ ...n, ...patch }) : n)),
+    };
+    persist(true);
   },
 
   deleteNote(id) {
     state = { ...state, notes: state.notes.filter((n) => n.id !== id) };
-    persistAndNotify();
+    persist(true);
   },
 
   togglePin(id) {
@@ -114,7 +162,7 @@ export const store = {
       ...state,
       notes: state.notes.map((n) => (n.id === id ? { ...n, isPinned: !n.isPinned } : n)),
     };
-    persistAndNotify();
+    persist(true);
   },
 
   toggleHighlight(id) {
@@ -122,20 +170,28 @@ export const store = {
       ...state,
       notes: state.notes.map((n) => (n.id === id ? { ...n, isHighlight: !n.isHighlight } : n)),
     };
-    persistAndNotify();
+    persist(true);
+  },
+
+  toggleTodo(id) {
+    state = {
+      ...state,
+      notes: state.notes.map((n) => (n.id === id ? { ...n, isDone: !n.isDone } : n)),
+    };
+    persist(true);
   },
 
   addInboxCandidates(items) {
     state = { ...state, inboxCandidates: [...items, ...state.inboxCandidates] };
-    persistAndNotify();
+    persist(true);
   },
 
-  updateInboxRoom(id, roomId) {
+  updateInboxRoom(id, roomId, { silent = false } = {}) {
     state = {
       ...state,
       inboxCandidates: state.inboxCandidates.map((it) => (it.id === id ? { ...it, roomId } : it)),
     };
-    persistAndNotify();
+    persist(!silent);
   },
 
   swapInboxPhoto(id, uri) {
@@ -145,19 +201,7 @@ export const store = {
         it.id === id ? { ...it, bestPhotoUri: uri } : it
       ),
     };
-    persistAndNotify();
-  },
-
-  confirmInboxItem(id, textOnly) {
-    const item = state.inboxCandidates.find((it) => it.id === id);
-    if (!item) return;
-    const photos = !textOnly && item.bestPhotoUri ? [item.bestPhotoUri] : [];
-    this.addNote({ content: item.extractedText, roomId: item.roomId, photos });
-    state = {
-      ...state,
-      inboxCandidates: state.inboxCandidates.filter((it) => it.id !== id),
-    };
-    persistAndNotify();
+    persist(true);
   },
 
   skipInboxItem(id) {
@@ -165,17 +209,7 @@ export const store = {
       ...state,
       inboxCandidates: state.inboxCandidates.filter((it) => it.id !== id),
     };
-    persistAndNotify();
-  },
-
-  confirmAllInbox() {
-    const list = [...state.inboxCandidates];
-    list.forEach((item) => {
-      const photos = item.track === 'photo_burst' && item.bestPhotoUri ? [item.bestPhotoUri] : [];
-      this.addNote({ content: item.extractedText, roomId: item.roomId, photos });
-    });
-    state = { ...state, inboxCandidates: [] };
-    persistAndNotify();
+    persist(true);
   },
 
   addGoal(title, roomId, targetPerMonth = 10) {
@@ -188,32 +222,40 @@ export const store = {
       targetPerMonth: Math.max(1, Number(targetPerMonth) || 10),
     };
     state = { ...state, goals: [...state.goals, goal] };
-    persistAndNotify();
+    persist(true);
   },
 
   deleteGoal(id) {
     state = { ...state, goals: state.goals.filter((g) => g.id !== id) };
-    persistAndNotify();
+    persist(true);
   },
 
   setFont(fontKey) {
     state = { ...state, fontKey };
     document.body.dataset.font = fontKey;
-    persistAndNotify();
+    persist(true);
+  },
+
+  setLang(lang) {
+    const next = lang === 'en' ? 'en' : 'ko';
+    state = { ...state, lang: next };
+    document.documentElement.lang = next;
+    document.title = next === 'en' ? 'Layer-Day · 층층노트' : '층층노트 · Layer-Day';
+    persist(true);
+  },
+
+  toggleLang() {
+    this.setLang(state.lang === 'en' ? 'ko' : 'en');
   },
 
   completeOnboarding() {
     state = { ...state, hasSeenOnboarding: true };
-    persistAndNotify();
+    persist(true);
   },
 
   reopenOnboarding() {
     state = { ...state, hasSeenOnboarding: false };
-    persistAndNotify();
-  },
-
-  hasProAccess() {
-    return state.vipTier && state.vipTier !== 'none';
+    persist(true);
   },
 
   exportJson() {
@@ -222,20 +264,26 @@ export const store = {
 
   importJson(jsonText) {
     const parsed = JSON.parse(jsonText);
-    if (!Array.isArray(parsed.notes)) throw new Error('올바른 백업 파일이 아닙니다.');
-    state = { ...createDefaultState(), ...parsed };
+    if (!Array.isArray(parsed.notes)) throw new Error('Invalid backup file');
+    state = {
+      ...createDefaultState(),
+      ...parsed,
+      notes: parsed.notes.map(normalizeNote),
+    };
     document.body.dataset.font = state.fontKey;
-    persistAndNotify();
+    document.documentElement.lang = state.lang;
+    persist(true);
   },
 
   resetAll() {
-    state = { ...createDefaultState(), hasSeenOnboarding: true, inboxCandidates: [] };
+    const keepLang = state.lang;
+    state = { ...createDefaultState(), lang: keepLang, hasSeenOnboarding: true, inboxCandidates: [] };
     document.body.dataset.font = state.fontKey;
-    persistAndNotify();
+    persist(true);
   },
 };
 
-export function compressImage(file, maxWidth = 800, quality = 0.65) {
+export function compressImage(file, maxWidth = 850, quality = 0.68) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
