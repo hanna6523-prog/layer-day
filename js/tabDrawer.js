@@ -1,269 +1,230 @@
-window.CC = window.CC || {};
+import {
+  ROOMS, ROOM_MAP, ASSETS,
+  escapeHtml, formatDate, openModal, closeModal, showToast,
+} from './config.js';
+import { store } from './storage.js';
 
-window.CC.TabDrawer = (() => {
-  const CFG = window.CC.CONFIG;
-  const Storage = window.CC.Storage;
+let activeRoomId = null;
+let onlyPinned = false;
+let onlyPhotos = false;
 
-  const now = new Date();
-  let viewYear = now.getFullYear();
-  let viewMonth = now.getMonth(); // 0~11
-  let selectedDate = null;
-  let rhythmPeriod = "month";
-  let topicFilter = null;
-  let pendingFocusId = null;
+const FLOOR_ZONES = [
+  { id: 'rooftop',  label: 'RF 전망대', top: '10%', height: '12%' },
+  { id: 'thought',  label: '5F 생각방', top: '23%', height: '13%' },
+  { id: 'workshop', label: '4F 작업실', top: '37%', height: '14%' },
+  { id: 'study',    label: '3F 배움방', top: '52%', height: '14%' },
+  { id: 'talk',     label: '2F 대화방', top: '67%', height: '13%' },
+  { id: 'daily',    label: '1F 일상방', top: '81%', height: '14%' },
+];
 
-  function focusSection(sec) {
-    if (sec === "todos") pendingFocusId = "drawer-todos";
-  }
+export function resetHouseView() {
+  activeRoomId = null;
+  onlyPinned = false;
+  onlyPhotos = false;
+}
 
-  function render(container, state, app) {
-    const todayKey = app.getTodayKey();
-    if (!selectedDate) selectedDate = todayKey;
-
-    // 1. 월간 달력 데이터 집계
-    const dayMap = {};
-    state.memos.forEach((m) => {
-      const k = app.getDateKey(m.createdAt);
-      if (!dayMap[k]) dayMap[k] = { total: 0, hasBook: false };
-      dayMap[k].total++;
-      if (m.inBook) dayMap[k].hasBook = true;
-    });
-
-    const firstDow = new Date(viewYear, viewMonth, 1).getDay();
-    const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const monthStr = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
-
-    let calCells = ["일","월","화","수","목","금","토"].map((d) => `<div class="cal-dow">${d}</div>`).join("");
-    for (let i = 0; i < firstDow; i++) calCells += `<div class="cal-cell empty"></div>`;
-    for (let day = 1; day <= lastDay; day++) {
-      const key = `${monthStr}-${String(day).padStart(2, "0")}`;
-      const info = dayMap[key];
-      const cls = [
-        "cal-cell",
-        key === todayKey ? "today" : "",
-        key === selectedDate ? "selected" : ""
-      ].filter(Boolean).join(" ");
-      const dot = info ? `<span class="cal-dot ${info.hasBook ? "" : "soft"}"></span>` : `<span style="height:5px;"></span>`;
-      calCells += `<button class="${cls}" data-cal-day="${key}" type="button"><span>${day}</span>${dot}</button>`;
+function openRoomWriteModal(room) {
+  openModal(
+    `
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>${room.floor}F ${room.name}에 바로 쓰기</h3>
+        <button type="button" class="close-btn" data-close-modal>닫기</button>
+      </div>
+      <textarea id="room-quick-input" class="text-input" rows="6"
+        placeholder="${escapeHtml(room.subtitle)}..." style="line-height:1.65;"></textarea>
+      <button type="button" class="primary-btn" id="btn-room-quick-save">저장하기</button>
+    </div>
+    `,
+    {
+      onMount(root) {
+        const input = root.querySelector('#room-quick-input');
+        input?.focus();
+        root.querySelector('#btn-room-quick-save')?.addEventListener('click', () => {
+          const val = input?.value.trim();
+          if (!val) {
+            showToast('내용을 입력해 주세요.');
+            return;
+          }
+          store.addNote({ content: val, roomId: room.id });
+          showToast(`${room.name}에 저장되었어요.`);
+          closeModal();
+        });
+      },
     }
+  );
+}
 
-    const dayMemos = state.memos.filter((m) => app.getDateKey(m.createdAt) === selectedDate);
-    const dayPreviewHtml = dayMemos.length > 0
-      ? `<div class="drawer-list" style="margin-top:4px;border-top:1px solid var(--border);padding-top:10px;">
-          <div style="font-size:12px;font-weight:700;color:var(--accent);">${selectedDate} 기록 (${dayMemos.length}건)</div>
-          ${dayMemos.map((m) => {
-            const tp = CFG.TOPICS[m.topic] || CFG.TOPICS.life;
-            return `
-              <div class="memo-card" style="padding:10px 12px;">
-                <div class="memo-top-row">
-                  <span>${app.formatTime(m.createdAt)}</span>
-                  <span style="color:${tp.color};font-weight:700;">${tp.label}${m.inBook ? " · 🔖" : ""}</span>
-                </div>
-                ${m.rawText ? `<div class="memo-text" style="font-size:var(--fs-sub);">${app.escapeHtml(m.rawText)}</div>` : `<div style="font-size:12.5px;color:var(--ink-muted);">(사진 기록)</div>`}
-                ${m.reflection ? `<div class="reflection-box"><span class="reflection-prefix">↳ 내 생각</span>${app.escapeHtml(m.reflection)}</div>` : ""}
-              </div>
-            `;
-          }).join("")}
-        </div>`
-      : `<div style="font-size:12.5px;color:var(--ink-muted);text-align:center;padding-top:4px;">${selectedDate}에는 아직 기록이 없어요.</div>`;
+function renderHouseOverview(container, navigate) {
+  const { notes } = store.getState();
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const todayTs = startOfToday.getTime();
 
-    // 2. 자동 수집 할 일 (0건일 땐 슬림하게 압축)
-    const activeTodoCnt = state.todos.filter((t) => !t.done).length;
-    const sortedTodos = [...state.todos].sort((a, b) => Number(a.done) - Number(b.done));
-    const todoListHtml = sortedTodos.length > 0
-      ? `<div class="drawer-list">
-          ${sortedTodos.map((t) => `
-            <div class="todo-item ${t.done ? "done" : ""}">
-              <input type="checkbox" data-toggle-todo="${t.id}" ${t.done ? "checked" : ""} />
-              <span class="todo-text" style="flex:1;font-size:var(--fs-sub);">${app.escapeHtml(t.text)}</span>
-              <button class="text-link-btn" data-del-todo="${t.id}" type="button">×</button>
-            </div>
-          `).join("")}
-        </div>`
-      : `<div style="font-size:12.5px;color:var(--ink-muted);">메모에 ‘우유 사기’, ‘치과 예약’처럼 남기면 이곳에 자동으로 모여요.</div>`;
+  const stats = {};
+  ROOMS.forEach((r) => {
+    const list = notes.filter((n) => n.roomId === r.id);
+    stats[r.id] = {
+      total: list.length,
+      litToday: list.some((n) => n.createdAt >= todayTs),
+    };
+  });
 
-    // 3. 생활 리듬 막대
-    const thisMonth = todayKey.slice(0, 7);
-    const counts = {};
-    state.memos.forEach((m) => {
-      if (rhythmPeriod === "month" && !app.getDateKey(m.createdAt).startsWith(thisMonth)) return;
-      (m.rhythmTags || []).forEach((tag) => { counts[tag] = (counts[tag] || 0) + 1; });
+  container.innerHTML = `
+    <div class="page-head">
+      <h1>우리 집</h1>
+      <p>층을 눌러 방 안의 기록을 열어보세요</p>
+    </div>
+
+    <div class="house-wrap">
+      <div class="house-frame" id="house-frame">
+        <img src="${ASSETS.houseSection}" alt="우리 집 5층 단면도" class="house-img" id="house-section-img" />
+        ${FLOOR_ZONES.map((z) => {
+          const stat = z.id === 'rooftop' ? null : stats[z.id];
+          return `
+            <button type="button" class="floor-zone" data-floor="${z.id}"
+              style="top:${z.top}; height:${z.height};">
+              <span class="floor-badge ${stat?.litToday ? 'lit' : ''}">
+                ${stat?.litToday ? '<span>💡</span>' : ''}
+                <span>${z.label}</span>
+                ${stat ? `<span class="floor-count">${stat.total}</span>` : ''}
+              </span>
+            </button>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  // 일러스트 미업로드 시 깨진 이미지 숨기고 깔끔한 층별 단면도 대체 모드 켜기
+  const img = container.querySelector('#house-section-img');
+  const frame = container.querySelector('#house-frame');
+  img?.addEventListener('error', () => {
+    img.classList.add('is-broken');
+    frame?.classList.add('fallback-mode');
+  });
+
+  container.querySelectorAll('[data-floor]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.floor;
+      if (id === 'rooftop') {
+        navigate('observatory');
+      } else {
+        activeRoomId = id;
+        onlyPinned = false;
+        onlyPhotos = false;
+        renderHouseTab(container, { navigate });
+      }
     });
-    const rEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    const maxCnt = rEntries[0] ? rEntries[0][1] : 1;
-    const rhythmHtml = rEntries.length > 0
-      ? rEntries.slice(0, 8).map(([tag, cnt]) => `
-          <div class="rhythm-bar-row">
-            <div class="rhythm-bar-top">
-              <span>${app.escapeHtml(tag)}</span>
-              <span class="rhythm-count">${cnt}회</span>
-            </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${Math.max(12, Math.round((cnt / maxCnt) * 100))}%;"></div></div>
-          </div>
-        `).join("")
-      : `<div style="font-size:12.5px;color:var(--ink-muted);">단어 칩을 누르거나 반복 행동을 남기면 횟수가 쌓여요.</div>`;
+  });
+}
 
-    // 4. 주제별 한눈에 보기
-    const topicCounts = {};
-    state.memos.forEach((m) => { topicCounts[m.topic] = (topicCounts[m.topic] || 0) + 1; });
-    const topicPills = Object.values(CFG.TOPICS).map((tp) => `
-      <button class="badge-pill ${topicFilter === tp.id ? "active-book" : ""}" data-tfilter="${tp.id}" type="button">
-        ${tp.label} ${topicCounts[tp.id] || 0}
+function renderRoomDetail(container, navigate) {
+  const room = ROOM_MAP[activeRoomId] || ROOMS[0];
+  const { notes } = store.getState();
+
+  const roomNotes = notes
+    .filter((n) => n.roomId === room.id)
+    .filter((n) => (onlyPinned ? n.isPinned : true))
+    .filter((n) => (onlyPhotos ? (n.photos?.length || 0) > 0 : true))
+    .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || b.createdAt - a.createdAt);
+
+  container.innerHTML = `
+    <header class="topbar" style="border-bottom:1px solid var(--border-soft);">
+      <button type="button" id="btn-back-house" style="font-size:15px; font-weight:700; color:var(--ink-2); padding:6px 8px 6px 0;">
+        ‹ 우리 집
       </button>
-    `).join("");
+      <strong style="font-size:17px;">${room.floor}F ${room.name}</strong>
+      <button type="button" id="btn-room-add"
+        style="background:var(--accent); color:#FFF; padding:7px 13px; border-radius:12px; font-size:13px; font-weight:700;">
+        + 메모
+      </button>
+    </header>
 
-    let topicListHtml = "";
-    if (topicFilter) {
-      const filtered = [...state.memos].filter((m) => m.topic === topicFilter).reverse().slice(0, 30);
-      topicListHtml = filtered.length > 0
-        ? `<div class="drawer-list" style="margin-top:4px;">
-            ${filtered.map((m) => `
-              <div class="memo-card" style="padding:10px 12px;">
-                <div class="memo-top-row">
-                  <span>${app.getDateKey(m.createdAt)} · ${app.formatTime(m.createdAt)}</span>
-                  <span>${m.inBook ? "🔖" : ""}</span>
-                </div>
-                ${m.question ? `<div class="memo-question-tag">Q. ${app.escapeHtml(m.question)}</div>` : ""}
-                <div class="memo-text" style="font-size:var(--fs-sub);">${app.escapeHtml(m.rawText || "(사진 기록)")}</div>
-                ${m.reflection ? `<div class="reflection-box"><span class="reflection-prefix">↳ 내 생각</span>${app.escapeHtml(m.reflection)}</div>` : ""}
-              </div>
-            `).join("")}
-          </div>`
-        : `<div style="font-size:12.5px;color:var(--ink-muted);">이 주제의 기록이 아직 없어요.</div>`;
-    }
-
-    container.innerHTML = `
-      <div class="drawer-wrap">
-        <div class="dash-card">
-          <div class="dash-head">
-            <h2 class="dash-title">월간 기록 달력</h2>
-            <div class="cal-nav">
-              <button id="cal-prev" class="cal-arrow" type="button">‹</button>
-              <span>${viewYear}. ${String(viewMonth + 1).padStart(2, "0")}</span>
-              <button id="cal-next" class="cal-arrow" type="button">›</button>
-            </div>
-          </div>
-          <div class="cal-grid">${calCells}</div>
-          ${dayPreviewHtml}
-        </div>
-
-        <div id="drawer-todos" class="dash-card">
-          <div class="dash-head">
-            <h2 class="dash-title">할 일 (${activeTodoCnt})</h2>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <input id="manual-todo-input" class="composer-input" style="min-height:38px;font-size:14px;" placeholder="할 일 직접 추가" />
-            <button id="btn-add-todo" class="send-btn" style="height:38px;" type="button">추가</button>
-          </div>
-          ${todoListHtml}
-        </div>
-
-        <div class="dash-card">
-          <div class="dash-head">
-            <h2 class="dash-title">생활 리듬</h2>
-            <div style="display:flex;gap:5px;">
-              <button class="badge-pill ${rhythmPeriod === "month" ? "active-book" : ""}" data-period="month" type="button">이번 달</button>
-              <button class="badge-pill ${rhythmPeriod === "all" ? "active-book" : ""}" data-period="all" type="button">전체</button>
-            </div>
-          </div>
-          ${rhythmHtml}
-        </div>
-
-        <div class="dash-card">
-          <div class="dash-head">
-            <h2 class="dash-title">주제별 모아보기</h2>
-            ${topicFilter ? `<button id="btn-clear-tfilter" class="text-link-btn" type="button">접기</button>` : ""}
-          </div>
-          <div class="topic-chip-grid">${topicPills}</div>
-          ${topicListHtml}
+    <div class="page-pad" style="padding-top:14px;">
+      <div class="banner-wrap" style="background:${room.bg};">
+        <img src="${ASSETS.rooms[room.id]}" alt="${room.name} 일러스트" class="banner-img" id="room-banner-img" />
+        <div class="banner-overlay">
+          <h2>${room.floor}F ${room.name}</h2>
+          <p>${escapeHtml(room.subtitle)}</p>
         </div>
       </div>
-    `;
 
-    bindEvents(container, state, app);
+      <div class="filter-bar">
+        <span class="filter-count">기록 ${roomNotes.length}건</span>
+        <div class="filter-chips">
+          <button type="button" class="chip-btn ${onlyPinned ? 'active' : ''}" id="btn-filter-pin">📌 고정</button>
+          <button type="button" class="chip-btn ${onlyPhotos ? 'active' : ''}" id="btn-filter-photo">🖼️ 사진</button>
+        </div>
+      </div>
 
-    if (pendingFocusId) {
-      const el = container.querySelector(`#${pendingFocusId}`);
-      pendingFocusId = null;
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+      ${
+        roomNotes.length === 0
+          ? `<div class="empty-card">
+               아직 ${room.name}에 해당하는 기록이 없어요.<br/>
+               오른쪽 위 <strong>[+ 메모]</strong>로 첫 기록을 남겨보세요.
+             </div>`
+          : roomNotes
+              .map(
+                (item) => `
+                  <article class="card note-card">
+                    ${item.photos?.[0] ? `<img src="${item.photos[0]}" class="note-photo" alt="기록 사진" />` : ''}
+                    <div class="note-body">${escapeHtml(item.content)}</div>
+                    <div class="note-footer">
+                      <span class="note-date">
+                        ${formatDate(item.createdAt)}${item.habitLabel ? ` · ${escapeHtml(item.habitLabel)}` : ''}
+                      </span>
+                      <div class="note-actions">
+                        <button type="button" class="mini-btn ${item.isPinned ? 'on' : ''}" data-pin="${item.id}" aria-label="고정">📌</button>
+                        <button type="button" class="mini-btn ${item.isHighlight ? 'on' : ''}" data-star="${item.id}" aria-label="대표 문장">⭐</button>
+                        <button type="button" class="mini-btn" data-del="${item.id}" aria-label="삭제">🗑️</button>
+                      </div>
+                    </div>
+                  </article>`
+              )
+              .join('')
+      }
+    </div>
+  `;
+
+  const bannerImg = container.querySelector('#room-banner-img');
+  bannerImg?.addEventListener('error', () => bannerImg.classList.add('is-broken'));
+
+  container.querySelector('#btn-back-house')?.addEventListener('click', () => {
+    resetHouseView();
+    renderHouseTab(container, { navigate });
+  });
+
+  container.querySelector('#btn-room-add')?.addEventListener('click', () => {
+    openRoomWriteModal(room);
+  });
+
+  container.querySelector('#btn-filter-pin')?.addEventListener('click', () => {
+    onlyPinned = !onlyPinned;
+    renderHouseTab(container, { navigate });
+  });
+
+  container.querySelector('#btn-filter-photo')?.addEventListener('click', () => {
+    onlyPhotos = !onlyPhotos;
+    renderHouseTab(container, { navigate });
+  });
+
+  container.querySelectorAll('[data-pin]').forEach((b) =>
+    b.addEventListener('click', () => store.togglePin(b.dataset.pin))
+  );
+  container.querySelectorAll('[data-star]').forEach((b) =>
+    b.addEventListener('click', () => store.toggleHighlight(b.dataset.star))
+  );
+  container.querySelectorAll('[data-del]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (window.confirm('이 메모를 삭제할까요?')) store.deleteNote(b.dataset.del);
+    })
+  );
+}
+
+export function renderHouseTab(container, { navigate }) {
+  if (activeRoomId) {
+    renderRoomDetail(container, navigate);
+  } else {
+    renderHouseOverview(container, navigate);
   }
-
-  function bindEvents(container, state, app) {
-    container.querySelector("#cal-prev")?.addEventListener("click", () => {
-      viewMonth--;
-      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
-      app.refreshTab("drawer");
-    });
-    container.querySelector("#cal-next")?.addEventListener("click", () => {
-      viewMonth++;
-      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
-      app.refreshTab("drawer");
-    });
-    container.querySelectorAll("[data-cal-day]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        selectedDate = btn.dataset.calDay;
-        app.refreshTab("drawer");
-      });
-    });
-
-    const addTodo = () => {
-      const input = container.querySelector("#manual-todo-input");
-      const txt = input ? input.value.trim() : "";
-      if (!txt) return;
-      state.todos.unshift({
-        id: "td_" + Date.now(),
-        text: txt,
-        done: false,
-        createdAt: new Date().toISOString(),
-        memoId: null
-      });
-      Storage.saveState(state);
-      app.refreshTab("drawer");
-    };
-    container.querySelector("#btn-add-todo")?.addEventListener("click", addTodo);
-    container.querySelector("#manual-todo-input")?.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); addTodo(); }
-    });
-
-    container.querySelectorAll("[data-toggle-todo]").forEach((chk) => {
-      chk.addEventListener("change", () => {
-        const todo = state.todos.find((t) => t.id === chk.dataset.toggleTodo);
-        if (!todo) return;
-        todo.done = chk.checked;
-        Storage.saveState(state);
-        app.refreshTab("drawer");
-      });
-    });
-
-    container.querySelectorAll("[data-del-todo]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.todos = state.todos.filter((t) => t.id !== btn.dataset.delTodo);
-        Storage.saveState(state);
-        app.refreshTab("drawer");
-      });
-    });
-
-    container.querySelectorAll("[data-period]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        rhythmPeriod = btn.dataset.period;
-        app.refreshTab("drawer");
-      });
-    });
-
-    container.querySelectorAll("[data-tfilter]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const next = btn.dataset.tfilter;
-        topicFilter = topicFilter === next ? null : next;
-        app.refreshTab("drawer");
-      });
-    });
-
-    container.querySelector("#btn-clear-tfilter")?.addEventListener("click", () => {
-      topicFilter = null;
-      app.refreshTab("drawer");
-    });
-  }
-
-  return { render, focusSection };
-})();
+}
