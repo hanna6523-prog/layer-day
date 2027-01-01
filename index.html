@@ -1,23 +1,26 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-font="batang" data-size="md" data-theme="paper" data-bgart="on">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#FAF7F2" />
+  <meta name="theme-color" content="#F7F3EB" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>층층노트</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=40.1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=42.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- 상단 고정 헤더 -->
     <header class="app-header">
       <div class="brand-wrap">
         <h1 class="brand-title">층층노트</h1>
-        <span id="header-piece-badge" class="piece-badge">0조각</span>
+        <span id="header-piece-badge" class="piece-badge">기록 0</span>
       </div>
       <div class="header-actions">
+        <button id="btn-style" class="icon-btn style-aa-btn" type="button" aria-label="글꼴 및 화면 설정">Aa</button>
         <button id="btn-search" class="icon-btn" type="button" aria-label="검색">🔍</button>
         <button id="btn-mailbox" class="icon-btn" type="button" aria-label="우편함">
           <img id="img-mailbox" src="assets/items/mailbox_closed.png" alt="우편함" />
@@ -29,47 +32,43 @@
       </div>
     </header>
 
-    <!-- 메인 3탭 영역 -->
     <main class="app-main">
-      <section id="view-memo" class="tab-view active" aria-label="메모"></section>
-      <section id="view-shelf" class="tab-view" aria-label="서재"></section>
-      <section id="view-drawer" class="tab-view" aria-label="서랍"></section>
+      <section id="view-memo" class="tab-view view-memo active" aria-label="기록"></section>
+      <section id="view-shelf" class="tab-view view-shelf" aria-label="책장"></section>
+      <section id="view-drawer" class="tab-view view-drawer" aria-label="정리"></section>
     </main>
 
-    <!-- 하단 3탭 네비게이션 -->
     <nav class="bottom-nav" aria-label="하단 메뉴">
       <button class="nav-btn active" data-tab="memo" type="button">
-        <span class="nav-ico">📝</span>
-        <span class="nav-label">메모</span>
+        <span class="nav-ico">✏️</span>
+        <span class="nav-label">기록</span>
       </button>
       <button class="nav-btn" data-tab="shelf" type="button">
-        <span class="nav-ico">📚</span>
-        <span class="nav-label">서재</span>
+        <span class="nav-ico">📖</span>
+        <span class="nav-label">책장</span>
         <span id="shelf-dot" class="nav-dot hidden"></span>
       </button>
       <button class="nav-btn" data-tab="drawer" type="button">
-        <span class="nav-ico">🗂️</span>
-        <span class="nav-label">서랍</span>
+        <span class="nav-ico">📅</span>
+        <span class="nav-label">정리</span>
       </button>
     </nav>
   </div>
 
-  <!-- 공통 모달 -->
   <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div id="modal-content" class="modal-card"></div>
   </div>
 
-  <!-- 토스트 -->
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
-  <!-- 일반 스크립트 순차 로드 (캐시 무효화 쿼리 포함) -->
-  <script src="js/config.js?v=40.1"></script>
-  <script src="js/hangul.js?v=40.1"></script>
-  <script src="js/storage.js?v=40.1"></script>
-  <script src="js/classifier.js?v=40.1"></script>
-  <script src="js/tabMemo.js?v=40.1"></script>
-  <script src="js/tabShelf.js?v=40.1"></script>
-  <script src="js/tabDrawer.js?v=40.1"></script>
-  <script src="js/app.js?v=40.1"></script>
+  <script src="js/config.js?v=42.0"></script>
+  <script src="js/hangul.js?v=42.0"></script>
+  <script src="js/storage.js?v=42.0"></script>
+  <script src="js/classifier.js?v=42.0"></script>
+  <script src="js/photoCurator.js?v=42.0"></script>
+  <script src="js/tabMemo.js?v=42.0"></script>
+  <script src="js/tabShelf.js?v=42.0"></script>
+  <script src="js/tabDrawer.js?v=42.0"></script>
+  <script src="js/app.js?v=42.0"></script>
 </body>
 </html>
