@@ -1,4 +1,4 @@
-const CACHE_NAME = 'layer-day-v39-3';
+const CACHE_NAME = 'layer-day-v39-4';
 const CORE_ASSETS = [
   './',
   './index.html',
