@@ -1,15 +1,21 @@
 {
-  "name": "층층일기 · LayerDay",
-  "short_name": "층층일기",
-  "description": "멈춤, 비움 그리고 세움 — 천천히 넓어지는 우리 집",
-  "start_url": "./",
-  "scope": "./",
+  "name": "층층기록",
+  "short_name": "층층기록",
+  "description": "막 던져도 층층이 쌓이는 나의 기록집",
+  "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#F8F5EF",
-  "theme_color": "#F8F5EF",
-  "lang": "ko",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
   "icons": [
-    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "assets/items/mascot_cheung_wink.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/items/mascot_cheung_wink.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }
