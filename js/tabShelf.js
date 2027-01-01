@@ -102,7 +102,7 @@ window.CC.TabShelf = (() => {
 
     container.querySelector("#btn-open-draft")?.addEventListener("click", () => {
       const unbound = state.memos.filter((m) => !m.bookId);
-      const draftBook = buildDraftBook(unbound, state.books.length + 1);
+      const draftBook = buildDraftBook(unbound, state.books.length + 1, app);
       openBookModal(draftBook, true, state, app);
     });
 
@@ -136,13 +136,13 @@ window.CC.TabShelf = (() => {
     });
   }
 
-  function buildDraftBook(unbound, nextNum) {
+  function buildDraftBook(unbound, nextNum, app) {
     return {
       id: "draft",
       number: nextNum,
       title: `${nextNum}번째 기록집 (엮이는 중)`,
-      startDate: unbound[0] ? unbound[0].createdAt.slice(0, 10) : "-",
-      endDate: unbound[unbound.length - 1] ? unbound[unbound.length - 1].createdAt.slice(0, 10) : "-",
+      startDate: unbound[0] ? app.getDateKey(unbound[0].createdAt) : "-",
+      endDate: unbound[unbound.length - 1] ? app.getDateKey(unbound[unbound.length - 1].createdAt) : "-",
       memoIds: unbound.map((m) => m.id)
     };
   }
@@ -237,11 +237,18 @@ window.CC.TabShelf = (() => {
           const target = state.memos.find((m) => m.id === btn.dataset.promoteId);
           if (!target) return;
           target.inBook = true;
-          Storage.checkMilestones(state);
+          const events = Storage.checkMilestones(state);
           Storage.saveState(state);
           app.refreshAll();
+
+          if (isDraft && events.newBook) {
+            app.showToast(`${events.newBook.title}이 완성됐어요.`);
+            openBookModal(events.newBook, false, state, app);
+            return;
+          }
+
           const refreshedBook = isDraft
-            ? buildDraftBook(state.memos.filter((m) => !m.bookId), book.number)
+            ? buildDraftBook(state.memos.filter((m) => !m.bookId), book.number, app)
             : book;
           openBookModal(refreshedBook, isDraft, state, app);
         });
@@ -326,6 +333,7 @@ window.CC.TabShelf = (() => {
     const W = 900;
     const H = hasPhotos ? 980 : 600;
     const seasonProp = CFG.ASSETS.seasonProps[CFG.getCurrentSeason()];
+    const todayKey = app.getTodayKey();
 
     async function drawScene(withSeasonPng) {
       const canvas = document.createElement("canvas");
@@ -341,11 +349,11 @@ window.CC.TabShelf = (() => {
 
       ctx.fillStyle = "#2C2722";
       ctx.font = "bold 30px sans-serif";
-      ctx.fillText("층층기록 · 나의 서재", 54, 78);
+      ctx.fillText("층층노트 · 나의 서재", 54, 78);
       ctx.fillStyle = "#6F665D";
       ctx.font = "20px sans-serif";
       ctx.fillText(
-        `${new Date().toISOString().slice(0, 10)} · ${state.memos.length}조각 · 기록집 ${state.books.length}권`,
+        `${todayKey} · ${state.memos.length}조각 · 기록집 ${state.books.length}권`,
         54,
         114
       );
@@ -388,13 +396,14 @@ window.CC.TabShelf = (() => {
         }
       }
 
-      // 원목 선반 & 책등 세로 제목
+      // 원목 선반 & 책등 세로 제목 (최대 7권 + 가제본: 우측 소품과 비겹침 보장)
       const plankY = H - 110;
-      let bx = 68;
+      let bx = 64;
       const bookH = 230;
-      const bookW = 68;
+      const bookW = 66;
+      const bookGap = 12;
 
-      state.books.slice(-8).forEach((b) => {
+      state.books.slice(-7).forEach((b) => {
         const tp = CFG.TOPICS[b.dominantTopic] || CFG.TOPICS.life;
         ctx.fillStyle = tp.color;
         ctx.fillRect(bx, plankY - bookH, bookW, bookH);
@@ -407,7 +416,7 @@ window.CC.TabShelf = (() => {
         ctx.fillText(String(b.number), bx + bookW / 2, plankY - bookH + 30);
         ctx.font = "600 16px sans-serif";
         drawVerticalText(ctx, b.title.replace(/\s+/g, ""), bx + bookW / 2, plankY - bookH + 62, 22, 7);
-        bx += bookW + 14;
+        bx += bookW + bookGap;
       });
 
       const unbound = state.memos.filter((m) => !m.bookId).length;
@@ -427,7 +436,7 @@ window.CC.TabShelf = (() => {
       if (withSeasonPng) {
         const propImg = await loadImg(seasonProp.src);
         if (propImg) {
-          ctx.drawImage(propImg, W - 180, plankY - 118, 115, 115);
+          ctx.drawImage(propImg, W - 175, plankY - 118, 115, 115);
         }
       }
 
@@ -452,8 +461,10 @@ window.CC.TabShelf = (() => {
       }
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cheungcheung_shelf_${new Date().toISOString().slice(0, 10)}.png`;
+      a.download = `층층노트_서재_${todayKey}.png`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       app.showToast("서재 이미지를 저장했어요.");
     } catch (e) {
       app.showToast("이미지 저장에 실패했어요.");
