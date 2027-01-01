@@ -10,8 +10,9 @@ export function getChosung(str = '') {
 }
 
 export function matchHangul(text = '', query = '') {
-  const q = String(query).trim().toLowerCase();
-  if (!q) return true;
+  const tokens = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return true;
   const target = String(text).toLowerCase();
-  return target.includes(q) || getChosung(target).includes(q);
+  const targetCho = getChosung(target);
+  return tokens.every((tok) => target.includes(tok) || targetCho.includes(tok));
 }
