@@ -1,12 +1,12 @@
 {
   "name": "층층노트",
   "short_name": "층층노트",
-  "description": "막 던져도 층층이 쌓이는 나의 기록집",
+  "description": "가볍게 남긴 하루가 층층이 책이 되는 나의 기록집",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FAF7F2",
-  "theme_color": "#FAF7F2",
+  "background_color": "#F7F3EB",
+  "theme_color": "#F7F3EB",
   "icons": [
     {
       "src": "assets/items/mascot_cheung_wink.png",
