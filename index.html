@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#F8F4EE" />
+  <meta name="theme-color" content="#FAF6EE" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="층층노트" />
   <title>층층노트 · Layer-Day</title>
+  <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/items/icon.png" />
   <link rel="apple-touch-icon" href="./assets/items/icon.png" />
   <link rel="preload" as="image" href="./assets/items/icon.png" />
-  <link rel="preload" as="image" href="./assets/items/house-section.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -22,8 +22,12 @@
     <main id="app-viewport"></main>
     <nav id="tab-bar" aria-label="Main Navigation"></nav>
   </div>
+
   <div id="modal-root"></div>
+  <div id="lightbox-root"></div>
   <div id="toast-root" aria-live="polite"></div>
+  <div id="print-root" aria-hidden="true"></div>
+
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
