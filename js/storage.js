@@ -12,6 +12,13 @@ window.CC.Storage = (() => {
     return `${y}-${m}-${day}`;
   }
 
+  function getMemoPhotoIds(memo) {
+    if (!memo) return [];
+    if (Array.isArray(memo.photoIds) && memo.photoIds.length > 0) return memo.photoIds;
+    if (memo.photoId) return [memo.photoId];
+    return [];
+  }
+
   function requestPersistence() {
     if (navigator.storage && navigator.storage.persist) {
       navigator.storage.persist().catch(() => {});
@@ -23,6 +30,13 @@ window.CC.Storage = (() => {
       version: CFG.VERSION,
       onboarded: false,
       legacyMigrated: false,
+      prefs: {
+        font: "batang",
+        size: "md",
+        theme: "paper",
+        bgArt: true,
+        heroCollapsed: false
+      },
       wordChips: [],
       memos: [],
       todos: [],
@@ -33,15 +47,17 @@ window.CC.Storage = (() => {
         correctionCounts: {},
         autoRhythmFreq: {}
       },
-      flags: {
-        seenTodoNotice: false
-      }
+      flags: { seenTodoNotice: false }
     };
   }
 
   function normalizeState(raw) {
     const base = createEmptyState();
     const state = Object.assign(base, raw || {});
+    state.prefs = Object.assign(
+      { font: "batang", size: "md", theme: "paper", bgArt: true, heroCollapsed: false },
+      state.prefs || {}
+    );
     state.wordChips = Array.isArray(state.wordChips) ? state.wordChips : [];
     state.memos = Array.isArray(state.memos) ? state.memos : [];
     state.todos = Array.isArray(state.todos) ? state.todos : [];
@@ -64,7 +80,6 @@ window.CC.Storage = (() => {
     } catch (e) {
       parsed = null;
     }
-
     const state = normalizeState(parsed);
     if (!state.legacyMigrated) {
       migrateFromLegacyV10(state);
@@ -81,7 +96,6 @@ window.CC.Storage = (() => {
     }
   }
 
-  // 기존 layer_day_v10 원본은 건드리지 않고 읽기만 수행
   function migrateFromLegacyV10(state) {
     state.legacyMigrated = true;
     try {
@@ -102,7 +116,9 @@ window.CC.Storage = (() => {
             inputType: "text",
             question: null,
             rawText: txt.trim(),
+            reflection: null,
             photoId: null,
+            photoIds: [],
             isWallPhoto: false,
             topic: "mind",
             topicSource: "legacy",
@@ -133,11 +149,10 @@ window.CC.Storage = (() => {
         state.onboarded = true;
       }
     } catch (e) {
-      console.warn("기존 v10 데이터 확인 중 예외(원본 유지됨):", e);
+      console.warn("v10 확인 예외(원본 유지):", e);
     }
   }
 
-  // IndexedDB 사진 저장소
   function openPhotoDB() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
@@ -169,54 +184,59 @@ window.CC.Storage = (() => {
         req.onerror = resolve;
         req.onblocked = resolve;
       });
-    } catch (e) {
-      // 무시
-    }
+    } catch (e) {}
   }
 
-  function compressImageFile(file) {
+  function resizeToDataUrl(img, maxSide, quality) {
+    let { width, height } = img;
+    if (width > maxSide || height > maxSide) {
+      if (width >= height) {
+        height = Math.round((height * maxSide) / width);
+        width = maxSide;
+      } else {
+        width = Math.round((width * maxSide) / height);
+        height = maxSide;
+      }
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+
+  // 본문용(1080px) + 피드·엽서용 경량 썸네일(360px) 분리 생성
+  function compressDualImage(file) {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = reject;
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = reject;
-        img.onload = () => {
-          const MAX = 1080;
-          let { width, height } = img;
-          if (width > MAX || height > MAX) {
-            if (width >= height) {
-              height = Math.round((height * MAX) / width);
-              width = MAX;
-            } else {
-              width = Math.round((width * MAX) / height);
-              height = MAX;
-            }
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/jpeg", 0.78));
-        };
-        img.src = reader.result;
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error("이미지 읽기 실패")); };
+      img.onload = () => {
+        try {
+          const dataUrl = resizeToDataUrl(img, 1080, 0.78);
+          const thumbUrl = resizeToDataUrl(img, 360, 0.72);
+          URL.revokeObjectURL(objUrl);
+          resolve({ dataUrl, thumbUrl });
+        } catch (err) {
+          URL.revokeObjectURL(objUrl);
+          reject(err);
+        }
       };
-      reader.readAsDataURL(file);
+      img.src = objUrl;
     });
   }
 
   async function savePhoto(file) {
-    const dataUrl = await compressImageFile(file);
+    const { dataUrl, thumbUrl } = await compressDualImage(file);
     const id = "ph_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
     const db = await openPhotoDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(CFG.PHOTO_STORE, "readwrite");
-      tx.objectStore(CFG.PHOTO_STORE).put({ id, dataUrl, createdAt: Date.now() });
+      tx.objectStore(CFG.PHOTO_STORE).put({ id, dataUrl, thumbUrl, createdAt: Date.now() });
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
-    return { id, dataUrl };
+    return { id, dataUrl, thumbUrl };
   }
 
   async function deletePhoto(photoId) {
@@ -229,24 +249,30 @@ window.CC.Storage = (() => {
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
       });
-    } catch (e) {
-      // 삭제 실패는 치명적이지 않음
-    }
+    } catch (e) {}
   }
 
-  async function getPhotoDataUrl(photoId) {
+  async function getPhoto(photoId, kind) {
     if (!photoId) return null;
     try {
       const db = await openPhotoDB();
       return await new Promise((resolve, reject) => {
         const tx = db.transaction(CFG.PHOTO_STORE, "readonly");
         const req = tx.objectStore(CFG.PHOTO_STORE).get(photoId);
-        req.onsuccess = () => resolve(req.result ? req.result.dataUrl : null);
+        req.onsuccess = () => {
+          const rec = req.result;
+          if (!rec) return resolve(null);
+          resolve(kind === "thumb" ? (rec.thumbUrl || rec.dataUrl) : rec.dataUrl);
+        };
         req.onerror = () => reject(req.error);
       });
     } catch (e) {
       return null;
     }
+  }
+
+  function getPhotoDataUrl(photoId) {
+    return getPhoto(photoId, "full");
   }
 
   async function getAllPhotosMap() {
@@ -274,7 +300,8 @@ window.CC.Storage = (() => {
       const tx = db.transaction(CFG.PHOTO_STORE, "readwrite");
       const store = tx.objectStore(CFG.PHOTO_STORE);
       Object.keys(photosMap).forEach((id) => {
-        store.put({ id, dataUrl: photosMap[id], createdAt: Date.now() });
+        const val = photosMap[id];
+        store.put({ id, dataUrl: val, thumbUrl: val, createdAt: Date.now() });
       });
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
@@ -289,7 +316,6 @@ window.CC.Storage = (() => {
     };
   }
 
-  // 마일스톤 점검: 10조각 편지 / 조각 수 + 본문 최소 편수 충족 시 자동 제본
   function checkMilestones(state) {
     const events = { newLetter: null, newBook: null };
     const total = state.memos.length;
@@ -328,17 +354,14 @@ window.CC.Storage = (() => {
       batch.forEach((m) => {
         m.bookId = bookId;
         topicCounts[m.topic] = (topicCounts[m.topic] || 0) + 1;
-        (m.rhythmTags || []).forEach((t) => {
-          rhythmSummary[t] = (rhythmSummary[t] || 0) + 1;
-        });
-        if (m.photoId && (m.isWallPhoto || !coverPhotoId)) {
-          coverPhotoId = m.photoId;
+        (m.rhythmTags || []).forEach((t) => { rhythmSummary[t] = (rhythmSummary[t] || 0) + 1; });
+        const pids = getMemoPhotoIds(m);
+        if (pids.length > 0 && (m.isWallPhoto || !coverPhotoId)) {
+          coverPhotoId = pids[0];
         }
       });
 
-      const dominantTopic = Object.entries(topicCounts)
-        .sort((a, b) => b[1] - a[1])[0]?.[0] || "life";
-
+      const dominantTopic = Object.entries(topicCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "life";
       const book = {
         id: bookId,
         number: bookNum,
@@ -396,11 +419,14 @@ window.CC.Storage = (() => {
   }
 
   return {
+    getLocalDateKey,
+    getMemoPhotoIds,
     loadState,
     saveState,
     savePhoto,
     deletePhoto,
     deletePhotoDB,
+    getPhoto,
     getPhotoDataUrl,
     getAllPhotosMap,
     getNextBookRequirement,
