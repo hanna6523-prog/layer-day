@@ -1,6 +1,6 @@
 import {
-  DECOR_ITEMS, FLOOR_MAP, FLOOR_ORDER, HOUSE_MOODS, PET_TYPES,
-  PLANT_TYPES, ROOF_PLANTS, ROOF_PLOTS, assetUrl, floorLabel,
+  FLOOR_MAP, FLOOR_ORDER, HOUSE_MOODS, PLANT_TYPES,
+  ROOF_PLANTS, ROOF_PLOTS, assetUrl, floorLabel,
   getCurrentSeason, getPlantStage, itemObj, makeDefaultRoofPlots,
   makeDefaultRoom, petTypeObj, plantTypeObj, roofPlantObj
 } from './config.js';
@@ -17,7 +17,7 @@ function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v));
 }
 
-// 계절별 자동 포인트 소품 매핑
+// 계절별 자동 포인트 소품
 const SEASON_ACCENT = {
   lobby: {
     spring: 'sn_spring_blossom_vase',
@@ -39,196 +39,186 @@ const SEASON_ACCENT = {
   }
 };
 
-// 층별 6단계 자동 채움 설계도 (바닥 접지선·비겹침 구도)
+// room_bg_wide.png 왼쪽(소파·러그·스탠드·액자)을 피해 오른쪽 빈 공간 + 앞마루에 자연스럽게 배치
 const AUTO_ROOM_BLUEPRINTS = {
   '1F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_1f_0a', kind: 'item', itemId: 'mat_welcome', x: 50, y: 4, scale: 0.94, z: 1 },
-      { id: 'auto_1f_0b', kind: 'item', itemId: 'lobby_shoe_bench', x: 24, y: 16, scale: 0.98, z: 2 }
+      { id: 'auto_1f_0', kind: 'item', itemId: 'lobby_shoe_bench', x: 81, y: 18, scale: 0.92, z: 3 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_1f_1', kind: 'item', itemId: 'lobby_board', x: 24, y: 53, scale: 0.92, z: 2 }
+      { id: 'auto_1f_1', kind: 'item', itemId: 'lobby_board', x: 80, y: 57, scale: 0.9, z: 2 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_1f_2', kind: 'item', itemId: 'lobby_umbrella_stand', x: 79, y: 15, scale: 0.94, z: 4 }
+      { id: 'auto_1f_2', kind: 'item', itemId: 'mirror_arch_floor', x: 61, y: 21, scale: 0.92, z: 2 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_1f_3', kind: 'item', itemId: 'mirror_arch_floor', x: 67, y: 17, scale: 0.94, z: 3 }
+      { id: 'auto_1f_3', kind: 'item', itemId: 'lobby_umbrella_stand', x: 92, y: 14, scale: 0.88, z: 4 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_1f_4', kind: 'item', seasonGroup: 'lobby', x: 86, y: 14, scale: 0.9, z: 5 }
+      { id: 'auto_1f_4', kind: 'item', seasonGroup: 'lobby', x: 11, y: 13, scale: 0.88, z: 5 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_1f_5', kind: 'pet', itemId: 'calico_cat', x: 46, y: 7, scale: 0.88, z: 7 }
+      { id: 'auto_1f_5', kind: 'pet', itemId: 'calico_cat', x: 67, y: 6, scale: 0.86, z: 7 }
     ]}
   ],
   '2F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_2f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.95, z: 1 },
-      { id: 'auto_2f_0b', kind: 'item', itemId: 'armchair_cream', x: 25, y: 16, scale: 0.98, z: 2 }
+      { id: 'auto_2f_0', kind: 'item', itemId: 'bookshelf_wood', x: 82, y: 19, scale: 0.96, z: 2 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_2f_1', kind: 'item', itemId: 'table_tea', x: 50, y: 10, scale: 0.94, z: 4 }
+      { id: 'auto_2f_1', kind: 'item', itemId: 'table_tea', x: 58, y: 8, scale: 0.9, z: 4 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_2f_2', kind: 'item', itemId: 'bookshelf_wood', x: 77, y: 17, scale: 0.98, z: 2 }
+      { id: 'auto_2f_2', kind: 'plant', itemId: 'monstera', x: 12, y: 13, scale: 0.88, z: 5 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_2f_3a', kind: 'plant', itemId: 'monstera', x: 13, y: 14, scale: 0.9, z: 5 },
-      { id: 'auto_2f_3b', kind: 'item', itemId: 'frame_hanging', x: 26, y: 54, scale: 0.92, z: 2 }
+      { id: 'auto_2f_3', kind: 'item', itemId: 'clock_wall', x: 64, y: 58, scale: 0.88, z: 2 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_2f_4', kind: 'item', itemId: 'lamp_arch_floor', x: 39, y: 17, scale: 0.92, z: 4 }
+      { id: 'auto_2f_4', kind: 'item', seasonGroup: 'mind', x: 73, y: 9, scale: 0.84, z: 5 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_2f_5a', kind: 'pet', itemId: 'cheese_cat', x: 63, y: 7, scale: 0.88, z: 7 },
-      { id: 'auto_2f_5b', kind: 'item', seasonGroup: 'mind', x: 85, y: 11, scale: 0.84, z: 6 }
+      { id: 'auto_2f_5', kind: 'pet', itemId: 'cheese_cat', x: 87, y: 6, scale: 0.85, z: 7 }
     ]}
   ],
   '3F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_3f_0', kind: 'item', itemId: 'yoga_set', x: 50, y: 8, scale: 0.98, z: 2 }
+      { id: 'auto_3f_0', kind: 'item', itemId: 'yoga_set', x: 62, y: 7, scale: 0.94, z: 2 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_3f_1', kind: 'item', itemId: 'juice_cart', x: 77, y: 16, scale: 0.94, z: 3 }
+      { id: 'auto_3f_1', kind: 'item', itemId: 'juice_cart', x: 83, y: 18, scale: 0.92, z: 3 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_3f_2', kind: 'plant', itemId: 'olive', x: 15, y: 14, scale: 0.9, z: 5 }
+      { id: 'auto_3f_2', kind: 'plant', itemId: 'olive', x: 12, y: 13, scale: 0.88, z: 5 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_3f_3', kind: 'item', itemId: 'mirror_arch_floor', x: 29, y: 17, scale: 0.94, z: 2 }
+      { id: 'auto_3f_3', kind: 'item', itemId: 'mirror_arch_floor', x: 63, y: 21, scale: 0.92, z: 2 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_3f_4', kind: 'item', itemId: 'plant_monstera_stand', x: 86, y: 14, scale: 0.88, z: 5 }
+      { id: 'auto_3f_4', kind: 'item', itemId: 'plant_monstera_stand', x: 92, y: 14, scale: 0.86, z: 5 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_3f_5', kind: 'pet', itemId: 'cheese_dog', x: 65, y: 7, scale: 0.88, z: 7 }
+      { id: 'auto_3f_5', kind: 'pet', itemId: 'cheese_dog', x: 80, y: 6, scale: 0.86, z: 7 }
     ]}
   ],
   '4F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_4f_0a', kind: 'item', itemId: 'rug_jute_round', x: 50, y: 4, scale: 0.94, z: 1 },
-      { id: 'auto_4f_0b', kind: 'item', itemId: 'dining_set', x: 56, y: 15, scale: 0.92, z: 3 }
+      { id: 'auto_4f_0', kind: 'item', itemId: 'dining_set', x: 77, y: 16, scale: 0.9, z: 3 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_4f_1', kind: 'item', itemId: 'clock_wall', x: 24, y: 54, scale: 0.92, z: 2 }
+      { id: 'auto_4f_1', kind: 'item', itemId: 'clock_wall', x: 76, y: 58, scale: 0.88, z: 2 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_4f_2', kind: 'item', itemId: 'sofa_cream_3', x: 24, y: 17, scale: 0.9, z: 2 }
+      { id: 'auto_4f_2', kind: 'plant', itemId: 'herb', x: 12, y: 13, scale: 0.88, z: 5 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_4f_3', kind: 'plant', itemId: 'herb', x: 85, y: 14, scale: 0.9, z: 5 }
+      { id: 'auto_4f_3', kind: 'item', itemId: 'light_chandelier', x: 76, y: 74, scale: 0.86, z: 6 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_4f_4', kind: 'item', itemId: 'light_chandelier', x: 50, y: 67, scale: 0.9, z: 6 }
+      { id: 'auto_4f_4', kind: 'item', seasonGroup: 'home', x: 57, y: 17, scale: 0.84, z: 4 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_4f_5', kind: 'item', seasonGroup: 'home', x: 38, y: 9, scale: 0.85, z: 5 }
+      { id: 'auto_4f_5', kind: 'pet', itemId: 'calico_cat', x: 61, y: 6, scale: 0.85, z: 7 }
     ]}
   ],
   '5F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_5f_0a', kind: 'item', itemId: 'rug_jute_round', x: 50, y: 4, scale: 0.9, z: 1 },
-      { id: 'auto_5f_0b', kind: 'item', itemId: 'desk_study', x: 74, y: 16, scale: 0.98, z: 3 }
+      { id: 'auto_5f_0', kind: 'item', itemId: 'desk_study', x: 80, y: 18, scale: 0.94, z: 3 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_5f_1', kind: 'item', itemId: 'bookshelf_wood', x: 23, y: 17, scale: 0.98, z: 2 }
+      { id: 'auto_5f_1', kind: 'item', itemId: 'bookshelf_wood', x: 59, y: 20, scale: 0.92, z: 2 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_5f_2', kind: 'item', itemId: 'lamp_floor', x: 38, y: 17, scale: 0.94, z: 4 }
+      { id: 'auto_5f_2', kind: 'item', itemId: 'clock_wall', x: 80, y: 58, scale: 0.88, z: 2 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_5f_3', kind: 'item', itemId: 'clock_wall', x: 74, y: 54, scale: 0.9, z: 2 }
+      { id: 'auto_5f_3', kind: 'plant', itemId: 'olive', x: 12, y: 13, scale: 0.88, z: 5 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_5f_4', kind: 'plant', itemId: 'olive', x: 13, y: 14, scale: 0.88, z: 5 }
+      { id: 'auto_5f_4', kind: 'item', itemId: 'lamp_mushroom', x: 55, y: 9, scale: 0.84, z: 5 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_5f_5', kind: 'pet', itemId: 'bunny', x: 54, y: 7, scale: 0.88, z: 7 }
+      { id: 'auto_5f_5', kind: 'pet', itemId: 'bunny', x: 70, y: 6, scale: 0.86, z: 7 }
     ]}
   ],
   '7F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_7f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.92, z: 1 },
-      { id: 'auto_7f_0b', kind: 'item', itemId: 'desk_walnut_study', x: 26, y: 16, scale: 0.94, z: 3 }
+      { id: 'auto_7f_0', kind: 'item', itemId: 'desk_walnut_study', x: 80, y: 18, scale: 0.92, z: 3 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_7f_1', kind: 'item', itemId: 'armchair_sage_set', x: 74, y: 16, scale: 0.94, z: 3 }
+      { id: 'auto_7f_1', kind: 'item', itemId: 'lobby_board', x: 80, y: 58, scale: 0.88, z: 2 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_7f_2', kind: 'plant', itemId: 'monstera', x: 86, y: 14, scale: 0.88, z: 5 }
+      { id: 'auto_7f_2', kind: 'item', itemId: 'armchair_sage_set', x: 59, y: 18, scale: 0.9, z: 2 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_7f_3', kind: 'item', itemId: 'lobby_board', x: 26, y: 54, scale: 0.9, z: 2 }
+      { id: 'auto_7f_3', kind: 'plant', itemId: 'monstera', x: 12, y: 13, scale: 0.88, z: 5 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_7f_4', kind: 'item', itemId: 'lamp_mushroom', x: 46, y: 14, scale: 0.88, z: 5 }
+      { id: 'auto_7f_4', kind: 'item', itemId: 'lamp_mushroom', x: 92, y: 11, scale: 0.84, z: 5 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_7f_5', kind: 'pet', itemId: 'fishbowl', x: 58, y: 11, scale: 0.88, z: 6 }
+      { id: 'auto_7f_5', kind: 'pet', itemId: 'fishbowl', x: 67, y: 8, scale: 0.86, z: 6 }
     ]}
   ],
   '8F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_8f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.92, z: 1 },
-      { id: 'auto_8f_0b', kind: 'item', itemId: 'piano_wood', x: 25, y: 16, scale: 0.98, z: 3 }
+      { id: 'auto_8f_0', kind: 'item', itemId: 'piano_wood', x: 80, y: 18, scale: 0.96, z: 3 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_8f_1', kind: 'item', itemId: 'easel_art', x: 76, y: 16, scale: 0.94, z: 3 }
+      { id: 'auto_8f_1', kind: 'item', itemId: 'easel_art', x: 60, y: 20, scale: 0.9, z: 2 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_8f_2', kind: 'item', itemId: 'lp_player', x: 52, y: 15, scale: 0.92, z: 4 }
+      { id: 'auto_8f_2', kind: 'item', itemId: 'lp_player', x: 56, y: 8, scale: 0.88, z: 4 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_8f_3', kind: 'item', itemId: 'beanbag_sage', x: 64, y: 9, scale: 0.9, z: 5 }
+      { id: 'auto_8f_3', kind: 'item', itemId: 'beanbag_sage', x: 71, y: 7, scale: 0.86, z: 5 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_8f_4', kind: 'item', itemId: 'hobby_headset_cat', x: 38, y: 10, scale: 0.88, z: 6 }
+      { id: 'auto_8f_4', kind: 'item', itemId: 'hobby_headset_cat', x: 91, y: 11, scale: 0.84, z: 6 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_8f_5', kind: 'pet', itemId: 'calico_cat', x: 83, y: 7, scale: 0.86, z: 7 }
+      { id: 'auto_8f_5', kind: 'pet', itemId: 'calico_cat', x: 14, y: 9, scale: 0.84, z: 7 }
     ]}
   ],
   '9F': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_9f_0a', kind: 'item', itemId: 'rug_cream', x: 50, y: 4, scale: 0.95, z: 1 },
-      { id: 'auto_9f_0b', kind: 'item', itemId: 'tent_kids', x: 52, y: 14, scale: 0.92, z: 3 }
+      { id: 'auto_9f_0', kind: 'item', itemId: 'tent_kids', x: 79, y: 18, scale: 0.92, z: 3 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_9f_1', kind: 'item', itemId: 'desk_kids_oak', x: 78, y: 16, scale: 0.95, z: 3 }
+      { id: 'auto_9f_1', kind: 'item', itemId: 'desk_kids_oak', x: 59, y: 19, scale: 0.92, z: 2 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_9f_2', kind: 'item', itemId: 'toy_box', x: 37, y: 9, scale: 0.88, z: 4 }
+      { id: 'auto_9f_2', kind: 'item', itemId: 'toy_box', x: 67, y: 7, scale: 0.86, z: 4 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_9f_3', kind: 'item', itemId: 'mobile_star', x: 50, y: 63, scale: 0.92, z: 5 }
+      { id: 'auto_9f_3', kind: 'item', itemId: 'mobile_star', x: 77, y: 66, scale: 0.9, z: 5 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_9f_4', kind: 'item', itemId: 'bed_bunk_kids', x: 22, y: 17, scale: 0.94, z: 2 }
+      { id: 'auto_9f_4', kind: 'plant', itemId: 'tulip', x: 12, y: 13, scale: 0.86, z: 5 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_9f_5', kind: 'pet', itemId: 'bunny', x: 66, y: 7, scale: 0.88, z: 7 }
+      { id: 'auto_9f_5', kind: 'pet', itemId: 'bunny', x: 86, y: 6, scale: 0.85, z: 7 }
     ]}
   ],
   'B1': [
     { req: { days: 0, habits: 0 }, label: '입주 기본', objs: [
-      { id: 'auto_b1_0a', kind: 'item', itemId: 'bed_wood', x: 26, y: 16, scale: 0.95, z: 2 },
-      { id: 'auto_b1_0b', kind: 'item', itemId: 'lantern_camp', x: 76, y: 13, scale: 0.92, z: 5 }
+      { id: 'auto_b1_0', kind: 'item', itemId: 'bed_wood', x: 79, y: 17, scale: 0.92, z: 2 }
     ]},
     { req: { days: 1, habits: 2 }, label: '기록 1일 또는 습관 2회', objs: [
-      { id: 'auto_b1_1', kind: 'item', itemId: 'rocking_chair', x: 72, y: 16, scale: 0.94, z: 3 }
+      { id: 'auto_b1_1', kind: 'item', itemId: 'lantern_camp', x: 59, y: 9, scale: 0.88, z: 5 }
     ]},
     { req: { days: 2, habits: 4 }, label: '기록 2일 또는 습관 4회', objs: [
-      { id: 'auto_b1_2', kind: 'item', itemId: 'mobile_star', x: 50, y: 63, scale: 0.94, z: 5 }
+      { id: 'auto_b1_2', kind: 'item', itemId: 'mobile_star', x: 79, y: 66, scale: 0.9, z: 5 }
     ]},
     { req: { days: 3, habits: 7 }, label: '기록 3일 또는 습관 7회', objs: [
-      { id: 'auto_b1_3', kind: 'item', itemId: 'lamp_candle_lantern', x: 54, y: 11, scale: 0.92, z: 5 }
+      { id: 'auto_b1_3', kind: 'item', itemId: 'wall_wreath_star', x: 61, y: 58, scale: 0.88, z: 2 }
     ]},
     { req: { days: 5, habits: 10 }, label: '기록 5일 또는 습관 10회', objs: [
-      { id: 'auto_b1_4', kind: 'item', itemId: 'wall_wreath_star', x: 26, y: 55, scale: 0.92, z: 2 }
+      { id: 'auto_b1_4', kind: 'item', itemId: 'lamp_candle_lantern', x: 13, y: 11, scale: 0.88, z: 5 }
     ]},
     { req: { days: 7, habits: 15 }, label: '기록 7일 또는 습관 15회', objs: [
-      { id: 'auto_b1_5', kind: 'pet', itemId: 'cheese_cat', x: 44, y: 7, scale: 0.88, z: 7 }
+      { id: 'auto_b1_5', kind: 'pet', itemId: 'cheese_cat', x: 76, y: 6, scale: 0.85, z: 7 }
     ]}
   ]
 };
@@ -298,7 +288,7 @@ function ensureFxStyle() {
     .fx-bird { animation: fxBirdAnim 1.45s ease-out forwards; }
     .auto-stage-pill {
       position:absolute; top:9px; left:10px; z-index:25;
-      background:rgba(255,252,246,0.88); color:#3F362D;
+      background:rgba(255,252,246,0.90); color:#3F362D;
       border:1px solid rgba(125,105,82,0.22); border-radius:999px;
       padding:3px 10px; font-size:0.74rem; font-weight:800;
       backdrop-filter:blur(4px); pointer-events:none;
@@ -315,6 +305,7 @@ function ensureFxStyle() {
     .auto-step-row:not(.done) .auto-step-badge { background:rgba(0,0,0,0.07); color:#6B6258; }
     .auto-progress-bar { height:7px; border-radius:999px; background:rgba(125,105,82,0.14); overflow:hidden; margin-top:6px; }
     .auto-progress-fill { height:100%; border-radius:999px; background:#5E7A61; transition:width 0.3s ease; }
+    .decor-bottom-spacer { height:88px; }
     @keyframes fxGlowFade { 0% { opacity:0; } 25% { opacity:1; } 100% { opacity:0; } }
     @keyframes fxDropAnim {
       0% { opacity:0; transform: translate(-50%, -32px) scale(0.6); }
@@ -520,11 +511,9 @@ function getProgressMetrics() {
   const stats = getUnlockStats() || {};
   const dayProbe = getUnlockStatus({ unlock: { type: 'days', need: 9999, label: '' } }, stats);
   const habitProbe = getUnlockStatus({ unlock: { type: 'habits', need: 9999, label: '' } }, stats);
-  const waterProbe = getUnlockStatus({ unlock: { type: 'water', need: 9999, label: '' } }, stats);
   return {
     days: Number(dayProbe?.cur ?? stats.days ?? (store.decor.stageLitDates || []).length ?? 0),
-    habits: Number(habitProbe?.cur ?? stats.habits ?? 0),
-    water: Number(waterProbe?.cur ?? stats.water ?? 0)
+    habits: Number(habitProbe?.cur ?? stats.habits ?? 0)
   };
 }
 
@@ -555,9 +544,7 @@ function evaluateAutoRoom(floorId) {
   const metrics = getProgressMetrics();
   const placed = [];
   const stepStates = steps.map((step, idx) => {
-    const unlocked = idx === 0
-      || metrics.days >= step.req.days
-      || metrics.habits >= step.req.habits;
+    const unlocked = idx === 0 || metrics.days >= step.req.days || metrics.habits >= step.req.habits;
     const resolvedObjs = step.objs.map(resolveBlueprintObj);
     if (unlocked) {
       resolvedObjs.forEach((o) => {
@@ -571,7 +558,6 @@ function evaluateAutoRoom(floorId) {
     return { idx, label: step.label, unlocked, names, objs: resolvedObjs };
   });
 
-  // 다른 화면(우리 집 보기 등)에서도 자동 채움 방이 그대로 보이도록 메모리 동기화
   const room = getRoom(floorId);
   room.placed = placed;
 
@@ -607,8 +593,7 @@ function computeObjBox(obj, meta) {
   return { wPct, hPct };
 }
 
-// 기존 상점 모달 호출 호환용 → '자동 채움 도감' 안내 창으로 전환
-export function openShopModal(ctx, mode, onRerender, toast) {
+export function openShopModal(ctx, mode, onRerender) {
   const modal = document.getElementById('shopModal');
   const body = document.getElementById('shopBody');
   const titleEl = document.getElementById('shopModalTitle');
@@ -616,7 +601,7 @@ export function openShopModal(ctx, mode, onRerender, toast) {
 
   const enabledIndoor = FLOOR_ORDER.filter((id) => id !== 'RF' && isFloorEnabled(id));
   const metrics = getProgressMetrics();
-  titleEl.textContent = '🏡 우리 집 자동 채움 도감';
+  titleEl.textContent = '🏡 우리 집 자동 채움 현황';
 
   body.innerHTML = `
     <div class="row-sub" style="margin-bottom:10px;line-height:1.5;">
@@ -718,9 +703,6 @@ function renderLivingRooftopCard(ctx) {
       <div class="row-sub" style="margin-top:6px;text-align:center;">
         💧 물 주기 <b>${rf.water || 0}회</b> · 🐦 새 방문 <b>${rf.birdVisits || 0}회</b> · 🧺 수확 <b>${rf.harvested || 0}회</b>
       </div>
-      <div class="row-sub" style="margin-top:2px;text-align:center;font-size:0.74rem;">
-        💡 위 씨앗·물을 화분으로 끌어 놓거나, 화분을 톡 눌러 골라 심고 키워보세요!
-      </div>
 
       ${selMeta ? `
         <div class="decor-panel-box" style="margin-top:8px;">
@@ -777,16 +759,6 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
       </div>`;
   }).join('');
 
-  const helpBoxHtml = ctx.showDecorHelp ? `
-    <div class="decor-help-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <b>🏡 자동 채움 방 안내</b>
-        <button class="btn btn-soft btn-sm" style="padding:2px 8px;" data-toggle-decor-help="1" type="button">닫기</button>
-      </div>
-      <div>• 따로 배치하지 않아도 <b>하루 기록과 습관 체크</b>가 쌓이면 방이 저절로 채워져요.</div>
-      <div>• 계절에 따라 소품이 바뀌고, 방 안의 반려동물이나 화분을 톡 눌러 교감할 수 있어요.</div>
-    </div>` : '';
-
   const waterReady = (store.decor.waterDrops || 0) > 0;
   const moodId = room.mood || store.config.houseMood || 'french_wood';
   const mood = HOUSE_MOODS.find((m) => m.id === moodId) || HOUSE_MOODS[0];
@@ -807,7 +779,6 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
   const curSeasonName = seasonNames[getCurrentSeason()] || '계절';
 
   return `
-    ${helpBoxHtml}
     <section class="card" style="padding:11px 12px;">
       <div class="chip-bar" style="margin-bottom:8px;">${floorChips}</div>
 
@@ -853,7 +824,7 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         <button class="btn btn-soft btn-sm" data-open-shop="indoor" type="button">전체 방 보기</button>
       </div>
       <div class="row-sub">
-        현재 기록 <b>${autoInfo.metrics.days}일</b> · 습관 <b>${autoInfo.metrics.habits}회</b>
+        기록 <b>${autoInfo.metrics.days}일</b> · 습관 <b>${autoInfo.metrics.habits}회</b>
         ${autoInfo.nextStep
           ? `· 다음 도착: <b>${esc(autoInfo.nextStep.names)}</b>`
           : '· 이 방이 모두 채워졌어요 ✨'}
@@ -872,10 +843,10 @@ export function renderDecorView(ctx, { isFloorMode = false } = {}) {
         `).join('')}
       </div>
     </section>
+    <div class="decor-bottom-spacer" aria-hidden="true"></div>
   `;
 }
 
-// 기존 외부 호출 호환 유지 (자동 채움 모드에서는 슬라이더 미사용)
 export function bindDecorSliders() {}
 
 export function bindRoofDrag(root, ctx, rerender, toast) {
@@ -984,7 +955,6 @@ export function bindRoofDrag(root, ctx, rerender, toast) {
   });
 }
 
-// 실내 방은 드래그 대신 가벼운 터치 교감만 연결 (옥상 드래그는 그대로 유지)
 export function bindDecorDrag(root, ctx, rerender, toast) {
   bindRoofDrag(root, ctx, rerender, toast);
 
@@ -1080,7 +1050,7 @@ export function handleDecorAction(e, ctx, rerender, toast) {
   if (t.dataset.decorFloor) { ctx.decorFloor = t.dataset.decorFloor; rerender(); return true; }
   if (t.dataset.toggleDecorHelp) { ctx.showDecorHelp = !ctx.showDecorHelp; rerender(); return true; }
   if (t.dataset.togglePlantPanel) { ctx.showPlantPanel = !ctx.showPlantPanel; rerender(); return true; }
-  if (t.dataset.openShop) { openShopModal(ctx, t.dataset.openShop, rerender, toast); return true; }
+  if (t.dataset.openShop) { openShopModal(ctx, t.dataset.openShop, rerender); return true; }
 
   if (t.dataset.toggleBgmode) {
     const fid = t.dataset.toggleBgmode;
