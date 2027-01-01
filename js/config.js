@@ -1,101 +1,94 @@
-
-window.CC = window.CC || {};
-
-window.CC.CONFIG = {
-  VERSION: "40.0",
-  STORAGE_KEY: "layer_record_v40",
-  LEGACY_KEY: "layer_day_v10",
-  PHOTO_DB_NAME: "layer_photos_v40",
-  PHOTO_STORE: "photos",
-
-  // 빈 첫 책 방지: 조각 수 + 책 본문(🔖) 최소 편수 동시 충족 시 제본
-  FIRST_BOOK_PIECES: 10,
-  FIRST_BOOK_MIN_BODY: 3,
-  NEXT_BOOK_PIECES: 30,
-  NEXT_BOOK_MIN_BODY: 8,
-  LETTER_INTERVAL: 10,
-
-  ASSETS: {
-    mailboxClosed: "assets/items/mailbox_closed.png",
-    mailboxOpen: "assets/items/mailbox_open.png",
-    mascotWink: "assets/items/mascot_cheung_wink.png",
-    mascotLetter: "assets/items/mascot_cheung_letter.png",
-    mascotCheer: "assets/items/mascot_cheung_cheer.png",
-    seasonProps: {
-      spring: { label: "봄", src: "assets/items/sn_spring_blossom_vase.png" },
-      summer: { label: "여름", src: "assets/items/sn_summer_lemonade_tray.png" },
-      autumn: { label: "가을", src: "assets/items/sn_autumn_candle_warmer.png" },
-      winter: { label: "겨울", src: "assets/items/sn_winter_mini_tree.png" }
-    }
-  },
-
-  TOPICS: {
-    life:  { id: "life",  label: "일상", color: "#7B9076" },
-    talk:  { id: "talk",  label: "대화", color: "#C2846B" },
-    mind:  { id: "mind",  label: "생각", color: "#74839E" },
-    study: { id: "study", label: "배움", color: "#A2865E" },
-    work:  { id: "work",  label: "일",   color: "#6C777A" }
-  },
-
-  // O/X가 명확한 보편 단어 칩 8개
-  DEFAULT_WORD_CHIPS: [
-    "산책", "운동", "스트레칭",
-    "환기", "청소", "빨래",
-    "독서", "공부"
-  ],
-
-  QUICK_CHIPS: [
-    { id: "q_good",  label: "😊 좋음",        topic: "mind", tag: "좋음" },
-    { id: "q_okay",  label: "😐 보통",        topic: "life", tag: "보통" },
-    { id: "q_tired", label: "😮‍💨 피곤",      topic: "life", tag: "피곤" },
-    { id: "q_rest",  label: "☕ 휴식",        topic: "life", tag: "휴식" },
-    { id: "q_meal",  label: "🍽️ 맛있는 식사", topic: "life", tag: "맛있는 식사" }
-  ],
-
-  PLACEHOLDERS: [
-    "할 일, 생각, 한 줄 메모 입력",
-    "예: 20분 산책, 책 15쪽 읽음",
-    "예: 우유 사기, 치과 예약",
-    "사진이나 짧은 한 마디도 바로 기록"
-  ],
-
-  QUESTIONS: [
-    "오늘 가장 기억에 남는 장면은 무엇인가요?",
-    "오늘 누군가와 나눈 말 중 떠오르는 한 마디가 있나요?",
-    "지금 머릿속에서 가장 신경 쓰이는 일은 무엇인가요?",
-    "오늘 하루 중 잠깐이라도 기분이 좋았던 순간은?",
-    "요즘 자주 미루고 있는 일 하나만 적어볼까요?",
-    "최근에 새로 알게 되거나 인상 깊었던 문장이 있나요?",
-    "오늘 나에게 수고했다고 말해주고 싶은 일은?",
-    "이번 주 안에 꼭 처리해야 할 일은 무엇인가요?"
-  ],
-
-  SAMPLE_BUBBLES: [
-    {
-      label: "예시 · 반복",
-      text: "퇴근길 20분 산책",
-      badges: ["일상", "✓ 산책", "횟수 집계"],
-      hint: "반복 일상은 기록집 1쪽에 횟수로만 묶여요."
-    },
-    {
-      label: "예시 · 글",
-      text: "요즘 좀 바빴는데 오랜만에 마음이 편해졌다.",
-      badges: ["생각", "🔖 책 수록"],
-      hint: "생각·대화·느낌은 기록집 본문에 실려요."
-    },
-    {
-      label: "예시 · 사진",
-      text: "오늘 잘 나온 사진 한 장",
-      badges: ["일상", "🖼️ 벽 액자", "🔖 책 수록"],
-      hint: "사진은 서재 위 벽면에 걸어둘 수 있어요."
-    }
-  ],
-
-  getCurrentSeason() {
-    const m = new Date().getMonth() + 1;
-    if (m >= 3 && m <= 5) return "spring";
-    if (m >= 6 && m <= 8) return "summer";
-    if (m >= 9 && m <= 11) return "autumn";
-    return "winter";
-  }
+// 추후 Firebase 클라우드 동기화 연동 시 기존 키 값을 그대로 넣으면 됩니다.
+// 비워 두어도 브라우저 로컬 저장소로 100% 정상 작동합니다.
+export const FIREBASE_CONFIG = {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  storageBucket: '',
+  messagingSenderId: '',
+  appId: '',
 };
+
+export const ROOMS = [
+  { id: 'daily',    floor: 1, shortName: '일상', name: '일상방', subtitle: '하루의 소소한 장면과 감사',     color: '#C97B56', bg: '#FDF0E8' },
+  { id: 'talk',     floor: 2, shortName: '대화', name: '대화방', subtitle: '사람들과 나눈 따뜻한 말',       color: '#5D8A74', bg: '#ECF4EF' },
+  { id: 'study',    floor: 3, shortName: '배움', name: '배움방', subtitle: '책과 강의에서 건진 문장',       color: '#5B7EA1', bg: '#EDF2F7' },
+  { id: 'workshop', floor: 4, shortName: '작업', name: '작업실', subtitle: '진행 중인 프로젝트와 할 일',     color: '#B5893D', bg: '#FBF4E4' },
+  { id: 'thought',  floor: 5, shortName: '생각', name: '생각방', subtitle: '문득 떠오른 영감과 글감',       color: '#8273A3', bg: '#F3EFF8' },
+];
+
+export const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
+
+export const FONTS = [
+  { key: 'gothic',   name: '단정한 고딕', desc: '깔끔하고 또렷한 기본 서체',            sample: '오늘의 기록을 깔끔하게 남겨요', family: "'Noto Sans KR', sans-serif" },
+  { key: 'myeongjo', name: '책장 명조',   desc: '에세이와 독서 기록에 어울리는 서체',    sample: '한 권의 책처럼 차분히 쌓여요',  family: "'Gowun Batang', serif" },
+  { key: 'dodum',    name: '포근한 돋움', desc: '부드럽고 따뜻한 손느낌 서체',          sample: '다정하고 따뜻한 하루의 온도',   family: "'Gowun Dodum', sans-serif" },
+];
+
+export const DEFAULT_HABITS = ['☀️ 감사 1줄', '📖 독서 15분', '🚶 산책·운동', '💧 물 마시기'];
+
+export const DEFAULT_GOALS = [
+  { id: 'goal_1', title: '매일 감사와 일상 1줄 남기기', roomId: 'daily', targetPerMonth: 20 },
+  { id: 'goal_2', title: '책 읽고 인상 깊은 문장 모으기', roomId: 'study', targetPerMonth: 8 },
+  { id: 'goal_3', title: '나만의 에세이 초안 꾸준히 쌓기', roomId: 'thought', targetPerMonth: 4 },
+];
+
+export const ASSETS = {
+  icon: './assets/images/icon.png',
+  houseSection: './assets/illustrations/house-section.png',
+  rooftop: './assets/illustrations/rooftop.png',
+  rooms: {
+    daily: './assets/illustrations/room-daily.png',
+    talk: './assets/illustrations/room-talk.png',
+    study: './assets/illustrations/room-study.png',
+    workshop: './assets/illustrations/room-workshop.png',
+    thought: './assets/illustrations/room-thought.png',
+  },
+};
+
+export function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function formatDate(ts, withTime = true) {
+  const d = new Date(ts);
+  const opts = withTime
+    ? { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+    : { year: 'numeric', month: 'numeric', day: 'numeric' };
+  return d.toLocaleDateString('ko-KR', opts);
+}
+
+let toastTimer = null;
+export function showToast(message) {
+  const root = document.getElementById('toast-root');
+  if (!root) return;
+  root.innerHTML = `<div class="toast">${escapeHtml(message)}</div>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    root.innerHTML = '';
+  }, 2200);
+}
+
+export function openModal(html, { center = false, onMount = null } = {}) {
+  const root = document.getElementById('modal-root');
+  if (!root) return;
+  root.innerHTML = `<div class="modal-backdrop ${center ? 'center' : ''}" id="active-modal-backdrop">${html}</div>`;
+  const backdrop = document.getElementById('active-modal-backdrop');
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeModal();
+  });
+  root.querySelectorAll('[data-close-modal]').forEach((btn) => {
+    btn.addEventListener('click', closeModal);
+  });
+  if (typeof onMount === 'function') onMount(root);
+}
+
+export function closeModal() {
+  const root = document.getElementById('modal-root');
+  if (root) root.innerHTML = '';
+}
