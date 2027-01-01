@@ -1,7 +1,8 @@
 import { signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  FLOOR_MAP, HOBBY_LIST, MICRO_WORKOUTS, SELF_REFLECTION_PROMPTS,
-  STUDY_TOPIC_IDEAS, WEATHERS, assetUrl, detectLang, floorLabel, setLangPref
+  FLOOR_MAP, FLOOR_ORDER, HOBBY_LIST, MICRO_WORKOUTS, SELF_REFLECTION_PROMPTS,
+  STUDY_TOPIC_IDEAS, WEATHERS, assetUrl, detectLang, floorLabel,
+  makeDefaultRoom, setLangPref
 } from './config.js';
 import { bindDecorDrag, handleDecorAction, hydratePlantSprites } from './decor.js';
 import { hasUnreadMail, renderMainView } from './floors_core.js';
@@ -22,12 +23,11 @@ import {
   addStudyCuriosity, addStudyPlan, addStudyTask, auth, bindStoreCallbacks,
   countOpenedDays, deleteBook, deleteCustomExpenseCat, deleteExpense,
   deleteNote, deleteStudyCuriosity, deleteStudyPlan, deleteStudyTask,
-  displayFloorNum, genId, getDayRec, getLocalDateStr, getYM,
-  hasClaimableBox, initAuthListener, isDecorUnlocked,
-  isFloorEnabled, playDing, provider, rewardHabitAction,
-  saveBodyRecoverySignal, saveBook, saveConfig, saveDay, saveGratitudeLine,
-  sendStudyToHobby, setStudyCompassField, setStudyFocusTopic, shiftDate,
-  stepStudyRound, store, toggleBodyPart, toggleBodyRecoveryChip,
+  displayFloorNum, genId, getDayRec, getLocalDateStr, getUnlockStats, getYM,
+  hasClaimableBox, initAuthListener, isFloorEnabled, playDing, provider,
+  rewardHabitAction, saveBodyRecoverySignal, saveBook, saveConfig, saveDay,
+  saveGratitudeLine, sendStudyToHobby, setStudyCompassField, setStudyFocusTopic,
+  shiftDate, stepStudyRound, store, toggleBodyPart, toggleBodyRecoveryChip,
   toggleGoalStep, toggleStudyTask
 } from './store.js';
 
@@ -42,12 +42,40 @@ function loadMascotPos() {
   return null;
 }
 
+// 모든 화면 하단 가림 방지 + 우편함 가로 정렬 보장 스타일
+function injectAppPolishStyle() {
+  if (document.getElementById('layerDayPolishV39')) return;
+  const st = document.createElement('style');
+  st.id = 'layerDayPolishV39';
+  st.textContent = `
+    #appMain { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
+    .simple-rep-row { display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important; align-items:center !important; gap:10px !important; }
+  `;
+  document.head.appendChild(st);
+}
+
+// 기존 저장된 스티커 배치 가구를 비우고 각 방을 완성 일러스트(hero) 모드로 통일
+function normalizeRoomsToFinishedArt() {
+  if (!store.decor) return;
+  if (!store.decor.rooms) store.decor.rooms = {};
+  let changed = false;
+  FLOOR_ORDER.forEach((fid) => {
+    const r = store.decor.rooms[fid] || makeDefaultRoom(fid);
+    const targetMode = (fid === '5F' && r.bgMode === 'alt') ? 'alt' : 'hero';
+    if (r.bgMode !== targetMode) { r.bgMode = targetMode; changed = true; }
+    if (Array.isArray(r.placed) && r.placed.length > 0) { r.placed = []; changed = true; }
+    else if (!Array.isArray(r.placed)) { r.placed = []; changed = true; }
+    store.decor.rooms[fid] = r;
+  });
+  if (changed) saveConfig();
+}
+
 const ctx = {
   lang: detectLang(), view: 'floor', floor: '1F', prevFloor: '1F', date: getLocalDateStr(),
-  decorFloor: '2F', decorCat: 'all', bagExpanded: false, hobbyExpanded: false,
+  decorFloor: '1F', homeSubTab: 'roof', decorCat: 'all', bagExpanded: false, hobbyExpanded: false,
   selectedObjId: '', selectedRoofSlot: null, dragSeedId: 'tulip',
   expandedLists: {}, openZoneGuides: {}, openKidRooms: {},
-  showDecorHelp: false, showPlantPanel: false, showAutoSteps: false,
+  showDecorHelp: false, showPlantPanel: false,
   reflectCat: 'all', reflectId: '', showReflectList: false,
   lobbyHubOpen: true, lobbyTowerOpen: false, showTodoTime: false,
   pickedMicro: null, mealRecId: '', choreCat: 'floor', rolledHobby: '',
@@ -119,7 +147,10 @@ function updateHeaderAndNav() {
   const litMini = document.getElementById('headerLitMini');
   if (litMini) {
     const opened = countOpenedDays(getYM(ctx.date));
-    litMini.textContent = `🪟 이번 달 ${opened}일 불 켜짐`;
+    const totalDays = Number(getUnlockStats()?.days || 0);
+    litMini.textContent = totalDays > opened
+      ? `🪟 이번 달 ${opened}일 · 누적 ${totalDays}일`
+      : `🪟 이번 달 ${opened}일 불 켜짐`;
   }
 
   const themeBtn = document.getElementById('themeToggleBtn');
@@ -134,40 +165,48 @@ function updateHeaderAndNav() {
     ind.innerHTML = '';
   } else {
     ind.style.display = 'flex';
-    const activeFid = ctx.decorFloor || '2F';
-    const f = FLOOR_MAP[activeFid] || FLOOR_MAP['1F'];
+    const isRooms = ctx.homeSubTab === 'rooms';
+    const activeFid = isRooms ? (ctx.decorFloor || '1F') : 'RF';
+    const f = FLOOR_MAP[activeFid] || FLOOR_MAP['RF'];
     const lbl = floorLabel(activeFid, ctx.lang, store.config.devotionOn);
     const dNum = displayFloorNum(activeFid);
     ind.innerHTML = `
       <div class="floor-badge">
-        <span class="floor-num">우리 집</span>
+        <span class="floor-num">${isRooms ? '방 그림' : '옥상'}</span>
         <img src="${assetUrl(f.badge)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
         <span style="display:none;font-size:1.55rem;">${f.icon}</span>
-        <span>${dNum} ${lbl.name}</span>
+        <span>${isRooms ? `${dNum} ${lbl.name}` : '옥상 정원'}</span>
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
-        ${activeFid !== '1F' ? `<button class="btn btn-soft btn-sm" id="indBackRoomBtn" type="button">← ${dNum}로</button>` : ''}
         <button class="btn btn-primary btn-sm" id="indLobbyBtn" type="button">🏠 로비</button>
       </div>`;
-    document.getElementById('indBackRoomBtn')?.addEventListener('click', () => goFloor(activeFid));
     document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
   }
 
-  // 하단 '꾸미기' 라벨을 '우리 집'으로 자연스럽게 표시
+  // 하단 가운데 탭을 '🌻 옥상 정원'으로 표시
   const decorBtn = document.querySelector('.bnav-btn[data-bnav="decor"]');
   if (decorBtn) {
+    const img = decorBtn.querySelector('img');
+    if (img && !img.dataset.roofSwapped) {
+      img.src = assetUrl('badge_sunflower.png');
+      img.dataset.roofSwapped = '1';
+    }
     decorBtn.childNodes.forEach((n) => {
-      if (n.nodeType === 3 && n.textContent.trim() === '꾸미기') n.textContent = '우리 집';
+      if (n.nodeType === 3 && (n.textContent.trim() === '꾸미기' || n.textContent.trim() === '우리 집')) {
+        n.textContent = '옥상 정원';
+      }
     });
     decorBtn.querySelectorAll('span').forEach((sp) => {
-      if (sp.textContent.trim() === '꾸미기') sp.textContent = '우리 집';
+      if (sp.textContent.trim() === '꾸미기' || sp.textContent.trim() === '우리 집') {
+        sp.textContent = '옥상 정원';
+      }
     });
   }
 
   document.querySelectorAll('.bnav-btn').forEach((b) => {
     const k = b.dataset.bnav;
     const act = (k === '1F' && ctx.view === 'floor' && ctx.floor === '1F')
-      || (k === 'decor' && ctx.view === 'decor');
+      || (k === 'decor' && (ctx.view === 'decor' || (ctx.view === 'floor' && ctx.floor === 'RF')));
     b.classList.toggle('active', act);
   });
 
@@ -286,6 +325,7 @@ function bindMascotDrag(main) {
 }
 
 function render() {
+  injectAppPolishStyle();
   if (ctx.view === 'floor' && !isFloorEnabled(ctx.floor)) ctx.floor = '1F';
   updateHeaderAndNav();
   const main = document.getElementById('appMain');
@@ -367,18 +407,6 @@ function bindMainInputs(main) {
     saveDay(ctx.date);
     if (field === 'book' && inp.value.trim()) rewardHabitAction({ floorId: '9F', kind: `kbook_${kidId}`, dateStr: ctx.date });
     updateHeaderAndNav();
-  }));
-
-  main.querySelectorAll('[data-plant-type]').forEach((sel) => sel.addEventListener('change', () => {
-    const fid = sel.dataset.plantType;
-    if (!store.decor.plants[fid]) store.decor.plants[fid] = { type: sel.value, water: 0 };
-    else store.decor.plants[fid].type = sel.value;
-    const plObj = (store.decor.rooms[fid]?.placed || []).find((o) => o.kind === 'plant');
-    if (plObj) plObj.itemId = sel.value;
-    saveConfig({ immediate: true }); render();
-  }));
-  main.querySelectorAll('[data-room-mood]').forEach((sel) => sel.addEventListener('change', () => {
-    store.decor.rooms[sel.dataset.roomMood].mood = sel.value; saveConfig({ immediate: true }); render();
   }));
 
   const submitTodo = () => {
@@ -603,13 +631,12 @@ document.getElementById('appMain').addEventListener('click', async (e) => {
   if (t.dataset.openQuoteEditor) { openQuoteEditor(render); return; }
   if (t.dataset.quickDecor) {
     e.stopPropagation();
-    if (!isDecorUnlocked()) {
-      toast('불 켜진 날 2일이 되면 우리 집 방 보기와 옥상 정원이 열려요! (설정에서 바로 열 수도 있어요)');
-      return;
-    }
+    const target = t.dataset.quickDecor;
     if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
-    ctx.view = 'decor'; ctx.decorFloor = t.dataset.quickDecor === 'RF' ? '2F' : t.dataset.quickDecor;
-    ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false; ctx.showAutoSteps = false;
+    ctx.view = 'decor';
+    ctx.homeSubTab = target === 'RF' ? 'roof' : 'rooms';
+    ctx.decorFloor = target === 'RF' ? '1F' : target;
+    ctx.selectedRoofSlot = null;
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -722,16 +749,12 @@ document.querySelectorAll('.bnav-btn').forEach((btn) => btn.addEventListener('cl
   if (k === '1F') goLobbyInstant();
   else if (k === 'elevator') renderElevatorModal(ctx, goFloor, render, toast);
   else if (k === 'decor') {
-    if (!isDecorUnlocked()) {
-      toast('불 켜진 날 2일이 되면 우리 집 방 보기와 옥상 정원이 열려요! (설정에서 바로 열 수도 있어요)');
-      return;
-    }
-    if (ctx.view === 'floor') {
-      ctx.prevFloor = ctx.floor;
-      ctx.decorFloor = (ctx.floor !== 'RF' && isFloorEnabled(ctx.floor)) ? ctx.floor : '2F';
-    }
-    ctx.view = 'decor'; ctx.selectedObjId = ''; ctx.bagExpanded = false; ctx.showDecorHelp = false; ctx.showPlantPanel = false; ctx.showAutoSteps = false;
-    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (ctx.view === 'floor') ctx.prevFloor = ctx.floor;
+    ctx.view = 'decor';
+    ctx.homeSubTab = 'roof';
+    ctx.selectedRoofSlot = null;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   else if (k === 'report') openReportModal(7, render);
   else if (k === 'settings') openSettingsModal(ctx, render, () => refreshGcal(false), toast, authControls);
@@ -755,8 +778,10 @@ bindStoreCallbacks({ syncBadge: setSyncBadge, toast });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
 initAuthListener(() => {
+  normalizeRoomsToFinishedArt();
   render();
   refreshGcal(true);
   if (!store.config.onboarded) openOnboardingModal(render);
 });
+normalizeRoomsToFinishedArt();
 render();
