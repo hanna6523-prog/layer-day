@@ -1,7 +1,8 @@
 import {
-  ROOMS, escapeHtml, openModal, closeModal, showToast,
+  ROOMS, getRoomText, t,
+  escapeHtml, openModal, closeModal, showToast,
 } from './config.js';
-import { predictRoom } from './classifier.js';
+import { parseLine } from './classifier.js';
 import { store, compressImage } from './storage.js';
 
 let expandedId = null;
@@ -17,7 +18,6 @@ function detectTrack(file, dataUrl) {
     const img = new Image();
     img.onload = () => {
       const ratio = img.height / Math.max(1, img.width);
-      // 세로로 긴 화면 캡처 비율 자동 감지
       resolve(ratio >= 1.85 ? 'screenshot_merge' : 'photo_burst');
     };
     img.onerror = () => resolve('photo_burst');
@@ -26,10 +26,15 @@ function detectTrack(file, dataUrl) {
 }
 
 async function handleUploadFiles(fileList) {
+  const { lang } = store.getState();
   const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
   if (files.length === 0) return;
 
-  showToast(`사진 ${files.length}장을 압축·분류하는 중...`);
+  showToast(
+    lang === 'en'
+      ? `Compressing & sorting ${files.length} photo(s)...`
+      : `사진 ${files.length}장을 압축·분류하는 중...`
+  );
 
   const burstPhotos = [];
   const shotItems = [];
@@ -44,7 +49,7 @@ async function handleUploadFiles(fileList) {
         burstPhotos.push(uri);
       }
     } catch {
-      // 손상된 파일은 건너뜀
+      // 손상된 파일 건너뜀
     }
   }
 
@@ -57,10 +62,14 @@ async function handleUploadFiles(fileList) {
       track: 'photo_burst',
       roomId: 'daily',
       title:
-        burstPhotos.length > 1
-          ? `새로 고른 사진 (연사 ${burstPhotos.length}장 중 베스트 1장)`
-          : '새로 고른 일상 사진 1장',
-      extractedText: '오늘 남겨두고 싶은 장면.',
+        lang === 'en'
+          ? (burstPhotos.length > 1
+              ? `New photos (best 1 of ${burstPhotos.length})`
+              : '1 new everyday photo')
+          : (burstPhotos.length > 1
+              ? `새로 고른 사진 (연사 ${burstPhotos.length}장 중 베스트 1장)`
+              : '새로 고른 일상 사진 1장'),
+      extractedText: lang === 'en' ? 'A moment worth keeping today.' : '오늘 남겨두고 싶은 장면.',
       bestPhotoUri: burstPhotos[0],
       alternativeUris: burstPhotos,
     });
@@ -71,8 +80,14 @@ async function handleUploadFiles(fileList) {
       id: `shot_${now + 1}`,
       track: 'screenshot_merge',
       roomId: 'study',
-      title: `스크린샷 ${shotItems.length}장 감지 (텍스트로 깔끔 정리)`,
-      extractedText: '캡처에서 기억하고 싶은 핵심 문장을 여기에 적어보세요.',
+      title:
+        lang === 'en'
+          ? `${shotItems.length} screenshot(s) detected (save as clean text)`
+          : `스크린샷 ${shotItems.length}장 감지 (텍스트로 깔끔 정리)`,
+      extractedText:
+        lang === 'en'
+          ? 'Write down the key takeaway from this screenshot.'
+          : '캡처에서 기억하고 싶은 핵심 문장을 여기에 적어보세요.',
       bestPhotoUri: shotItems[0].uri,
       screenshotCount: shotItems.length,
     });
@@ -80,20 +95,21 @@ async function handleUploadFiles(fileList) {
 
   if (newCandidates.length > 0) {
     store.addInboxCandidates(newCandidates);
-    showToast(`정리함에 ${newCandidates.length}건이 추가되었어요.`);
+    showToast(
+      lang === 'en'
+        ? `Added ${newCandidates.length} item(s) to Photo Inbox.`
+        : `정리함에 ${newCandidates.length}건이 추가되었어요.`
+    );
     openPhotoCuratorModal();
   }
 }
 
 export function openPhotoCuratorModal() {
-  const { inboxCandidates, learnedMap } = store.getState();
+  const { inboxCandidates, learnedMap, lang } = store.getState();
 
   const cardsHtml =
     inboxCandidates.length === 0
-      ? `<div class="empty-card">
-           오늘 정리할 사진·캡처를 모두 확인했어요.<br/>
-           위 버튼으로 갤러리 사진을 불러와 베스트 컷을 골라보세요.
-         </div>`
+      ? `<div class="empty-card">${escapeHtml(t('inboxEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
       : inboxCandidates
           .map((item) => {
             const isExpanded = expandedId === item.id;
@@ -103,22 +119,22 @@ export function openPhotoCuratorModal() {
             return `
               <div class="card note-card" data-cand-id="${escapeHtml(item.id)}">
                 <div>
-                  <span class="room-pill" style="background:#FFF6EB; color:#6E4B2E;">
-                    ${item.track === 'photo_burst' ? '📷 베스트 컷 선별' : '📄 스크린샷 텍스트 정리'}
+                  <span class="room-pill" style="background:#FFF5E8; color:#6E4B2E;">
+                    ${escapeHtml(item.track === 'photo_burst' ? t('inboxTrackPhoto', lang) : t('inboxTrackShot', lang))}
                   </span>
                 </div>
 
-                <strong style="font-size:15px;">${escapeHtml(item.title)}</strong>
+                <strong style="font-size:16px;">${escapeHtml(item.title)}</strong>
 
                 ${
                   item.track === 'photo_burst' && item.bestPhotoUri
                     ? `<div style="position:relative; border-radius:14px; overflow:hidden;">
-                         <img src="${item.bestPhotoUri}" alt="선별 사진" style="width:100%; height:200px; object-fit:cover; display:block;" />
+                         <img src="${item.bestPhotoUri}" alt="선별 사진" style="width:100%; height:210px; object-fit:cover; display:block;" />
                          ${
                            altCount > 0
                              ? `<button type="button" data-toggle-alt="${escapeHtml(item.id)}"
-                                  style="position:absolute; right:10px; bottom:10px; background:rgba(44,36,30,0.8); color:#FFF; padding:6px 12px; border-radius:14px; font-size:12px; font-weight:700;">
-                                  외 ${altCount}장 ${isExpanded ? '▴' : '▾'}
+                                  style="position:absolute; right:10px; bottom:10px; background:rgba(44,36,30,0.82); color:#FFF; padding:7px 13px; border-radius:14px; font-size:13px; font-weight:700;">
+                                  ${lang === 'en' ? `+${altCount} more` : `외 ${altCount}장`} ${isExpanded ? '▴' : '▾'}
                                 </button>`
                              : ''
                          }
@@ -142,10 +158,11 @@ export function openPhotoCuratorModal() {
                 }
 
                 <textarea class="text-input" rows="2" data-edit-text="${escapeHtml(item.id)}"
-                  placeholder="함께 남길 한 줄 메모를 입력하세요">${escapeHtml(currentText)}</textarea>
+                  placeholder="${escapeHtml(t('inboxNotePlaceholder', lang))}">${escapeHtml(currentText)}</textarea>
 
                 <div class="room-row">
                   ${ROOMS.map((r) => {
+                    const rt = getRoomText(r.id, lang);
                     const active = item.roomId === r.id;
                     return `
                       <button type="button"
@@ -153,17 +170,19 @@ export function openPhotoCuratorModal() {
                         data-cand-room="${escapeHtml(item.id)}"
                         data-room="${r.id}"
                         style="${active ? `background:${r.bg}; border-color:${r.color}; color:${r.color};` : ''}">
-                        ${r.shortName}
+                        ${escapeHtml(rt.short)}
                       </button>`;
                   }).join('')}
                 </div>
 
                 <div class="action-row" style="margin-top:4px;">
-                  <button type="button" class="close-btn" data-skip-id="${escapeHtml(item.id)}">건너뛰기</button>
-                  <button type="button" class="save-btn" style="height:40px; padding:0 16px; font-size:13px;"
+                  <button type="button" class="close-btn" data-skip-id="${escapeHtml(item.id)}">
+                    ${escapeHtml(t('inboxSkip', lang))}
+                  </button>
+                  <button type="button" class="save-btn" style="height:44px; padding:0 18px; font-size:14.5px;"
                     data-confirm-id="${escapeHtml(item.id)}"
                     data-text-only="${item.track === 'screenshot_merge' ? '1' : '0'}">
-                    ${item.track === 'screenshot_merge' ? '✓ 텍스트만 깔끔히 저장' : '✓ 이 방에 저장'}
+                    ${escapeHtml(item.track === 'screenshot_merge' ? t('inboxSaveText', lang) : t('inboxSaveRoom', lang))}
                   </button>
                 </div>
               </div>`;
@@ -173,25 +192,25 @@ export function openPhotoCuratorModal() {
   const html = `
     <div class="sheet">
       <div class="sheet-head">
-        <h3>📬 사진 정리함 (${inboxCandidates.length})</h3>
-        <button type="button" class="close-btn" data-close-modal>닫기</button>
+        <h3>${escapeHtml(t('inboxTitle', lang, { n: inboxCandidates.length }))}</h3>
+        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
 
       <div class="sheet-body">
-        <div style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; flex-direction:column; gap:9px;">
           <input type="file" id="inbox-file-input" accept="image/*" multiple hidden />
           <button type="button" class="secondary-btn" id="btn-pick-inbox-files">
-            📷 갤러리에서 사진·캡처 불러오기
+            ${escapeHtml(t('inboxPick', lang))}
           </button>
           ${
             inboxCandidates.length > 0
               ? `<button type="button" class="primary-btn" id="btn-confirm-all-inbox">
-                   ✨ 추천대로 한 번에 저장 (${inboxCandidates.length}건)
+                   ${escapeHtml(t('inboxConfirmAll', lang, { n: inboxCandidates.length }))}
                  </button>`
               : ''
           }
-          <p style="margin:0; font-size:12px; color:var(--muted); text-align:center;">
-            원본 갤러리는 건드리지 않으며, 선택한 베스트 컷만 가볍게 압축해 저장해요.
+          <p style="margin:0; font-size:13px; color:var(--muted); text-align:center;">
+            ${escapeHtml(t('inboxHint', lang))}
           </p>
         </div>
 
@@ -207,22 +226,29 @@ export function openPhotoCuratorModal() {
         fileInput?.click();
       });
       fileInput?.addEventListener('change', (e) => {
-        const files = e.target.files;
-        handleUploadFiles(files);
+        handleUploadFiles(e.target.files);
         e.target.value = '';
       });
 
       root.querySelector('#btn-confirm-all-inbox')?.addEventListener('click', () => {
         const currentList = [...store.getState().inboxCandidates];
-        currentList.forEach((item) => {
-          const finalText = (editedTexts[item.id] ?? item.extractedText).trim() || '사진 기록';
-          const photos =
-            item.track === 'photo_burst' && item.bestPhotoUri ? [item.bestPhotoUri] : [];
-          store.addNote({ content: finalText, roomId: item.roomId, photos });
-          store.skipInboxItem(item.id);
+        const payloads = currentList.map((item) => {
+          const raw = (editedTexts[item.id] ?? item.extractedText).trim() || (lang === 'en' ? 'Photo note' : '사진 기록');
+          const parsed = parseLine(raw, learnedMap);
+          const photos = item.track === 'photo_burst' && item.bestPhotoUri ? [item.bestPhotoUri] : [];
           delete editedTexts[item.id];
+          return {
+            content: parsed.content,
+            roomId: item.roomId,
+            photos,
+            entryType: parsed.entryType,
+            scheduledText: parsed.scheduledText,
+            isDone: parsed.isDone,
+          };
         });
-        showToast('모든 후보가 각 방에 깔끔하게 저장되었어요.');
+        store.addNotesBatch(payloads);
+        currentList.forEach((item) => store.skipInboxItem(item.id));
+        showToast(t('savedBatch', lang, { n: payloads.length }));
         closeModal();
       });
 
@@ -230,20 +256,19 @@ export function openPhotoCuratorModal() {
         ta.addEventListener('input', (e) => {
           const id = ta.dataset.editText;
           editedTexts[id] = e.target.value;
-          const suggested = predictRoom(e.target.value, learnedMap);
-          if (suggested && e.target.value.trim().length >= 4) {
-            // 텍스트 입력 중에는 포커스를 깨지 않도록 추천값만 내부 반영
+          if (e.target.value.trim().length >= 4) {
+            const parsed = parseLine(e.target.value, learnedMap);
+            // 안전하게 스토리지까지 동기화하되, 타이핑 포커스를 깨지 않도록 silent 모드 사용
+            store.updateInboxRoom(id, parsed.roomId, { silent: true });
             const card = root.querySelector(`[data-cand-id="${id}"]`);
             card?.querySelectorAll('[data-cand-room]').forEach((btn) => {
               const r = ROOMS.find((x) => x.id === btn.dataset.room);
-              const isAct = btn.dataset.room === suggested;
+              const isAct = btn.dataset.room === parsed.roomId;
               btn.classList.toggle('active', isAct);
               btn.style.cssText = isAct && r
                 ? `background:${r.bg}; border-color:${r.color}; color:${r.color};`
                 : '';
             });
-            const found = store.getState().inboxCandidates.find((x) => x.id === id);
-            if (found) found.roomId = suggested;
           }
         });
       });
@@ -291,12 +316,20 @@ export function openPhotoCuratorModal() {
           const textOnly = btn.dataset.textOnly === '1';
           const item = store.getState().inboxCandidates.find((x) => x.id === id);
           if (!item) return;
-          const finalText = (editedTexts[id] ?? item.extractedText).trim() || '사진 기록';
+          const raw = (editedTexts[id] ?? item.extractedText).trim() || (lang === 'en' ? 'Photo note' : '사진 기록');
+          const parsed = parseLine(raw, learnedMap);
           const photos = !textOnly && item.bestPhotoUri ? [item.bestPhotoUri] : [];
-          store.addNote({ content: finalText, roomId: item.roomId, photos });
+          store.addNote({
+            content: parsed.content,
+            roomId: item.roomId,
+            photos,
+            entryType: parsed.entryType,
+            scheduledText: parsed.scheduledText,
+            isDone: parsed.isDone,
+          });
           store.skipInboxItem(id);
           delete editedTexts[id];
-          showToast('선택한 방에 저장되었어요.');
+          showToast(t('savedRoom', lang, { room: getRoomText(item.roomId, lang).full }));
           openPhotoCuratorModal();
         });
       });
