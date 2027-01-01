@@ -1,15 +1,51 @@
 import {
   ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
-  preloadIllustrations, t, escapeHtml, openModal, closeModal, showToast,
+  preloadIllustrationsIdle, setModalOpenHook, isModalOpen, closeModal,
+  t, escapeHtml, openModal, showToast,
 } from './config.js';
-import { store } from './storage.js';
+import { store, mediaStore } from './storage.js';
 import { renderMemoTab } from './tabMemo.js';
-import { renderHouseTab, resetHouseView } from './tabDrawer.js';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js';
 import { renderObservatoryTab } from './tabShelf.js';
 
 let currentTab = 'memo';
+let navDepth = 0;
+let ignoringPopstate = false;
+
 const viewport = document.getElementById('app-viewport');
 const tabBar = document.getElementById('tab-bar');
+
+function pushNavState() {
+  if (ignoringPopstate) return;
+  navDepth += 1;
+  try { history.pushState({ layerDayDepth: navDepth }, ''); } catch { /* ignore */ }
+}
+
+setModalOpenHook(() => pushNavState());
+
+window.addEventListener('popstate', () => {
+  ignoringPopstate = true;
+  const lbRoot = document.getElementById('lightbox-root');
+  if (lbRoot && lbRoot.innerHTML.trim()) {
+    lbRoot.innerHTML = '';
+  } else if (isModalOpen()) {
+    closeModal();
+  } else if (currentTab === 'house' && isInRoomDetail()) {
+    resetHouseView();
+    renderCurrentTab();
+  }
+  navDepth = Math.max(0, navDepth - 1);
+  setTimeout(() => { ignoringPopstate = false; }, 50);
+});
+
+// 모바일 가상 키보드 감지 → 하단 탭바 자동 숨김
+if (window.visualViewport) {
+  const fullHeight = window.innerHeight;
+  window.visualViewport.addEventListener('resize', () => {
+    const kbdOpen = window.visualViewport.height < fullHeight * 0.76;
+    document.body.classList.toggle('kbd-open', kbdOpen);
+  });
+}
 
 function renderTabBar() {
   if (!tabBar) return;
@@ -21,24 +57,30 @@ function renderTabBar() {
   ];
   tabBar.innerHTML = tabs.map((tb) => `
     <button class="tab-btn ${currentTab === tb.key ? 'active' : ''}" data-tab="${tb.key}" type="button">
-      <span>${tb.icon}</span><span class="tab-label">${escapeHtml(tb.label)}</span>
+      <span class="tab-ico-pill">${tb.icon}</span>
+      <span class="tab-label">${escapeHtml(tb.label)}</span>
     </button>`).join('');
   tabBar.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.tab)));
 }
 
-function navigate(tab) {
-  if (tab === 'house' && currentTab === 'house') resetHouseView();
+function navigate(tab, { push = false } = {}) {
+  if (tab === 'house' && currentTab === 'house' && isInRoomDetail() && !push) {
+    resetHouseView();
+  }
   currentTab = tab;
+  if (push) pushNavState();
   renderTabBar();
   if (viewport) viewport.scrollTop = 0;
   renderCurrentTab();
 }
 
-function renderCurrentTab() {
+function renderCurrentTab({ preserveScroll = false } = {}) {
   if (!viewport) return;
+  const prevScroll = preserveScroll ? viewport.scrollTop : 0;
   if (currentTab === 'memo') renderMemoTab(viewport, { openSettings: openSettingsModal });
   else if (currentTab === 'house') renderHouseTab(viewport, { navigate });
   else renderObservatoryTab(viewport);
+  if (preserveScroll) viewport.scrollTop = prevScroll;
 }
 
 function openRoomGuideModal() {
@@ -50,7 +92,7 @@ function openRoomGuideModal() {
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
-        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.7;">${escapeHtml(t('guideIntro', lang))}</p>
+        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.72;">${escapeHtml(t('guideIntro', lang))}</p>
         ${ROOMS.map((r) => {
           const rt = getRoomText(r.id, lang);
           return `
@@ -60,13 +102,16 @@ function openRoomGuideModal() {
             </div>`;
         }).join('')}
       </div>
-    </div>`
+    </div>`,
+    { skipHistory: true }
   );
 }
 
-function openSettingsModal() {
-  const { fontKey, fontSize, lang } = store.getState();
+async function openSettingsModal() {
+  const { fontKey, fontSize, lang, notes } = store.getState();
   const samplePx = { normal: '16px', large: '20px', xlarge: '24px' };
+  const stats = await mediaStore.getStats();
+  const mb = (stats.bytes / (1024 * 1024)).toFixed(2);
 
   openModal(
     `<div class="sheet">
@@ -111,18 +156,29 @@ function openSettingsModal() {
         </div>
 
         <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:6px;">${escapeHtml(t('storageSection', lang))}</strong>
+          <div style="font-size:var(--fs-xs); color:var(--muted);">
+            ${lang === 'en' ? `${notes.length} stories · ${stats.count} photos (~${mb} MB in IndexedDB)` : `이야기 ${notes.length}편 · 사진 ${stats.count}장 (약 ${mb} MB 보관 중)`}
+          </div>
+        </div>
+
+        <div class="card">
           <strong style="font-size:var(--fs-sm); display:block; margin-bottom:8px;">${escapeHtml(t('backupSection', lang))}</strong>
           <button type="button" class="menu-row" id="btn-room-guide"><span class="menu-left">${getIcon('book')} ${escapeHtml(t('roomGuideMenu', lang))}</span><span>›</span></button>
           <div class="divider"></div>
-          <button type="button" class="menu-row" id="btn-export-json"><span class="menu-left">${getIcon('download')} ${escapeHtml(t('exportJson', lang))}</span><span>›</span></button>
+          <button type="button" class="menu-row" id="btn-export-text"><span class="menu-left">${getIcon('download')} ${escapeHtml(t('exportText', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-export-full"><span class="menu-left">${getIcon('photo')} ${escapeHtml(t('exportFull', lang))}</span><span>›</span></button>
           <div class="divider"></div>
           <input type="file" id="import-json-input" accept=".json,application/json" hidden />
           <button type="button" class="menu-row" id="btn-import-json"><span class="menu-left">${getIcon('upload')} ${escapeHtml(t('importJson', lang))}</span><span>›</span></button>
           <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-clear-learned"><span class="menu-left">${getIcon('spark')} ${escapeHtml(t('clearLearned', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
           <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')} ${escapeHtml(t('resetAll', lang))}</span><span>›</span></button>
         </div>
 
-        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v4.0</div>
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v5.0</div>
       </div>
     </div>`,
     {
@@ -131,24 +187,54 @@ function openSettingsModal() {
         root.querySelectorAll('[data-set-size]').forEach((b) => b.addEventListener('click', () => { store.setFontSize(b.dataset.setSize); openSettingsModal(); }));
         root.querySelectorAll('[data-set-font]').forEach((b) => b.addEventListener('click', () => { store.setFont(b.dataset.setFont); openSettingsModal(); }));
         root.querySelector('#btn-room-guide')?.addEventListener('click', openRoomGuideModal);
-        root.querySelector('#btn-export-json')?.addEventListener('click', () => {
-          const blob = new Blob([store.exportJson()], { type: 'application/json' });
+
+        const downloadJson = (jsonText, suffix) => {
+          const blob = new Blob([jsonText], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
-          a.href = url; a.download = `layer-day-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+          a.href = url;
+          a.download = `layer-day-${suffix}-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
           URL.revokeObjectURL(url);
-          showToast(lang === 'en' ? 'Backup file downloaded.' : '백업 파일이 다운로드되었어요.');
+        };
+
+        root.querySelector('#btn-export-text')?.addEventListener('click', () => {
+          downloadJson(store.exportTextJson(), 'text');
+          showToast(lang === 'en' ? 'Text backup saved.' : '글 백업 파일을 내려받았어요.');
         });
+
+        root.querySelector('#btn-export-full')?.addEventListener('click', async () => {
+          showToast(lang === 'en' ? 'Packing photos...' : '사진을 함께 묶는 중...', { iconKey: 'photo' });
+          const fullJson = await store.exportFullJson();
+          downloadJson(fullJson, 'full');
+          showToast(lang === 'en' ? 'Full backup saved.' : '사진까지 담은 백업 파일을 내려받았어요.');
+        });
+
         const importInput = root.querySelector('#import-json-input');
         root.querySelector('#btn-import-json')?.addEventListener('click', () => importInput?.click());
         importInput?.addEventListener('change', async (e) => {
           const file = e.target.files?.[0]; e.target.value = '';
           if (!file) return;
-          try { store.importJson(await file.text()); showToast(lang === 'en' ? 'Backup restored.' : '백업 데이터를 복원했어요.'); closeModal(); }
-          catch { showToast(lang === 'en' ? 'Invalid backup file.' : '올바른 층층노트 백업 파일이 아니에요.'); }
+          try {
+            await store.importJson(await file.text());
+            showToast(lang === 'en' ? 'Backup restored.' : '백업 데이터를 복원했어요.', { iconKey: 'lamp' });
+            closeModal();
+          } catch {
+            showToast(lang === 'en' ? 'Invalid backup file.' : '올바른 층층노트 백업 파일이 아니에요.');
+          }
         });
-        root.querySelector('#btn-reset-all')?.addEventListener('click', () => {
-          if (window.confirm(t('resetConfirm', lang))) { store.resetAll(); showToast(lang === 'en' ? 'All data reset.' : '모든 데이터가 초기화되었어요.'); closeModal(); }
+
+        root.querySelector('#btn-clear-learned')?.addEventListener('click', () => {
+          store.clearLearnedMap();
+          showToast(t('clearLearnedDone', lang), { iconKey: 'spark' });
+        });
+
+        root.querySelector('#btn-reset-all')?.addEventListener('click', async () => {
+          if (window.confirm(t('resetConfirm', lang))) {
+            await store.resetAll();
+            showToast(lang === 'en' ? 'Started fresh.' : '깨끗하게 초기화했어요.');
+            closeModal();
+          }
         });
       },
     }
@@ -162,12 +248,15 @@ function init() {
   document.documentElement.lang = lang || 'ko';
   document.title = lang === 'en' ? 'Layer-Day · 층층노트' : '층층노트 · Layer-Day';
 
-  preloadIllustrations();
+  preloadIllustrationsIdle();
   renderTabBar();
 
   store.subscribe(() => {
     renderTabBar();
-    if (document.activeElement?.id !== 'lobby-textarea') renderCurrentTab();
+    // 모달이 열려 있으면 모달 내부 핸들러가 자체 갱신하므로 배경 탭 재렌더는 생략
+    if (!isModalOpen()) {
+      renderCurrentTab({ preserveScroll: true });
+    }
   });
 
   renderCurrentTab();
