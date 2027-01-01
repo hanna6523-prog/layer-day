@@ -4,16 +4,18 @@ import {
   HOBBY_LIST, KID_HAVRUTA_CHIPS, KID_PILLARS, MEAL_RECOMMENDATIONS, MEAL_TAGS,
   MICRO_WORKOUTS, READING_GENRES, REFLECTION_CATS, SELF_REFLECTION_PROMPTS,
   SLOW_THINKING_CHIPS, STUDY_FIELDS, TICKET_SUGGESTIONS, WISDOM_QUOTES,
-  assetUrl, floorLabel, itemObj, weatherObj
+  assetUrl, floorLabel, weatherObj
 } from './config.js';
 import { getCachedEvents, hasGcalToken } from './gcal.js';
 import {
   analyzeDailyMeals, calcDDay, displayFloorNum, displayRoomCode,
   ensureDefaultRoutines, ensureDevotionRoutines, esc, getAllExpenseCats,
   getDayRec, getHealthAxesStatus, getLocalDateStr, getStageProgress, getYM,
-  isDecorUnlocked, isFloorEnabled, store
+  isFloorEnabled, store
 } from './store.js';
 import { renderDecorView } from './decor.js';
+
+const NO_AF = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
 
 const MASCOTS_4 = [
   'mascot_cheung_wink.png',
@@ -23,9 +25,9 @@ const MASCOTS_4 = [
 ];
 
 const LOBBY_GUIDES = [
-  { file: 'mascot_cheung_wink.png', msg: '오늘 한마디를 적거나 기록을 남겨 1·2·3단계 선물을 열어봐!' },
+  { file: 'mascot_cheung_wink.png', msg: '올해의 다짐과 오늘 다짐을 적고, 하루의 작은 선물을 열어봐!' },
   { file: 'mascot_cheung_cheer.png', msg: '고정 습관 옆 층 버튼을 누르면 그 방으로 바로 이동해!' },
-  { file: 'mascot_cheung_elev.png', msg: '하단 [층 이동]을 누르면 열려 있는 방으로 편하게 이동할 수 있어!' },
+  { file: 'mascot_cheung_elev.png', msg: '우리 집 전체 층 그림에서 방을 톡 누르면 바로 그 층으로 이동해!' },
   { file: 'mascot_cheung_letter.png', msg: '새 기록이 쌓이면 [우편함]에 N 알림이 떠! 주간·월간 요약을 확인해 봐!' }
 ];
 
@@ -75,7 +77,7 @@ function floatingCheungHtml(ctx, floorId) {
         { file: f.mascot || MASCOTS_4[0], msg: f.mascotMsg || f.tipKo },
         { file: MASCOTS_4[1], msg: `오늘 딱 한 가지: ${f.actKo}` },
         { file: MASCOTS_4[2], msg: `체크하면 받는 선물: ${f.rewKo}` },
-        { file: MASCOTS_4[3], msg: floorId === 'RF' ? '씨앗이나 물을 끌어 화분 안에 쏙 넣어 키워봐!' : '위 [🛋️ 꾸미기]로 나만의 방을 꾸며봐!' }
+        { file: MASCOTS_4[3], msg: floorId === 'RF' ? '화분을 톡 눌러 꽃·열매를 심고 물을 주며 키워봐!' : '하단 [🌻 옥상 정원]에서 화분에 물 주고 새 친구를 만나봐!' }
       ];
   const idx = (ctx.mascotTipIdx || 0) % slides.length;
   const cur = slides[idx];
@@ -151,7 +153,6 @@ function roomFloorBarHtml(ctx, floorId) {
   const f = FLOOR_MAP[floorId] || FLOOR_MAP['1F'];
   const lbl = floorLabel(floorId, ctx.lang, store.config.devotionOn);
   const dNum = displayFloorNum(floorId);
-  const canDecor = floorId !== 'RF' && isDecorUnlocked();
   return `
     <div class="room-floor-bar">
       <div class="floor-badge">
@@ -161,7 +162,6 @@ function roomFloorBarHtml(ctx, floorId) {
         <span>${esc(lbl.name)}</span>
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
-        ${canDecor ? `<button class="btn btn-primary btn-sm" data-quick-decor="${floorId}" type="button">🛋️ 꾸미기</button>` : ''}
         <button class="btn btn-soft btn-sm" data-back-lobby="1" type="button">🏠 로비</button>
         <button class="btn btn-soft btn-sm elev-nav-btn" data-open-elev="1" type="button" title="층 이동 엘리베이터">
           <img src="${assetUrl('nav_elev.png')}" alt="층 이동" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
@@ -284,7 +284,7 @@ function renderStudyPlannerBlock(ctx, ownerId, title, placeholderSub, showPlanne
         ${showPlannerLink ? `<button class="btn btn-soft btn-sm" style="padding:4px 9px;font-size:0.78rem;" data-open-planner-hub="goal" type="button">🧭 전체 계획</button>` : ''}
       </div>
       <div class="sp-form">
-        <input class="input" data-sp-sub="${ownerId}" placeholder="${esc(placeholderSub)}" />
+        <input class="input" data-sp-sub="${ownerId}" name="ld_sp_${ownerId}" ${NO_AF} placeholder="${esc(placeholderSub)}" />
         <div class="sp-form-row">
           <label class="sp-mini-field">
             <span>📅 목표일</span>
@@ -324,7 +324,7 @@ function renderStudyPlannerBlock(ctx, ownerId, title, placeholderSub, showPlanne
                   </div>`).join('')}
               </div>
               <div class="inline-add">
-                <input class="input" data-st-in="${p.id}" style="padding:6px 9px;font-size:0.84rem;" placeholder="오늘 공부할 단원·쪽수 추가" />
+                <input class="input" data-st-in="${p.id}" name="ld_st_${p.id}" ${NO_AF} style="padding:6px 9px;font-size:0.84rem;" placeholder="오늘 공부할 단원·쪽수 추가" />
                 <button class="btn btn-soft btn-sm" data-add-study-task="${p.id}" type="button">+ 할 일</button>
               </div>
             </div>`;
@@ -334,47 +334,41 @@ function renderStudyPlannerBlock(ctx, ownerId, title, placeholderSub, showPlanne
     </div>`;
 }
 
+// ===== 우리 집 전체 층 단면도 (완성 방 일러스트 + 1단계부터 옥상 정원 표시) =====
 function fullTowerHtml(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const enabled = FLOOR_ORDER.filter((id) => id !== 'RF' && isFloorEnabled(id));
   const rf = store.decor.rooftop || { water: 0, birdVisits: 0, plots: [] };
   const plantedCnt = (rf.plots || []).filter(Boolean).length;
-  const hasRoof = isFloorEnabled('RF');
 
   const isLit = (fid) => Object.entries(rec.checks).some(([rid, v]) => (v === 'O' || v === 'T') && store.routines.find((r) => r.id === rid)?.floorId === fid)
-    || (fid === '1F' && (Boolean(rec.wordOfDay) || (rec.todos || []).some((t) => t.done)))
+    || (fid === '1F' && (Boolean((rec.wordOfDay || '').trim()) || Boolean((rec.todayResolve || '').trim()) || (rec.todos || []).some((t) => t.done)))
     || (fid === '2F' && (Boolean(rec.gratitude) || Boolean(rec.bookQuote) || (rec.thoughtAnswers || []).length > 0))
     || (fid === '3F' && ((rec.walkTier || 0) > 0 || (rec.microWorkouts || []).length > 0 || (rec.meals || []).length > 0 || (rec.bodyRecovery?.actions || []).length > 0))
     || (fid === '4F' && ((rec.choresDone || []).length > 0 || (rec.declutterZones || []).length > 0))
     || (fid === '5F' && (Boolean(rec.studyQuestion) || Boolean(rec.recallNote)))
-    || (fid === 'B1' && (rec.restDay || rec.digitalLog.bedtimeOk === 'O'));
+    || (fid === '7F' && (store.expensesByMonth?.[getYM(dateStr)] || []).some((e) => e.date === dateStr))
+    || (fid === '8F' && (rec.hobbiesDone || []).length > 0)
+    || (fid === '9F' && (Object.values(rec.kidPillars || {}).some(Boolean) || Object.values(rec.kidQuestions || {}).some((q) => (q || '').trim())))
+    || (fid === 'B1' && (rec.restDay || rec.digitalLog.bedtimeOk === 'O' || Boolean((rec.dreamTicket || '').trim())));
 
   const rowsHtml = enabled.map((fid) => {
     const f = FLOOR_MAP[fid];
     const dNum = displayFloorNum(fid);
     const lbl = floorLabel(fid, ctx.lang, store.config.devotionOn);
-    const room = store.decor.rooms[fid] || { placed: [] };
-    const miniItems = (room.placed || []).filter((o) => o.kind === 'item').slice(0, 4).map((o) => itemObj(o.itemId)).filter(Boolean);
     const lit = isLit(fid);
-
-    const sliceFile = fid === '1F' ? 'tower_slice_lobby.png'
-      : fid === 'B1' ? 'tower_slice_b1.png'
-      : 'tower_slice_floor.png';
-    const fbFile = fid === 'B1' ? 'room_b1_night.png' : 'room_bg_wide.png';
-    const bgStyle = `background-image:url('${assetUrl(sliceFile)}'), url('${assetUrl(fbFile)}'), url('${assetUrl('room_bg_luxury.png')}');`;
+    const roomArt = f?.roomImg || (fid === 'B1' ? 'room_b1_night.png' : 'room_1f_lobby.png');
+    const bgStyle = `background-image:url('${assetUrl(roomArt)}'), url('${assetUrl('room_bg_wide.png')}');background-size:cover;background-position:center;`;
 
     return `
-      <div class="ft-row ${fid === 'B1' ? 'b1-row' : ''} ${lit ? 'lit' : ''} ${ctx.floor === fid ? 'active-row' : ''}" style="${bgStyle}" data-go-floor="${fid}">
+      <div class="ft-row ft-art-row ${fid === 'B1' ? 'b1-row' : ''} ${lit ? 'lit' : 'unlit'} ${ctx.floor === fid ? 'active-row' : ''}" style="${bgStyle}" data-go-floor="${fid}">
         <span class="ft-pill">
           <img src="${assetUrl(f.badge)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
           <span class="ft-emo" style="display:none;">${f.icon}</span>
           <span>${dNum} ${esc(lbl.name)}</span>
           <span class="mt-lit-dot ${lit ? 'lit' : ''}"></span>
         </span>
-        <div class="ft-mini-props">
-          ${miniItems.map((it) => `<img src="${assetUrl(it.file)}" alt="" loading="lazy" onerror="this.style.display='none';" />`).join('')}
-        </div>
-        ${isDecorUnlocked() ? `<button class="mt-plus-btn" data-quick-decor="${fid}" type="button" title="이 층 꾸미기">+</button>` : ''}
+        <span class="ft-status-chip ${lit ? 'lit' : ''}">${lit ? '✨ 불 켜짐' : '들어가기 ›'}</span>
       </div>`;
   }).join('');
 
@@ -394,28 +388,64 @@ function fullTowerHtml(ctx, dateStr) {
     <section class="card tower-card">
       <div class="tower-outer-frame">
         <div class="tower-house-wrap">
-          ${hasRoof ? `
-            <div class="tower-roof-cap" data-go-floor="RF">
-              <img src="${assetUrl('tower_slice_roof.png')}" alt="옥상 텃밭"
-                   onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${assetUrl('room_rf_rooftop.png')}';}else if(s===1){this.dataset.fb='2';this.src='${assetUrl('roof_bg.png')}';}" />
-              <span class="tower-roof-cap-label">
-                <img src="${assetUrl('badge_sunflower.png')}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-                <span style="display:none;">🌻</span>
-                <span>RF 옥상 텃밭 · 화분 ${plantedCnt}/5 · 새 ${rf.birdVisits || 0}</span>
-              </span>
-            </div>` : ''}
+          <div class="tower-roof-cap" data-open-rooftop-tab="1">
+            <img src="${assetUrl('roof_bg.png')}" alt="옥상 정원"
+                 onerror="const s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb='1';this.src='${assetUrl('room_rf_rooftop.png')}';}else if(s===1){this.dataset.fb='2';this.src='${assetUrl('tower_slice_roof.png')}';}" />
+            <span class="tower-roof-cap-label">
+              <img src="${assetUrl('badge_sunflower.png')}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+              <span style="display:none;">🌻</span>
+              <span>RF 옥상 정원 · 화분 ${plantedCnt}/5 · 새 ${rf.birdVisits || 0}</span>
+            </span>
+          </div>
 
-          <div class="full-tower-body" ${hasRoof ? '' : 'style="border-radius:18px;"'}>
+          <div class="full-tower-body">
             <div class="full-tower-floors">${rowsHtml}</div>
             <div class="ft-shaft">${railBtns}</div>
           </div>
         </div>
 
         <div class="tower-off-hint">
-          <span>💡 안 쓰는 방을 끄면 켜진 층만 1F부터 자동으로 이어져요.</span>
+          <span>💡 방 그림을 톡 누르면 바로 이동하고, 오늘 기록한 방은 환하게 불이 켜져요.</span>
           <button class="btn btn-soft btn-sm" data-open-settings-floors="1" type="button">층·방 관리</button>
         </div>
       </div>
+    </section>`;
+}
+
+// ===== 올해의 다짐 · 핵심 목표 슬림 카드 =====
+function yearGoalCardHtml(ctx, dateStr) {
+  const curYear = String(dateStr || getLocalDateStr()).slice(0, 4);
+  const yg = store.yearGoal || { year: curYear, motto: '', goals: [] };
+  const goals = Array.isArray(yg.goals) ? yg.goals : [];
+  const doneCnt = goals.filter((g) => g.done).length;
+  const open = Boolean(ctx.yearGoalsOpen);
+
+  return `
+    <section class="card year-goal-card">
+      <div class="card-head" style="margin-bottom:6px;">
+        <div class="card-title" style="font-size:0.92rem;">🌟 ${esc(curYear)} 올해의 다짐</div>
+        <button class="btn btn-soft btn-sm" style="padding:3px 9px;font-size:0.75rem;" data-toggle-year-goals="1" type="button">
+          목표 ${goals.length ? `${doneCnt}/${goals.length}` : '추가'} ${open ? '▲' : '▾'}
+        </button>
+      </div>
+      <input class="input year-motto-input" id="yearMottoInput" name="ld_year_motto" ${NO_AF}
+             value="${esc(yg.motto || '')}" placeholder="예: 서두르지 않고 꾸준히 나만의 리듬을 지키는 한 해" />
+      ${open ? `
+        <div class="year-goals-box">
+          <div class="inline-add" style="margin-bottom:6px;">
+            <input class="input" id="newYearGoalInput" name="ld_new_ygoal" ${NO_AF} placeholder="올해 꼭 이루고 싶은 핵심 목표 1가지" />
+            <button class="btn btn-primary btn-sm" id="addYearGoalBtn" type="button">+ 추가</button>
+          </div>
+          ${goals.length ? `
+            <div class="list" style="gap:4px;">
+              ${goals.map((g) => `
+                <div class="compact-row ${g.done ? 'done' : ''}">
+                  <button class="status-box" style="${g.done ? 'background:var(--primary-btn);border-color:var(--primary-btn);color:#fff;' : ''}" data-toggle-ygoal="${g.id}" type="button">${g.done ? '✓' : ''}</button>
+                  <div class="row-main"><div class="row-title">${esc(g.text)}</div></div>
+                  <button class="btn btn-soft btn-sm" style="padding:2px 7px;" data-del-ygoal="${g.id}" type="button">×</button>
+                </div>`).join('')}
+            </div>` : `<div class="row-sub" style="text-align:center;padding:3px 0;">올해 핵심 목표 3~5가지를 적어두고 매일 눈으로 확인해 보세요.</div>`}
+        </div>` : ''}
     </section>`;
 }
 
@@ -431,10 +461,15 @@ function renderLobby(ctx, dateStr) {
   const mailUnread = hasUnreadMail(dateStr);
   const hubOpen = Boolean(ctx.lobbyHubOpen);
   const hasWord = Boolean((rec.wordOfDay || '').trim());
+  const hasResolve = Boolean((rec.todayResolve || '').trim());
   const stProg = getStageProgress();
+  const cleanNextReward = String(stProg.nextReward || '')
+    .replace(/옥상 텃밭\s*·\s*/g, '')
+    .replace(/꾸미기\s*·\s*/g, '')
+    .trim();
 
   const boxes = [
-    { tier: 1, ok: hasWord || axes.count >= 1 },
+    { tier: 1, ok: hasWord || hasResolve || axes.count >= 1 },
     { tier: 2, ok: axes.count >= 2 },
     { tier: 3, ok: axes.count >= 3 }
   ];
@@ -469,13 +504,18 @@ function renderLobby(ctx, dateStr) {
         <div class="hub-sec">
           <div class="hub-ticket-row">
             <span style="font-size:0.86rem;font-weight:900;white-space:nowrap;">오늘은</span>
-            <input class="ticket-input" id="wordOfDayInput" value="${esc(rec.wordOfDay)}" placeholder="예: 내 속도대로 가는" />
+            <input class="ticket-input" id="wordOfDayInput" name="ld_word_day" ${NO_AF} value="${esc(rec.wordOfDay)}" placeholder="예: 내 속도대로 가는" />
             <span style="font-size:0.86rem;font-weight:900;white-space:nowrap;">날</span>
           </div>
           ${!hasWord ? `
             <div class="chip-bar" style="margin-top:5px;padding:0;">
               ${TICKET_SUGGESTIONS.ko.map((w) => `<button class="chip" style="padding:3px 8px;font-size:0.75rem;" data-pick-ticket="${esc(w)}" type="button">#${esc(w)}</button>`).join('')}
             </div>` : ''}
+          <div class="hub-resolve-row">
+            <span class="hub-resolve-lbl">🎯 오늘 다짐</span>
+            <input class="input hub-resolve-input" id="todayResolveInput" name="ld_today_resolve" ${NO_AF}
+                   value="${esc(rec.todayResolve || '')}" placeholder="오늘 꼭 지키고 싶은 마음·행동 한 줄" />
+          </div>
         </div>
 
         <div class="hub-sec">
@@ -502,11 +542,12 @@ function renderLobby(ctx, dateStr) {
             ${moreBtnHtml(ctx, 'lobby_gcal', gcalEvents.length, 3, '건')}` : ''}
 
           <div class="inline-add" style="margin-bottom:${rec.todos.length ? '5px' : '0'};">
-            <input class="input" id="newTodoText" placeholder="오늘 할 일 적기" />
+            <input class="input" id="newTodoText" name="ld_todo_new" ${NO_AF} placeholder="오늘 할 일 적기 (글자 입력 시 루틴 추천)" />
             ${ctx.showTodoTime ? `<input class="input" id="newTodoTime" type="time" style="width:108px;flex-shrink:0;" />` : ''}
             <button class="btn ${ctx.showTodoTime ? 'btn-primary' : 'btn-soft'} btn-sm" data-toggle-todo-time="1" type="button" title="시간 추가">🕒</button>
             <button class="btn btn-primary btn-sm" id="addTodoBtn" type="button">+ 추가</button>
           </div>
+          <div class="typing-suggest-bar" id="todoSuggestBox" style="display:none;"></div>
 
           ${visTodos.length ? `
             <div class="list" style="gap:4px;">
@@ -553,11 +594,13 @@ function renderLobby(ctx, dateStr) {
       ` : ''}
     </section>`;
 
-  const stageBannerHtml = stProg.remain > 0 ? `
+  const stageBannerHtml = (stProg.remain > 0 && cleanNextReward) ? `
     <div class="stage-mini-banner">
-      <span>🏠 <b>${esc(stProg.info.short)}</b> · 불 켜진 날 <b>${stProg.remain}일</b> 더 쌓이면 <b>${esc(stProg.nextReward)}</b>이 열려요</span>
+      <span>🏠 <b>${esc(stProg.info.short)}</b> · 불 켜진 날 <b>${stProg.remain}일</b> 더 쌓이면 <b>${esc(cleanNextReward)}</b>이 열려요</span>
       <button class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:0.74rem;" data-open-settings-floors="1" type="button">방 관리</button>
     </div>` : '';
+
+  const openFloorCount = FLOOR_ORDER.filter((id) => id === 'RF' || isFloorEnabled(id)).length;
 
   return `
     ${dateStripHtml(dateStr, true)}
@@ -570,6 +613,7 @@ function renderLobby(ctx, dateStr) {
     <section class="room-atmos-hero">
       ${roomBgLayerHtml('1F', false)}
       <div class="room-atmos-content">
+        ${yearGoalCardHtml(ctx, dateStr)}
         ${lobbyHubCard}
       </div>
     </section>
@@ -578,7 +622,7 @@ function renderLobby(ctx, dateStr) {
 
     <div class="tower-collapse-wrap">
       <button class="tower-toggle-bar" data-toggle-lobby-tower="1" type="button">
-        <span>🏠 우리 집 전체 층 보기 (${FLOOR_ORDER.filter(isFloorEnabled).length}곳 열림)</span>
+        <span>🏠 우리 집 전체 층 보기 (${openFloorCount}곳 열림)</span>
         <span style="font-size:0.8rem;color:var(--primary);font-weight:900;">${ctx.lobbyTowerOpen ? '▲ 접기' : '▼ 펼치기'}</span>
       </button>
       ${ctx.lobbyTowerOpen ? fullTowerHtml(ctx, dateStr) : ''}
@@ -588,7 +632,7 @@ function renderLobby(ctx, dateStr) {
   `;
 }
 
-// ===== 2F 마음방 (201호 마음 기록 → 바로 아래 습관 → 말씀·순간 기도 → 책장) =====
+// ===== 2F 마음방 =====
 function renderMindFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const ym = getYM(dateStr);
@@ -616,7 +660,7 @@ function renderMindFloor(ctx, dateStr) {
       </div>
 
       <div class="inline-add" style="margin-bottom:8px;">
-        <input class="input" id="gratitudeInput" value="${esc(rec.gratitude)}" placeholder="💛 오늘 감사한 일 1줄 남기기" />
+        <input class="input" id="gratitudeInput" name="ld_grat_line" ${NO_AF} value="${esc(rec.gratitude)}" placeholder="💛 오늘 감사한 일 1줄 남기기" />
         <button class="btn btn-primary btn-sm" id="saveGratitudeBtn" type="button">저장</button>
       </div>
 
@@ -640,7 +684,7 @@ function renderMindFloor(ctx, dateStr) {
         <div class="reflect-box" style="padding:8px 10px;">
           <span class="pill pill-rose">${esc(curCatMeta.ko)}</span>
           <div class="reflect-q-txt" style="margin:4px 0 6px;">“${esc(curPrompt.q)}”</div>
-          <textarea class="input" id="reflectAnswerInput" placeholder="가볍게 한 줄만 적어보세요."></textarea>
+          <textarea class="input" id="reflectAnswerInput" name="ld_reflect_ans" ${NO_AF} placeholder="가볍게 한 줄만 적어보세요."></textarea>
           <div style="display:flex;justify-content:flex-end;margin-top:6px;">
             <button class="btn btn-primary btn-sm" id="saveReflectBtn" type="button">🩷 남기기</button>
           </div>
@@ -735,7 +779,7 @@ function renderMindFloor(ctx, dateStr) {
   `;
 }
 
-// ===== 3F 건강방 (301호 움직임 / 302호 식단 / 303호 몸 돌보기) =====
+// ===== 3F 건강방 =====
 function renderHealthFloor(ctx, dateStr) {
   const rec = getDayRec(dateStr);
   const doneMicros = new Set(rec.microWorkouts || []);
@@ -802,7 +846,7 @@ function renderHealthFloor(ctx, dateStr) {
         </div>` : ''}
 
       <div class="inline-add" style="margin-bottom:6px;">
-        <input class="input" id="newMealInput" placeholder="먹은 음식 적기 (예: 달걀·사과, 된장찌개, 허브차)" />
+        <input class="input" id="newMealInput" name="ld_meal_in" ${NO_AF} placeholder="먹은 음식 적기 (예: 달걀·사과, 된장찌개, 허브차)" />
         <button class="btn btn-primary btn-sm" id="addMealBtn" type="button">+ 기록</button>
       </div>
 
@@ -856,7 +900,7 @@ function renderHealthFloor(ctx, dateStr) {
           return `<button class="tag-btn ${on ? 'selected' : ''}" data-toggle-body-chip="${ch.id}" type="button">${ch.icon} ${esc(ch.ko)}${on ? ' ✓' : ''}</button>`;
         }).join('')}
       </div>
-      <input class="input" id="bodyRecoverySignalInput" value="${esc(br.signal || '')}" placeholder="오늘 내 몸 상태 1줄 메모 (예: 오후에 어깨 뻐근해서 온찜질)" />
+      <input class="input" id="bodyRecoverySignalInput" name="ld_body_sig" ${NO_AF} value="${esc(br.signal || '')}" placeholder="오늘 내 몸 상태 1줄 메모 (예: 오후에 어깨 뻐근해서 온찜질)" />
     </section>`;
 
   return `
@@ -929,7 +973,7 @@ function renderHomeFloor(ctx, dateStr) {
         }).join('')}
       </div>
       ${moreBtnHtml(ctx, 'home_zones', DECLUTTER_ZONES.length, 3, '구역')}
-      <input class="input" style="margin-top:7px;" id="declutterLogInput" value="${esc(rec.declutterLog)}" placeholder="🗑️ 오늘 비우거나 정리한 물건 1줄 기록" />
+      <input class="input" style="margin-top:7px;" id="declutterLogInput" name="ld_declut_log" ${NO_AF} value="${esc(rec.declutterLog)}" placeholder="🗑️ 오늘 비우거나 정리한 물건 1줄 기록" />
     </section>`;
 
   return `
@@ -967,7 +1011,7 @@ function renderStudyFloor(ctx, dateStr) {
       ${moreBtnHtml(ctx, 'study_fields', STUDY_FIELDS.length, 3, '분야')}
 
       <div class="inline-add" style="margin:6px 0;">
-        <input class="input" id="studyFocusInput" value="${esc(comp.focusTopic)}" placeholder="이번 달 파고들 나만의 주제 1개" />
+        <input class="input" id="studyFocusInput" name="ld_study_focus" ${NO_AF} value="${esc(comp.focusTopic)}" placeholder="이번 달 파고들 나만의 주제 1개" />
         ${comp.focusTopic ? `<button class="btn btn-soft btn-sm" data-study-to-hobby="${esc(comp.focusTopic)}" type="button" title="취미방으로 보내기">🎈 취미로</button>` : ''}
       </div>
 
@@ -980,7 +1024,7 @@ function renderStudyFloor(ctx, dateStr) {
       </div>
 
       <div class="inline-add" style="margin-bottom:5px;">
-        <input class="input" id="newCuriosityInput" placeholder="어? 이거 뭐지? 궁금한 것 1줄 적어두기" />
+        <input class="input" id="newCuriosityInput" name="ld_curiosity" ${NO_AF} placeholder="어? 이거 뭐지? 궁금한 것 1줄 적어두기" />
         <button class="btn btn-primary btn-sm" id="addCuriosityBtn" type="button">+ 담기</button>
       </div>
       ${visCurios.length ? `
@@ -1000,18 +1044,18 @@ function renderStudyFloor(ctx, dateStr) {
       <div class="card-head"><div class="card-title">💡 진짜 내 지식 만들기 3단계 ${roomTagHtml('5F', '02')}</div></div>
       <div class="form-group" style="margin-bottom:6px;">
         <label>① 5분 먼저 생각하기 (찾아보기 전 내 질문)</label>
-        <input class="input" id="studyQInput" value="${esc(rec.studyQuestion)}" placeholder="오늘 스스로 고민해 볼 질문 1개" />
+        <input class="input" id="studyQInput" name="ld_study_q" ${NO_AF} value="${esc(rec.studyQuestion)}" placeholder="오늘 스스로 고민해 볼 질문 1개" />
       </div>
       <div class="chip-bar" style="margin-bottom:7px;">
         ${SLOW_THINKING_CHIPS.slice(0, 3).map((c) => `<button class="chip" data-pick-slowq="${esc(c.text)}" type="button">[${c.tag}] ${esc(c.text.slice(0, 12))}…</button>`).join('')}
       </div>
       <div class="form-group adv-only" style="margin-bottom:6px;">
         <label>② 책 덮고 내 말로 3줄 쓰기</label>
-        <textarea class="input" id="recallNoteInput" placeholder="오늘 배운 내용을 보지 않고 내 말로 3줄만 적어보세요.">${esc(rec.recallNote)}</textarea>
+        <textarea class="input" id="recallNoteInput" name="ld_recall" ${NO_AF} placeholder="오늘 배운 내용을 보지 않고 내 말로 3줄만 적어보세요.">${esc(rec.recallNote)}</textarea>
       </div>
       <div class="form-group adv-only" style="margin-bottom:6px;">
         <label>③ 헷갈린 말 · 낯선 낱말 1개 정리</label>
-        <input class="input" id="studyVocabInput" value="${esc(rec.studyVocab)}" placeholder="오늘 헷갈렸던 내용이나 낯선 단어 1개 정리" />
+        <input class="input" id="studyVocabInput" name="ld_vocab" ${NO_AF} value="${esc(rec.studyVocab)}" placeholder="오늘 헷갈렸던 내용이나 낯선 단어 1개 정리" />
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;">
         ${['편안', '답답', '즐거움'].map((m) => `<button class="chip ${rec.studyMood === m ? 'active' : ''}" data-study-mood="${m}" type="button">배움 기분: ${m}</button>`).join('')}
@@ -1072,12 +1116,12 @@ function renderMoneyFloor(ctx, dateStr) {
       </div>
       ${moreBtnHtml(ctx, 'exp_cats', allCats.length, 3, '개 분류')}
       <div class="inline-add" style="margin:5px 0 6px;">
-        <input class="input" id="newExpCatInput" placeholder="새 분류 추가 (예: 반려동물)" />
+        <input class="input" id="newExpCatInput" name="ld_exp_cat" ${NO_AF} placeholder="새 분류 추가 (예: 반려동물)" />
         <button class="btn btn-soft btn-sm" id="addExpCatBtn" type="button">+ 분류</button>
       </div>
       <div class="grid-2" style="margin-bottom:6px;">
-        <input class="input" id="expAmountInput" type="number" inputmode="numeric" placeholder="금액 (원)" />
-        <input class="input" id="expMemoInput" placeholder="메모 (선택)" />
+        <input class="input" id="expAmountInput" name="ld_exp_amt" ${NO_AF} type="number" inputmode="numeric" placeholder="금액 (원)" />
+        <input class="input" id="expMemoInput" name="ld_exp_memo" ${NO_AF} placeholder="메모 (선택)" />
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;">
         <div style="display:flex;gap:4px;">
@@ -1151,7 +1195,7 @@ function renderHobbyFloor(ctx, dateStr) {
         </div>` : ''}
 
       <div class="inline-add" style="margin-bottom:8px;">
-        <input class="input" id="newHobbyInput" placeholder="취미 추가 (예: 카페 나들이, 배드민턴)" />
+        <input class="input" id="newHobbyInput" name="ld_new_hobby" ${NO_AF} placeholder="취미 추가 (예: 카페 나들이, 배드민턴)" />
         <button class="btn btn-soft btn-sm" id="addCustomHobbyBtn" type="button">+ 추가</button>
       </div>
 
@@ -1176,7 +1220,7 @@ function renderHobbyFloor(ctx, dateStr) {
         ${visDrinks.map((dr) => `<button class="chip ${curDrink === dr ? 'active' : ''}" data-hobby-drink="${esc(dr)}" type="button">${esc(dr)}</button>`).join('')}
       </div>
       ${moreBtnHtml(ctx, 'hobby_drinks', HOBBY_CAFE_DRINKS.length, 3, '종')}
-      <input class="input" style="margin-top:6px;" id="hobbyMemoInput" value="${esc(rec.hobbyLog?.memo || '')}" placeholder="🎵 함께 들은 노래나 오늘 즐긴 기분 1줄 기록" />
+      <input class="input" style="margin-top:6px;" id="hobbyMemoInput" name="ld_hobby_memo" ${NO_AF} value="${esc(rec.hobbyLog?.memo || '')}" placeholder="🎵 함께 들은 노래나 오늘 즐긴 기분 1줄 기록" />
     </section>`;
 
   return `
@@ -1228,8 +1272,8 @@ function renderKidsFloor(ctx, dateStr) {
 
             <div class="mind-sub-sec" style="margin-top:6px;padding-top:7px;">
               <div style="font-size:0.82rem;font-weight:900;margin-bottom:5px;">📖 책 읽기 · 생각 질문 나누기 · 아이가 선생님</div>
-              <input class="input" style="margin-bottom:6px;" data-kid-log="${k.id}:book" value="${esc(log.book || '')}" placeholder="📚 오늘 읽은 책 · 함께 나눈 새 낱말 1개" />
-              <input class="input" style="margin-bottom:5px;" data-kid-q="${k.id}" value="${esc(rec.kidQuestions[k.id] || '')}" placeholder="💬 ${esc(k.name)}와 나눈 '왜?' 질문 한마디" />
+              <input class="input" style="margin-bottom:6px;" data-kid-log="${k.id}:book" name="ld_kbook_${k.id}" ${NO_AF} value="${esc(log.book || '')}" placeholder="📚 오늘 읽은 책 · 함께 나눈 새 낱말 1개" />
+              <input class="input" style="margin-bottom:5px;" data-kid-q="${k.id}" name="ld_kq_${k.id}" ${NO_AF} value="${esc(rec.kidQuestions[k.id] || '')}" placeholder="💬 ${esc(k.name)}와 나눈 '왜?' 질문 한마디" />
               <div class="chip-bar" style="margin-bottom:6px;">
                 ${KID_HAVRUTA_CHIPS.slice(0, 2).map((q) => `<button class="chip" style="font-size:0.74rem;" data-pick-kid-q="${k.id}||${esc(q)}" type="button">💬 ${esc(q)}</button>`).join('')}
               </div>
@@ -1237,7 +1281,7 @@ function renderKidsFloor(ctx, dateStr) {
                 <button class="status-box" data-toggle-kid-teach="${k.id}" type="button">${log.taught ? '✓' : ''}</button>
                 <div class="row-main"><div class="row-title">🗣️ 아이가 선생님 (읽은 내용 자기 말로 설명!)</div></div>
               </div>
-              <input class="input" style="margin-bottom:8px;" data-kid-log="${k.id}:praise" value="${esc(log.praise || '')}" placeholder="🌟 오늘 스스로 해낸 작은 성취 칭찬 1줄" />
+              <input class="input" style="margin-bottom:8px;" data-kid-log="${k.id}:praise" name="ld_kpraise_${k.id}" ${NO_AF} value="${esc(log.praise || '')}" placeholder="🌟 오늘 스스로 해낸 작은 성취 칭찬 1줄" />
             </div>
 
             <button class="collapse-section-btn" data-toggle-list="${spKey}" type="button">
@@ -1275,7 +1319,7 @@ function renderNightFloor(ctx, dateStr) {
         ${[{ v: 'O', l: '지킴 ✓' }, { v: 'T', l: '조금 늦음' }, { v: 'X', l: '놓침' }].map((b) => `
           <button class="choice-card compact ${rec.digitalLog.bedtimeOk === b.v ? 'selected' : ''}" data-set-bedtime="${b.v}" type="button"><b>${b.l}</b></button>`).join('')}
       </div>
-      <input class="input" style="margin-bottom:8px;" id="dreamTicketInput" value="${esc(rec.dreamTicket)}" placeholder="✨ 오늘의 꿈 티켓 (따뜻한 장면 1줄)" />
+      <input class="input" style="margin-bottom:8px;" id="dreamTicketInput" name="ld_dream_tk" ${NO_AF} value="${esc(rec.dreamTicket)}" placeholder="✨ 오늘의 꿈 티켓 (따뜻한 장면 1줄)" />
       <div class="tag-pick">
         ${(store.digitalRules.altActions || []).map((a) => {
           const on = (rec.digitalLog.altDone || []).includes(a);
@@ -1300,7 +1344,7 @@ export function renderMainView(ctx) {
       + roomFloorBarHtml(ctx, 'RF')
       + renderDecorView(ctx, { isFloorMode: true })
       + wisdomCardHtml(ctx, 'RF')
-      + roomUnitHtml('RF', routineRowsHtml(ctx, 'RF', '', ctx.date, '🌻 옥상 텃밭 습관'));
+      + roomUnitHtml('RF', routineRowsHtml(ctx, 'RF', '', ctx.date, '🌻 옥상 정원 습관'));
   } else if (ctx.floor === '1F') bodyHtml = renderLobby(ctx, ctx.date);
   else if (ctx.floor === '2F') bodyHtml = renderMindFloor(ctx, ctx.date);
   else if (ctx.floor === '3F') bodyHtml = renderHealthFloor(ctx, ctx.date);
