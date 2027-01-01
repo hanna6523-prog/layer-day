@@ -1,9 +1,10 @@
 import {
-  ROOMS, ROOM_FILTERS, ASSETS, ENTRY_TYPES, getIcon,
-  getRoomText, t, escapeHtml, formatDate, openModal, closeModal, showToast,
+  ROOMS, ROOM_FILTERS, ASSETS, MASCOT_POS, getIcon,
+  getRoomText, t, escapeHtml, openModal, closeModal, showToast,
 } from './config.js';
 import { parseLine } from './classifier.js';
-import { store } from './storage.js';
+import { store, mediaStore, compressImageToBlob } from './storage.js';
+import { renderNoteCard, bindNoteCardActions } from './noteUi.js';
 
 let activeRoomId = null;
 let activeFilter = 'all';
@@ -17,110 +18,84 @@ const FLOOR_ZONES = [
   { id: 'daily',    top: '82%', height: '14%' },
 ];
 
+export function isInRoomDetail() { return Boolean(activeRoomId); }
 export function resetHouseView() { activeRoomId = null; activeFilter = 'all'; }
 
 function openRoomWriteModal(roomId, presetText = '') {
   const { lang, learnedMap } = store.getState();
   const rt = getRoomText(roomId, lang);
+  let photoIds = [];
 
-  openModal(
-    `<div class="sheet">
-      <div class="sheet-head">
-        <h3>${escapeHtml(t('roomWriteTitle', lang, { room: rt.full }))}</h3>
-        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
-      </div>
-      <textarea id="room-quick-input" class="text-input" rows="6" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.7;">${escapeHtml(presetText)}</textarea>
-      <button type="button" class="primary-btn" id="btn-room-quick-save">${escapeHtml(t('saveSimple', lang))}</button>
-    </div>`,
-    {
-      onMount(root) {
-        const input = root.querySelector('#room-quick-input');
-        input?.focus();
-        if (input && presetText) input.setSelectionRange(presetText.length, presetText.length);
-        root.querySelector('#btn-room-quick-save')?.addEventListener('click', () => {
-          const val = input?.value.trim();
-          if (!val) { showToast(t('emptyInput', lang)); return; }
-          const parsed = parseLine(val, learnedMap);
-          store.addNote({ content: parsed.content, roomId, entryType: parsed.entryType, scheduledText: parsed.scheduledText, isDone: parsed.isDone });
-          showToast(t('savedReceiptOne', lang, { room: rt.full }), { iconKey: 'lamp' });
-          closeModal();
-        });
-      },
-    }
-  );
-}
-
-function openRoomEditModal(note) {
-  const { lang } = store.getState();
-  openModal(
-    `<div class="sheet">
-      <div class="sheet-head">
-        <h3>${getIcon('edit')} ${escapeHtml(t('editTitle', lang))}</h3>
-        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
-      </div>
-      <div class="sheet-body">
-        <textarea id="room-edit-content" class="text-input" rows="5" style="line-height:1.68;">${escapeHtml(note.content)}</textarea>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <select id="room-edit-room" class="text-input">
-            ${ROOMS.map((r) => `<option value="${r.id}" ${note.roomId === r.id ? 'selected' : ''}>${escapeHtml(getRoomText(r.id, lang).full)}</option>`).join('')}
-          </select>
-          <select id="room-edit-type" class="text-input">
-            ${Object.entries(ENTRY_TYPES).map(([k, v]) => `<option value="${k}" ${note.entryType === k ? 'selected' : ''}>${escapeHtml(v[lang] || v.ko)}</option>`).join('')}
-          </select>
+  function renderWrite() {
+    openModal(
+      `<div class="sheet">
+        <div class="sheet-head">
+          <h3>${escapeHtml(t('roomWriteTitle', lang, { room: rt.full }))}</h3>
+          <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
-        <input type="text" id="room-edit-schedule" class="text-input" value="${escapeHtml(note.scheduledText || '')}" placeholder="${lang === 'en' ? 'Schedule time (optional)' : '일정 날짜·시간 (선택)'}" />
-        <button type="button" class="primary-btn" id="btn-room-edit-save">${escapeHtml(t('saveSimple', lang))}</button>
-      </div>
-    </div>`,
-    {
-      onMount(root) {
-        root.querySelector('#btn-room-edit-save')?.addEventListener('click', () => {
-          const content = root.querySelector('#room-edit-content')?.value.trim();
-          if (!content) { showToast(t('emptyInput', lang)); return; }
-          store.updateNote(note.id, {
-            content,
-            roomId: root.querySelector('#room-edit-room')?.value || note.roomId,
-            entryType: root.querySelector('#room-edit-type')?.value || 'note',
-            scheduledText: root.querySelector('#room-edit-schedule')?.value.trim() || '',
+        <textarea id="room-quick-input" class="text-input" rows="5" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.7;">${escapeHtml(presetText)}</textarea>
+        ${photoIds.length ? `
+          <div class="attach-preview">
+            ${photoIds.map((pid, i) => `
+              <div class="attach-thumb-wrap">
+                <img data-media-id="${escapeHtml(pid)}" class="attach-thumb" alt="첨부 ${i + 1}" />
+                <button type="button" class="attach-remove" data-rm-room-photo="${i}">✕</button>
+              </div>`).join('')}
+          </div>` : ''}
+        <div class="action-row" style="border-top:none; padding-top:0;">
+          <input type="file" id="room-photo-input" accept="image/*" multiple hidden />
+          <button type="button" class="soft-tool-btn" id="btn-room-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))}</span></button>
+          <button type="button" class="save-btn" id="btn-room-quick-save">${escapeHtml(t('saveSimple', lang))}</button>
+        </div>
+      </div>`,
+      {
+        onMount(root) {
+          root.querySelectorAll('img[data-media-id]').forEach(async (img) => {
+            const url = await mediaStore.getUrl(img.dataset.mediaId);
+            if (url && img.isConnected) img.src = url;
           });
-          showToast(t('editSaved', lang), { iconKey: 'lamp' });
-          closeModal();
-        });
-      },
-    }
-  );
-}
+          const input = root.querySelector('#room-quick-input');
+          input?.focus();
+          if (input && presetText) input.setSelectionRange(presetText.length, presetText.length);
+          input?.addEventListener('input', (e) => { presetText = e.target.value; });
 
-function renderRoomNoteCard(item, lang) {
-  const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
-  const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
-  const body = item.entryType === 'todo'
-    ? `<button type="button" class="todo-row" data-toggle-todo="${escapeHtml(item.id)}">
-         <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
-         <span class="note-body todo-text ${item.isDone ? 'done' : ''}">${escapeHtml(item.content)}</span>
-       </button>`
-    : `<div class="note-body ${item.entryType === 'quote' ? 'is-quote' : ''}">${item.entryType === 'quote' ? `"${escapeHtml(item.content.replace(/^["']|["']$/g, ''))}"` : escapeHtml(item.content)}</div>`;
+          const fileInput = root.querySelector('#room-photo-input');
+          root.querySelector('#btn-room-photo')?.addEventListener('click', () => fileInput?.click());
+          fileInput?.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
+            e.target.value = '';
+            const remain = Math.max(0, 4 - photoIds.length);
+            for (const file of files.slice(0, remain)) {
+              try {
+                const blob = await compressImageToBlob(file, 960, 0.72);
+                photoIds.push(await mediaStore.putBlob(blob));
+              } catch { /* skip */ }
+            }
+            renderWrite();
+          });
 
-  return `
-    <article class="card note-card ${cls}">
-      ${item.entryType !== 'note' || item.scheduledText ? `
-        <div class="pill-group">
-          <span class="type-pill" style="background:${et.bg}; color:${et.color};">
-            ${getIcon(et.iconKey)} ${escapeHtml(et[lang] || et.ko)}${item.scheduledText ? ` · ${escapeHtml(item.scheduledText)}` : ''}
-          </span>
-        </div>` : ''}
-      ${item.photos?.[0] ? `<img src="${item.photos[0]}" class="note-photo" alt="기록 사진" />` : ''}
-      ${body}
-      <div class="note-footer">
-        <span class="note-date">${formatDate(item.createdAt, lang)}${item.habitLabel ? ` · ${escapeHtml(item.habitLabel)}` : ''}</span>
-        <div class="note-actions">
-          <button type="button" class="act-chip ${item.isPinned ? 'on' : ''}" data-pin="${escapeHtml(item.id)}">${getIcon('pin')} ${escapeHtml(item.isPinned ? t('actUnpin', lang) : t('actPin', lang))}</button>
-          <button type="button" class="act-chip ${item.isHighlight ? 'star-on' : ''}" data-star="${escapeHtml(item.id)}">${getIcon('highlight')} ${escapeHtml(item.isHighlight ? t('actStarOn', lang) : t('actStar', lang))}</button>
-          <button type="button" class="act-chip" data-edit="${escapeHtml(item.id)}">${getIcon('edit')} ${escapeHtml(t('actEdit', lang))}</button>
-          <button type="button" class="act-chip del" data-del="${escapeHtml(item.id)}">${getIcon('trash')}</button>
-        </div>
-      </div>
-    </article>`;
+          root.querySelectorAll('[data-rm-room-photo]').forEach((b) => b.addEventListener('click', async () => {
+            const [removed] = photoIds.splice(Number(b.dataset.rmRoomPhoto), 1);
+            if (removed) await mediaStore.removeIds([removed]);
+            renderWrite();
+          }));
+
+          root.querySelector('#btn-room-quick-save')?.addEventListener('click', () => {
+            const val = input?.value.trim();
+            if (!val && !photoIds.length) { showToast(t('emptyInput', lang)); return; }
+            const parsed = parseLine(val || (lang === 'en' ? 'Photo note' : '사진 기록'), learnedMap);
+            store.addNote({
+              content: parsed.content, roomId, photoIds,
+              entryType: parsed.entryType, scheduledText: parsed.scheduledText, isDone: parsed.isDone,
+            });
+            showToast(t('savedReceiptOne', lang, { room: rt.full }), { iconKey: 'lamp' });
+            closeModal();
+          });
+        },
+      }
+    );
+  }
+  renderWrite();
 }
 
 function renderHouseOverview(container, navigate) {
@@ -164,13 +139,13 @@ function renderHouseOverview(container, navigate) {
 
   container.querySelectorAll('[data-floor]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.floor === 'rooftop') navigate('observatory');
-    else { activeRoomId = b.dataset.floor; activeFilter = 'all'; renderHouseTab(container, { navigate }); }
+    else { activeRoomId = b.dataset.floor; activeFilter = 'all'; navigate('house', { push: true }); }
   }));
 }
 
 function matchRoomFilter(note, filterKey) {
   if (filterKey === 'all') return true;
-  if (filterKey === 'photo') return (note.photos?.length || 0) > 0;
+  if (filterKey === 'photo') return (note.photoIds?.length || 0) > 0;
   if (filterKey === 'highlight') return Boolean(note.isHighlight);
   return note.entryType === filterKey;
 }
@@ -184,16 +159,18 @@ function renderRoomDetail(container, navigate) {
   const filtered = allInRoom.filter((n) => matchRoomFilter(n, activeFilter));
   const pinnedNotes = filtered.filter((n) => n.isPinned);
   const regularNotes = filtered.filter((n) => !n.isPinned);
+  const mascotPos = MASCOT_POS[rt.id] || MASCOT_POS.daily;
 
   let listContent = '';
   if (!allInRoom.length) {
     listContent = `
       <div class="room-guide-card">
+        <div class="mascot-spot" style="background-position:${mascotPos};" aria-hidden="true"></div>
         <div style="font-size:var(--fs-body); font-weight:700; color:var(--ink);">${escapeHtml(rt.guide)}</div>
+        <div style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(t('roomGuideTip', lang))}</div>
         <div class="guide-examples">
           ${rt.examples.map((ex) => `<button type="button" class="guide-ex-btn" data-try-ex="${escapeHtml(ex)}">“${escapeHtml(ex)}”</button>`).join('')}
         </div>
-        <div style="font-size:var(--fs-xs); color:var(--muted); line-height:1.6;">${escapeHtml(t('roomGuideTip', lang))}</div>
       </div>`;
   } else if (!filtered.length) {
     listContent = `<div class="empty-card">${escapeHtml(t('roomFilterEmpty', lang))}</div>`;
@@ -202,9 +179,9 @@ function renderRoomDetail(container, navigate) {
       ${pinnedNotes.length ? `
         <section class="pinned-section">
           <div class="pinned-label">${getIcon('pin')} ${escapeHtml(t('pinnedZoneLabel', lang))}</div>
-          ${pinnedNotes.map((n) => renderRoomNoteCard(n, lang)).join('')}
+          ${pinnedNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}
         </section>` : ''}
-      ${regularNotes.map((n) => renderRoomNoteCard(n, lang)).join('')}`;
+      ${regularNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}`;
   }
 
   container.innerHTML = `
@@ -214,14 +191,16 @@ function renderRoomDetail(container, navigate) {
       <button type="button" id="btn-room-add" style="background:var(--warm); color:#FFF; padding:8px 15px; border-radius:14px; font-size:var(--fs-sm); font-weight:800;">${escapeHtml(t('addMemo', lang))}</button>
     </header>
 
-    <div class="page-pad" style="padding-top:14px;">
-      <div class="banner-wrap" style="background:${rt.bg};">
-        <img src="${ASSETS.rooms[rt.id]}" alt="${escapeHtml(rt.name)}" class="banner-img" id="room-banner-img" decoding="async" />
-        <div class="banner-overlay">
+    <div class="page-pad" style="padding-top:12px;">
+      <section class="banner-card">
+        <div class="banner-art-box" style="background:${rt.bg};">
+          <img src="${ASSETS.rooms[rt.id]}" alt="${escapeHtml(rt.name)}" class="banner-img" id="room-banner-img" decoding="async" />
+        </div>
+        <div class="banner-meta">
           <h2>${escapeHtml(rt.full)}</h2>
           <p>${escapeHtml(rt.sub)}</p>
         </div>
-      </div>
+      </section>
 
       ${allInRoom.length ? `
         <div class="filter-bar">
@@ -231,27 +210,16 @@ function renderRoomDetail(container, navigate) {
           </div>
         </div>` : ''}
 
-      ${listContent}
+      <div id="room-notes-slot" style="display:flex; flex-direction:column; gap:12px;">${listContent}</div>
     </div>`;
 
-  const bannerImg = container.querySelector('#room-banner-img');
-  bannerImg?.addEventListener('error', () => bannerImg.classList.add('is-broken'));
-
+  container.querySelector('#room-banner-img')?.addEventListener('error', (e) => e.target.classList.add('is-broken'));
   container.querySelector('#btn-back-house')?.addEventListener('click', () => { resetHouseView(); renderHouseTab(container, { navigate }); });
   container.querySelector('#btn-room-add')?.addEventListener('click', () => openRoomWriteModal(rt.id));
   container.querySelectorAll('[data-try-ex]').forEach((b) => b.addEventListener('click', () => openRoomWriteModal(rt.id, b.dataset.tryEx)));
   container.querySelectorAll('[data-room-filter]').forEach((b) => b.addEventListener('click', () => { activeFilter = b.dataset.roomFilter; renderHouseTab(container, { navigate }); }));
 
-  container.querySelectorAll('[data-toggle-todo]').forEach((b) => b.addEventListener('click', () => store.toggleTodo(b.dataset.toggleTodo)));
-  container.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', () => store.togglePin(b.dataset.pin)));
-  container.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', () => store.toggleHighlight(b.dataset.star)));
-  container.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
-    const target = store.getState().notes.find((n) => n.id === b.dataset.edit);
-    if (target) openRoomEditModal(target);
-  }));
-  container.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
-    if (window.confirm(t('deleteConfirm', lang))) store.deleteNote(b.dataset.del);
-  }));
+  bindNoteCardActions(container.querySelector('#room-notes-slot'), null, lang);
 }
 
 export function renderHouseTab(container, { navigate }) {
