@@ -28,6 +28,15 @@ function badgeImgHtml(f, size = 44) {
     <span style="display:none;width:${size}px;height:${size}px;align-items:center;justify-content:center;font-size:${Math.round(size * 0.72)}px;flex-shrink:0;">${f.icon}</span>`;
 }
 
+// 우편함 요약에서 '0일 · 0건 · 0통' 같은 빈 수치 정리
+function compactReportSummary(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  const parts = text.split('·').map((s) => s.trim()).filter(Boolean);
+  const nonZero = parts.filter((p) => !/(^|\s)0\s*(일|건|통|회|권|개|분)(\s|$)/.test(p) && !/\b0\/0\b/.test(p));
+  return (nonZero.length ? nonZero : parts).join(' · ');
+}
+
 // ===== 책 15분 읽기 + 1문장 전용 모달 =====
 export function openBookQuoteEditor(dateStr, onDone, toast) {
   const rec = getDayRec(dateStr);
@@ -244,8 +253,8 @@ export function openGiftModal(dateStr, onRefresh, toast) {
           lastResultHtml = res.type === 'item'
             ? `<div class="card soft-green" style="margin:0;text-align:center;">
                  <img style="width:108px;height:108px;object-fit:contain;margin:0 auto;" src="${assetUrl(res.item.file)}" onerror="this.style.display='none';" />
-                 <div style="font-weight:900;font-size:1rem;margin-top:4px;">🎉 ${esc(res.item.ko)} 획득!</div>
-                 <div class="row-sub">[꾸미기 → 내 보관함]에서 방에 놓아보세요.</div>
+                 <div style="font-weight:900;font-size:1rem;margin-top:4px;">🎉 ${esc(res.item.ko)} 도착!</div>
+                 <div class="row-sub">기록이 쌓이면 우리 집 방들이 저절로 채워져요.</div>
                </div>`
             : `<div class="card soft-green" style="margin:0;text-align:center;">
                  <div style="font-weight:900;font-size:1rem;">🎉 ✦ +${res.coins} 코인 · 💧 +1 물방울!</div>
@@ -264,18 +273,17 @@ export function openGiftModal(dateStr, onRefresh, toast) {
 
 export function openResourceGuideModal() {
   const st = getUnlockStats();
-  document.getElementById('guideModalTitle').textContent = '💡 코인 · 물방울 · 씨앗 사용법';
+  document.getElementById('guideModalTitle').textContent = '💡 코인 · 물방울 · 씨앗 안내';
   document.getElementById('guideBody').innerHTML = `
     <div class="modal-hero-banner">
       <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
-      <div class="hero-copy">매일 기록하고 체크하면 3가지 선물이 쌓여요! 모은 선물로 방을 꾸미고 옥상 텃밭을 키워봐요.</div>
+      <div class="hero-copy">매일 기록하고 체크하면 우리 집 방들이 자동으로 채워지고, 옥상 텃밭도 무럭무럭 자라요!</div>
     </div>
 
     <div class="list">
       <div class="card" style="margin:0;">
-        <div class="card-title">✦ 별빛 코인 (보유 ${store.decor.coins || 0})</div>
-        <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 모든 방 습관 체크, 오늘의 선물, 옥상 수확(+20✦) & 새 모이(+10✦)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> [꾸미기 → 상점 열기]에서 가구·소품·반려동물 열기</div>
+        <div class="card-title">🏡 자동 채움 방</div>
+        <div class="row-sub" style="margin-top:4px;">하루 기록과 습관 체크가 쌓이면 각 방의 가구·계절 소품·반려동물이 순서대로 자동 배치돼요.</div>
       </div>
 
       <div class="card" style="margin:0;">
@@ -287,15 +295,15 @@ export function openResourceGuideModal() {
       <div class="card" style="margin:0;">
         <div class="card-title">🌱 씨앗 (보유 ${store.decor.seeds || 0})</div>
         <div class="row-sub" style="margin-top:4px;"><b>어디서 얻나요?</b> 살림·아이·알뜰·공부·취미방 체크(+1🌱)</div>
-        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 옥상 텃밭에서 <b>[새 모이 주기]</b> → 새 친구 방문 & +10✦ 보너스!</div>
+        <div class="row-sub" style="margin-top:3px;"><b>어디에 쓰나요?</b> 옥상 텃밭에서 <b>[새 모이 주기]</b> → 새 친구 방문 & 보너스!</div>
       </div>
 
       <div class="card soft-green" style="margin:0;">
-        <div class="card-title">🔒 지금까지 쌓인 발자국</div>
+        <div class="card-title">✨ 지금까지 쌓인 발자국</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
           <span class="pill pill-amber">🪟 불 켜진 날 ${st.days}일</span>
-          <span class="pill pill-blue">💧 물 주기 ${st.water}회</span>
           <span class="pill pill-accent">✓ 체크 ${st.habits}회</span>
+          <span class="pill pill-blue">💧 물 주기 ${st.water}회</span>
           <span class="pill">🐦 새 방문 ${st.birds}회</span>
         </div>
       </div>
@@ -370,7 +378,7 @@ export function openGuideModal(ctx, onGoFloor, onOpenPlanners) {
       </div>
       <div class="grid-2">
         <button class="btn btn-primary btn-sm" id="guideToPlannerBtn" type="button">🧭 목표 · 공부 계획</button>
-        <button class="btn btn-soft btn-sm" id="guideToResBtn" type="button">💡 코인·물·씨앗 안내</button>
+        <button class="btn btn-soft btn-sm" id="guideToResBtn" type="button">💡 자동 채움·텃밭 안내</button>
       </div>
       <div class="list">
         ${vis.map((id) => {
@@ -619,7 +627,7 @@ export function openPlannerHubModal(initialTab = 'goal', onRefresh, toast) {
   openModal('editorModal');
 }
 
-// ===== 간소화된 우편함 (3초 만에 훑는 주간·월간 편지) =====
+// ===== 간소화된 우편함 (아이콘 옆 빈 공간 없는 가로 1줄 요약) =====
 export function openReportModal(initialDays = 7, onRefresh) {
   store.config.lastMailSeenDate = getLocalDateStr();
   store.config.lastMailSeenAt = Date.now();
@@ -639,11 +647,11 @@ export function openReportModal(initialDays = 7, onRefresh) {
         <button class="seg-btn ${daysCount === 30 ? 'active' : ''}" data-rep-days="30" type="button">최근 30일</button>
       </div>
 
-      <div class="modal-hero-banner">
-        <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" alt="층층이" onerror="this.style.display='none';" />
-        <div class="hero-copy">
+      <div class="modal-hero-banner" style="padding:10px 12px;">
+        <img class="mascot-pop" src="${assetUrl('mascot_cheung_cheer.png')}" style="width:52px;height:52px;" alt="층층이" onerror="this.style.display='none';" />
+        <div class="hero-copy" style="font-size:0.88rem;">
           <div>최근 ${daysCount}일 중 <b>${rep.litDays}일</b> 불이 켜졌어요!</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
             <span class="pill pill-accent">🏃 몸 ${rep.bodyDays}일</span>
             <span class="pill pill-rose">🩷 마음 ${rep.mindDays}일</span>
             <span class="pill pill-blue">🌙 쉼 ${rep.restDays}일</span>
@@ -651,41 +659,45 @@ export function openReportModal(initialDays = 7, onRefresh) {
         </div>
       </div>
 
-      <div class="card" style="margin:0;">
-        <div class="card-title" style="margin-bottom:7px;">🏠 방별 발자국</div>
+      <div class="card" style="margin:0;padding:11px 12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div class="card-title" style="margin:0;font-size:0.94rem;">🏠 방별 발자국</div>
+          <span class="row-sub" style="margin:0;font-size:0.75rem;">${rep.activeFloors.length}곳 활동</span>
+        </div>
         ${rep.activeFloors.length ? `
           <div class="list" style="gap:6px;">
             ${rep.activeFloors.map((s) => {
               const f = FLOOR_MAP[s.fid] || FLOOR_MAP['1F'];
               const dNum = displayFloorNum(s.fid);
               const lbl = floorLabel(s.fid, 'ko', store.config.devotionOn);
+              const cleanSum = compactReportSummary(s.summary);
               return `
-                <div class="simple-rep-row">
-                  ${badgeImgHtml(f, 36)}
-                  <div class="sr-main">
-                    <div class="sr-top">
-                      <span>${dNum} ${esc(lbl.name)}</span>
-                      <span class="pill pill-accent" style="padding:1px 8px;font-size:0.74rem;">${s.activeDays}일</span>
+                <div class="simple-rep-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface-soft);border:1px solid rgba(125,105,82,0.12);">
+                  ${badgeImgHtml(f, 34)}
+                  <div class="sr-main" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">
+                    <div class="sr-top" style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:800;font-size:0.88rem;line-height:1.25;">
+                      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${dNum} ${esc(lbl.name)}</span>
+                      <span class="pill pill-accent" style="padding:1px 8px;font-size:0.72rem;flex-shrink:0;">${s.activeDays}일</span>
                     </div>
-                    <div class="sr-sub">${esc(s.summary)}</div>
+                    ${cleanSum ? `<div class="sr-sub" style="font-size:0.78rem;color:var(--text-muted);line-height:1.35;word-break:keep-all;">${esc(cleanSum)}</div>` : ''}
                   </div>
                 </div>`;
             }).join('')}
           </div>` : `<div class="empty">아직 기록이 없어요. 오늘 하루 한마디부터 가볍게 남겨보세요!</div>`}
 
         ${rep.quietFloors.length ? `
-          <div class="row-sub" style="margin-top:8px;font-size:0.76rem;">
+          <div class="row-sub" style="margin-top:8px;font-size:0.75rem;">
             🌿 쉬고 있는 방: ${rep.quietFloors.map((s) => esc(floorLabel(s.fid, 'ko', store.config.devotionOn).name)).join(', ')}
           </div>` : ''}
       </div>
 
       ${rep.warmLetter ? `
-        <div class="card soft-green" style="margin:0;">
-          <div class="card-title" style="margin-bottom:4px;">💌 다시 꺼내보는 따뜻한 편지</div>
-          <div style="font-size:0.88rem;">${EMOTION_STAMPS.find((s) => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
+        <div class="card soft-green" style="margin:0;padding:10px 12px;">
+          <div class="card-title" style="margin-bottom:3px;font-size:0.9rem;">💌 다시 꺼내보는 따뜻한 편지</div>
+          <div style="font-size:0.85rem;">${EMOTION_STAMPS.find((s) => s.id === rep.warmLetter.stampId)?.icon || '💌'} "${esc(rep.warmLetter.text || '기분 좋은 하루를 남겼어요')}" (${rep.warmLetter.date})</div>
         </div>` : ''}
 
-      <div class="card soft-green" style="margin:0;font-size:0.88rem;line-height:1.5;">
+      <div class="card soft-green" style="margin:0;padding:10px 12px;font-size:0.86rem;line-height:1.45;">
         <b>🌱 층층이 한마디:</b> ${esc(rep.shortComment)}
       </div>
 
@@ -751,9 +763,9 @@ export function openOnboardingModal(onDone) {
         <div class="grid-2"><button class="btn btn-soft" id="obPrev" type="button">← 이전</button><button class="btn btn-primary" id="obNext" type="button">다음 →</button></div>`;
     } else if (ob.step === 3) {
       body.innerHTML = `
-        <div><b>3/4 · 멈춤, 비움 그리고 세움</b><div class="row-sub">하루에 불을 켜며 집을 천천히 넓히고, 모은 선물로 방과 옥상 텃밭을 꾸며요!</div></div>
+        <div><b>3/4 · 멈춤, 비움 그리고 세움</b><div class="row-sub">하루에 불을 켜면 방 가구가 저절로 채워지고, 옥상 텃밭도 함께 자라요!</div></div>
         <div class="list">
-          <div class="todo-row"><span style="font-size:1.5rem;">✦</span><div class="row-main"><div class="row-title">별빛 코인</div><div class="row-sub">습관 체크·선물·옥상 수확으로 모아 [상점]에서 소품을 열어요.</div></div></div>
+          <div class="todo-row"><span style="font-size:1.5rem;">🏡</span><div class="row-main"><div class="row-title">자동 채움 방</div><div class="row-sub">기록 일수와 습관 체크가 쌓이면 각 방의 소품과 반려동물이 저절로 채워져요.</div></div></div>
           <div class="todo-row"><span style="font-size:1.5rem;">💧</span><div class="row-main"><div class="row-title">물방울</div><div class="row-sub">건강방·마음방 체크로 모아 화분과 옥상 텃밭에 물을 줘요.</div></div></div>
           <div class="todo-row"><span style="font-size:1.5rem;">🌱</span><div class="row-main"><div class="row-title">씨앗</div><div class="row-sub">살림·아이·알뜰·공부·취미방 체크로 모아 옥상 새 친구에게 모이를 줘요.</div></div></div>
         </div>
@@ -910,7 +922,7 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
             </button>
             <button class="choice-card compact ${curMode === 'all' ? 'selected' : ''}" data-set-stagemode="all" type="button">
               <b>전체 방 바로 쓰기</b>
-              <div class="row-sub" style="font-size:0.74rem;">모든 방과 꾸미기 즉시 열기</div>
+              <div class="row-sub" style="font-size:0.74rem;">모든 방과 자동 채움 즉시 열기</div>
             </button>
           </div>
           ${curMode === 'step' ? `
@@ -1012,13 +1024,13 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
         <label class="btn btn-soft" style="cursor:pointer;">📤 백업 파일 불러오기<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>
         <div class="card" style="margin:0;border-color:var(--danger-border);background:var(--danger-soft);">
           <div class="card-title" style="color:var(--danger);margin-bottom:6px;">🔄 초기화</div>
-          <div class="row-sub" style="margin-bottom:10px;">날짜를 골라 그날 기록만 지우거나, 방 꾸미기·앱 전체를 초기화할 수 있어요.</div>
+          <div class="row-sub" style="margin-bottom:10px;">날짜를 골라 그날 기록만 지우거나, 방 분위기·앱 전체를 초기화할 수 있어요.</div>
           <div class="list">
             <div class="reset-day-row">
               <input class="input" id="resetTargetDate" type="date" value="${esc(ctx.date)}" />
               <button class="btn btn-soft" id="resetDayBtn" type="button">📅 지정 날짜 초기화</button>
             </div>
-            <button class="btn btn-soft" id="resetAllRoomsBtn" type="button">🏠 전체 방 꾸미기 초기화 (보유 소품 유지)</button>
+            <button class="btn btn-soft" id="resetAllRoomsBtn" type="button">🏠 방 분위기·배경 설정 초기화</button>
             <button class="btn btn-danger" id="resetAllBtn" type="button">⚠️ 앱 전체 초기화 (모든 기록 삭제)</button>
           </div>
         </div>`;
@@ -1154,13 +1166,13 @@ export function openSettingsModal(ctx, onRerender, onGcalSync, toast, authContro
     body.querySelector('#resetDayBtn')?.addEventListener('click', async () => {
       const targetDate = body.querySelector('#resetTargetDate')?.value || ctx.date;
       if (!targetDate) { toast('초기화할 날짜를 선택해 주세요.'); return; }
-      if (!confirm(`${targetDate} 하루의 기록만 초기화할까요?\n다른 날짜 기록과 방 꾸미기는 유지됩니다.`)) return;
+      if (!confirm(`${targetDate} 하루의 기록만 초기화할까요?\n다른 날짜 기록과 방 설정은 유지됩니다.`)) return;
       await resetDayRecord(targetDate);
       closeModal('settingsModal'); toast(`${targetDate} 기록을 초기화했어요!`); onRerender();
     });
     body.querySelector('#resetAllRoomsBtn')?.addEventListener('click', () => {
-      if (confirm('모든 방에 놓인 소품을 전부 치울까요?\n(가진 소품과 기록은 그대로 유지돼요)')) {
-        clearAllRoomsDecor(); ctx.selectedObjId = ''; toast('전체 방 꾸미기를 비웠어요!'); closeModal('settingsModal'); onRerender();
+      if (confirm('모든 방의 분위기와 배경 설정을 기본으로 되돌릴까요?\n(기록과 자동 채움 진행도는 유지돼요)')) {
+        clearAllRoomsDecor(); ctx.selectedObjId = ''; toast('방 분위기·배경 설정을 초기화했어요!'); closeModal('settingsModal'); onRerender();
       }
     });
     body.querySelector('#resetAllBtn')?.addEventListener('click', async () => {
