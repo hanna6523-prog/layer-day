@@ -57,7 +57,6 @@ function loadMascotPos() {
   return null;
 }
 
-// 화면 여백 · 우편함 가로 정렬 · 단면도 완성 방 배경 · 다짐 · 타이핑 추천 스타일 주입
 function injectAppPolishStyle() {
   if (document.getElementById('layerDayPolishV39')) return;
   const st = document.createElement('style');
@@ -87,30 +86,62 @@ function injectAppPolishStyle() {
       max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
     }
 
-    /* 로비 단면도 완성 방 일러스트 & 점등 상태 */
-    .ft-art-row {
-      position:relative; min-height:74px; background-size:cover !important; background-position:center !important;
-      display:flex !important; align-items:center !important; justify-content:space-between !important;
-      padding:8px 10px !important; overflow:hidden;
+    /* 로비 미니 방 카드 (가로 스크롤 · 위 카드와 폭 통일) */
+    .mini-room-section { padding: 10px 11px !important; margin-top: 6px !important; }
+    .mini-room-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding: 2px 1px 6px;
+      scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
-    .ft-art-row::before { content:''; position:absolute; inset:0; pointer-events:none; transition:background 0.2s ease; }
-    .ft-art-row.unlit::before { background:rgba(28,24,20,0.26); }
-    .ft-art-row.lit::before { background:linear-gradient(90deg, rgba(255,248,230,0.05), rgba(255,235,165,0.16)); }
-    .ft-art-row > * { position:relative; z-index:1; }
-    .ft-status-chip {
-      font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; flex-shrink:0;
-      background:rgba(255,252,246,0.88); color:#5C5248; border:1px solid rgba(125,105,82,0.22);
-      backdrop-filter:blur(3px);
+    .mini-room-strip::-webkit-scrollbar { display: none; }
+    .mini-room-card {
+      position: relative; flex: 0 0 116px; height: 88px;
+      border-radius: 13px; overflow: hidden; padding: 0; cursor: pointer;
+      border: 2px solid rgba(125,105,82,0.18); background: #EFE8DC;
+      scroll-snap-align: start; text-align: left;
+      box-shadow: 0 2px 6px rgba(40,30,20,0.08);
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .ft-status-chip.lit {
-      background:rgba(255,243,198,0.96); color:#7C4F08; border-color:rgba(212,155,42,0.48);
+    .mini-room-card:active { transform: scale(0.97); }
+    .mini-room-card > img {
+      width: 100%; height: 100%; object-fit: cover; object-position: center 45%;
+      display: block; transition: filter 0.2s ease;
     }
-    .tower-roof-cap { cursor:pointer; }
+    .mini-room-card.unlit > img { filter: brightness(0.84) saturate(0.88); }
+    .mini-room-card.lit {
+      border-color: #D6A33E;
+      box-shadow: 0 3px 10px rgba(214,163,62,0.26);
+    }
+    .mini-room-card.is-roof { border-color: rgba(94,122,97,0.55); }
+    .mini-room-card::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(0,0,0,0.04) 40%, rgba(24,18,12,0.62) 100%);
+    }
+    .mrc-badge {
+      position: absolute; top: 5px; left: 5px; z-index: 2;
+      font-size: 0.66rem; font-weight: 900; padding: 1px 6px; border-radius: 999px;
+      background: rgba(255,252,246,0.92); color: #3F362D;
+    }
+    .mrc-lit {
+      position: absolute; top: 5px; right: 5px; z-index: 2;
+      font-size: 0.66rem; font-weight: 900; padding: 1px 5px; border-radius: 999px;
+      background: rgba(255,252,246,0.92); color: #4E6E52;
+    }
+    .mrc-lit.on { background: rgba(255,242,190,0.96); color: #8A5A0A; }
+    .mrc-label {
+      position: absolute; left: 7px; right: 7px; bottom: 5px; z-index: 2;
+      font-size: 0.76rem; font-weight: 900; color: #FFFDF8;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.45);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mini-room-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-top: 4px; font-size: 0.73rem; color: var(--text-muted);
+    }
   `;
   document.head.appendChild(st);
 }
 
-// 모바일 브라우저(삼성 인터넷·크롬) 기본 과거 입력 자동완성 팝업 차단
 function hardenNoAutofill(root = document) {
   let seq = 0;
   root.querySelectorAll('input, textarea').forEach((el) => {
@@ -129,7 +160,6 @@ function hardenNoAutofill(root = document) {
   });
 }
 
-// 올해 다짐·목표를 store.yearGoal <-> store.config.yearGoal 양쪽 동기화 (로컬·클라우드 모두 보존)
 function ensureYearGoal(dateStr = getLocalDateStr()) {
   const curYear = String(dateStr || getLocalDateStr()).slice(0, 4);
   if (!store.yearGoal && store.config?.yearGoal) {
@@ -144,7 +174,6 @@ function ensureYearGoal(dateStr = getLocalDateStr()) {
   return store.yearGoal;
 }
 
-// 기존 스티커 가구 잔재 정리 및 완성 일러스트 모드 통일
 function normalizeRoomsToFinishedArt() {
   if (!store.decor) return;
   if (!store.decor.rooms) store.decor.rooms = {};
@@ -311,7 +340,6 @@ function updateHeaderAndNav() {
     document.getElementById('indLobbyBtn')?.addEventListener('click', goLobbyInstant);
   }
 
-  // 하단 가운데 탭을 '🌻 옥상 정원'으로 유지
   const decorBtn = document.querySelector('.bnav-btn[data-bnav="decor"]');
   if (decorBtn) {
     const img = decorBtn.querySelector('img');
@@ -462,7 +490,6 @@ function render() {
   const main = document.getElementById('appMain');
   main.innerHTML = renderMainView(ctx);
 
-  // 옥상 정원에서 불필요한 [완성 방 그림] 서브탭 제거
   if (ctx.view === 'decor') {
     main.querySelectorAll('[data-home-subtab]').forEach((btn) => btn.closest('.seg')?.remove());
   }
@@ -478,7 +505,6 @@ function bindMainInputs(main) {
   main.querySelector('#datePickerInput')?.addEventListener('change', (e) => { ctx.date = e.target.value || getLocalDateStr(); ctx.gcalEvents = null; render(); refreshGcal(true); });
   main.querySelector('#wordOfDayInput')?.addEventListener('change', (e) => { getDayRec(ctx.date).wordOfDay = e.target.value; saveDay(ctx.date); render(); });
 
-  // 🌟 올해의 다짐 & 핵심 목표
   main.querySelector('#yearMottoInput')?.addEventListener('change', (e) => {
     const yg = ensureYearGoal(ctx.date);
     yg.motto = e.target.value.trim();
@@ -501,7 +527,6 @@ function bindMainInputs(main) {
   main.querySelector('#addYearGoalBtn')?.addEventListener('click', submitYearGoal);
   main.querySelector('#newYearGoalInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitYearGoal(); });
 
-  // 🎯 오늘의 다짐
   main.querySelector('#todayResolveInput')?.addEventListener('change', (e) => {
     const val = e.target.value.trim();
     getDayRec(ctx.date).todayResolve = val;
@@ -579,7 +604,6 @@ function bindMainInputs(main) {
     updateHeaderAndNav();
   }));
 
-  // 할 일 입력 + 글자 입력 시에만 발동하는 루틴 추천
   const todoInput = main.querySelector('#newTodoText');
   const suggestBox = main.querySelector('#todoSuggestBox');
   const submitTodo = () => {
