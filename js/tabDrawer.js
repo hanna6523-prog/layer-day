@@ -1,10 +1,10 @@
 import {
   ROOMS, ROOM_FILTERS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, openModal, closeModal, showToast,
-} from './config.js';
-import { parseLine } from './classifier.js';
-import { store, mediaStore, compressImageToBlob } from './storage.js';
-import { renderNoteCard, bindNoteCardActions } from './noteUi.js';
+} from './config.js?v=51';
+import { parseLine } from './classifier.js?v=51';
+import { store, mediaStore, compressImageToBlob } from './storage.js?v=51';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=51';
 
 let activeRoomId = null;
 let activeFilter = 'all';
@@ -24,6 +24,7 @@ export function resetHouseView() { activeRoomId = null; activeFilter = 'all'; }
 function openRoomWriteModal(roomId, presetText = '') {
   const { lang, learnedMap } = store.getState();
   const rt = getRoomText(roomId, lang);
+  let textVal = presetText;
   let photoIds = [];
 
   function renderWrite() {
@@ -33,7 +34,7 @@ function openRoomWriteModal(roomId, presetText = '') {
           <h3>${escapeHtml(t('roomWriteTitle', lang, { room: rt.full }))}</h3>
           <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
-        <textarea id="room-quick-input" class="text-input" rows="5" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.7;">${escapeHtml(presetText)}</textarea>
+        <textarea id="room-quick-input" class="text-input" rows="5" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.7;">${escapeHtml(textVal)}</textarea>
         ${photoIds.length ? `
           <div class="attach-preview">
             ${photoIds.map((pid, i) => `
@@ -44,23 +45,26 @@ function openRoomWriteModal(roomId, presetText = '') {
           </div>` : ''}
         <div class="action-row" style="border-top:none; padding-top:0;">
           <input type="file" id="room-photo-input" accept="image/*" multiple hidden />
-          <button type="button" class="soft-tool-btn" id="btn-room-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))}</span></button>
+          <button type="button" class="soft-tool-btn" id="btn-room-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))} (${photoIds.length}/4)</span></button>
           <button type="button" class="save-btn" id="btn-room-quick-save">${escapeHtml(t('saveSimple', lang))}</button>
         </div>
       </div>`,
       {
         onMount(root) {
-          root.querySelectorAll('img[data-media-id]').forEach(async (img) => {
-            const url = await mediaStore.getUrl(img.dataset.mediaId);
-            if (url && img.isConnected) img.src = url;
-          });
+          hydrateMediaIn(root);
           const input = root.querySelector('#room-quick-input');
           input?.focus();
-          if (input && presetText) input.setSelectionRange(presetText.length, presetText.length);
-          input?.addEventListener('input', (e) => { presetText = e.target.value; });
+          if (input && textVal) input.setSelectionRange(textVal.length, textVal.length);
+          input?.addEventListener('input', (e) => { textVal = e.target.value; });
 
           const fileInput = root.querySelector('#room-photo-input');
-          root.querySelector('#btn-room-photo')?.addEventListener('click', () => fileInput?.click());
+          root.querySelector('#btn-room-photo')?.addEventListener('click', () => {
+            if (photoIds.length >= 4) {
+              showToast(lang === 'en' ? 'Up to 4 photos per story.' : '사진은 최대 4장까지 담을 수 있어요.');
+              return;
+            }
+            fileInput?.click();
+          });
           fileInput?.addEventListener('change', async (e) => {
             const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
             e.target.value = '';
@@ -74,14 +78,16 @@ function openRoomWriteModal(roomId, presetText = '') {
             renderWrite();
           });
 
-          root.querySelectorAll('[data-rm-room-photo]').forEach((b) => b.addEventListener('click', async () => {
-            const [removed] = photoIds.splice(Number(b.dataset.rmRoomPhoto), 1);
-            if (removed) await mediaStore.removeIds([removed]);
-            renderWrite();
-          }));
+          root.querySelectorAll('[data-rm-room-photo]').forEach((b) =>
+            b.addEventListener('click', async () => {
+              const [removed] = photoIds.splice(Number(b.dataset.rmRoomPhoto), 1);
+              if (removed) await mediaStore.removeIds([removed]);
+              renderWrite();
+            })
+          );
 
           root.querySelector('#btn-room-quick-save')?.addEventListener('click', () => {
-            const val = input?.value.trim();
+            const val = textVal.trim();
             if (!val && !photoIds.length) { showToast(t('emptyInput', lang)); return; }
             const parsed = parseLine(val || (lang === 'en' ? 'Photo note' : '사진 기록'), learnedMap);
             store.addNote({
@@ -137,10 +143,12 @@ function renderHouseOverview(container, navigate) {
   const frame = container.querySelector('#house-frame');
   img?.addEventListener('error', () => { img.classList.add('is-broken'); frame?.classList.add('fallback-mode'); });
 
-  container.querySelectorAll('[data-floor]').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.floor === 'rooftop') navigate('observatory');
-    else { activeRoomId = b.dataset.floor; activeFilter = 'all'; navigate('house', { push: true }); }
-  }));
+  container.querySelectorAll('[data-floor]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (b.dataset.floor === 'rooftop') navigate('observatory');
+      else { activeRoomId = b.dataset.floor; activeFilter = 'all'; navigate('house', { push: true }); }
+    })
+  );
 }
 
 function matchRoomFilter(note, filterKey) {
