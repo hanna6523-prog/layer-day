@@ -1,9 +1,9 @@
 import {
   ROOMS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, formatDate, openModal, showToast,
-} from './config.js?v=51';
-import { store, mediaStore } from './storage.js?v=51';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=51';
+} from './config.js?v=52';
+import { store, mediaStore } from './storage.js?v=52';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=52';
 
 function getMonthKey(ts) {
   const d = new Date(ts);
@@ -157,10 +157,12 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
               const url = await mediaStore.getUrl(img.dataset.mediaId);
               if (url) img.src = url;
             }
-            const cleanup = () => { printRoot.innerHTML = ''; window.removeEventListener('afterprint', cleanup); };
+            const cleanup = () => {
+              printRoot.innerHTML = '';
+              window.removeEventListener('afterprint', cleanup);
+            };
             window.addEventListener('afterprint', cleanup);
             window.print();
-            setTimeout(cleanup, 1500);
           });
         },
       }
