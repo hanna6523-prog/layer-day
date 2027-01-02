@@ -1,12 +1,16 @@
 import {
   ROOMS, ASSETS, ENTRY_TYPES, DEFAULT_HABITS, ICONS, renderMascot, getIcon,
-  withRo, getRoomText, t, escapeHtml, openModal, showToast,
-} from './config.js?v=52';
-import { parseSmartInput } from './classifier.js?v=51';
+  withRo, getRoomText, t, escapeHtml, formatDate, openModal, closeModal, showToast,
+} from './config.js?v=53';
+import {
+  parseSmartInput, isLongText, extractKeywords, buildKeywordSummary,
+} from './classifier.js?v=53';
 import { matchHangul } from './hangul.js?v=51';
-import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=52';
-import { openPhotoCuratorModal } from './photoCurator.js?v=52';
-import { renderNoteCard, bindNoteCardActions, openEditNoteModal, hydrateMediaIn } from './noteUi.js?v=52';
+import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=53';
+import { openPhotoCuratorModal } from './photoCurator.js?v=53';
+import {
+  renderNoteCard, bindNoteCardActions, openEditNoteModal, openLightbox, hydrateMediaIn,
+} from './noteUi.js?v=53';
 
 const draft = {
   text: draftStorage.load(),
@@ -18,6 +22,9 @@ const draft = {
   habitBarOpen: false,
   selectedHabit: '',
 };
+
+const expandedDeskIds = new Set();
+let openDeskRoomPickerId = null;
 
 function getTodayNotes(notes) {
   const start = new Date(); start.setHours(0, 0, 0, 0);
@@ -171,6 +178,82 @@ function openSearchSheet() {
   );
 }
 
+function openWrapUpModal() {
+  const { deskNotes, lang } = store.getState();
+  if (!deskNotes.length) {
+    closeModal();
+    return;
+  }
+
+  const rowsHtml = deskNotes.map((item) => {
+    const longItem = isLongText(item.content);
+    const previewText = item.compactOnMove && longItem
+      ? buildKeywordSummary(item.content, lang)
+      : item.content;
+    return `
+      <div class="card note-card" style="padding:15px;">
+        <div class="note-top">
+          <span class="note-date">${formatDate(item.createdAt, lang)}</span>
+          ${longItem ? `
+            <button type="button" class="act-chip ${item.compactOnMove ? 'on' : ''}" data-wrap-compact="${escapeHtml(item.id)}">
+              ${getIcon('spark')} ${escapeHtml(item.compactOnMove ? t('deskCompactOn', lang) : t('deskCompactOff', lang))}
+            </button>` : ''}
+        </div>
+        <div class="note-body ${longItem && !item.compactOnMove ? 'desk-clamp' : ''}" style="font-size:var(--fs-sm);">${escapeHtml(previewText)}</div>
+        <div class="room-row">
+          ${ROOMS.map((r) => {
+            const rt = getRoomText(r.id, lang);
+            const active = item.roomId === r.id;
+            return `<button type="button" class="room-chip ${active ? 'active' : ''}" data-wrap-room-id="${escapeHtml(item.id)}" data-room="${r.id}" style="${active ? `background:${r.bg}; border-color:${r.color}; color:${r.color};` : ''}">${escapeHtml(rt.short)}</button>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }).join('');
+
+  openModal(
+    `<div class="sheet">
+      <div class="sheet-head">
+        <h3>${ICONS.telescope} ${escapeHtml(t('wrapModalTitle', lang))}</h3>
+        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
+      </div>
+      <div class="sheet-body">
+        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.68;">
+          ${escapeHtml(t('wrapModalDesc', lang, { n: deskNotes.length }))}
+        </p>
+        ${rowsHtml}
+      </div>
+      <button type="button" class="primary-btn" id="btn-confirm-wrap">
+        ${getIcon('lamp')} ${escapeHtml(t('wrapConfirmBtn', lang, { n: deskNotes.length }))}
+      </button>
+    </div>`,
+    {
+      onMount(root) {
+        root.querySelectorAll('[data-wrap-room-id]').forEach((b) =>
+          b.addEventListener('click', () => {
+            store.updateDeskNote(b.dataset.wrapRoomId, { roomId: b.dataset.room });
+            openWrapUpModal();
+          })
+        );
+        root.querySelectorAll('[data-wrap-compact]').forEach((b) =>
+          b.addEventListener('click', () => {
+            store.toggleDeskCompact(b.dataset.wrapCompact);
+            openWrapUpModal();
+          })
+        );
+        root.querySelector('#btn-confirm-wrap')?.addEventListener('click', () => {
+          const moved = store.commitDeskToRooms();
+          expandedDeskIds.clear();
+          openDeskRoomPickerId = null;
+          closeModal();
+          if (moved.length) {
+            showToast(t('wrapDoneToast', lang, { n: moved.length }), { iconKey: 'lamp', duration: 3600 });
+          }
+        });
+      },
+    }
+  );
+}
+
 function buildDestStripHtml(text, learnedMap, lang) {
   const parsed = parseSmartInput(text, learnedMap, draft.allowMultiSplit);
   if (!parsed.length) return '';
@@ -245,10 +328,99 @@ function buildDestStripHtml(text, learnedMap, lang) {
     ${drawerHtml}`;
 }
 
+function renderDeskCard(item, lang) {
+  const rt = getRoomText(item.roomId, lang);
+  const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
+  const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
+  const pids = (item.photoIds || []).slice(0, 4);
+  const longItem = isLongText(item.content);
+  const isExpanded = expandedDeskIds.has(item.id);
+  const keywords = longItem ? extractKeywords(item.content, 4) : [];
+  const pickerOpen = openDeskRoomPickerId === item.id;
+
+  const photosHtml = pids.length
+    ? `<div class="photo-grid cnt-${pids.length}">
+         ${pids.map((pid) => `<button type="button" class="note-photo-btn" data-desk-lightbox="${escapeHtml(pid)}"><img data-media-id="${escapeHtml(pid)}" alt="책상 사진" class="note-photo" loading="lazy" /></button>`).join('')}
+       </div>`
+    : '';
+
+  let bodyHtml = '';
+  if (item.entryType === 'todo') {
+    bodyHtml = `
+      <button type="button" class="todo-row" data-desk-todo="${escapeHtml(item.id)}">
+        <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
+        <span class="note-body todo-text ${item.isDone ? 'done' : ''} ${longItem && !isExpanded ? 'desk-clamp' : ''}">${escapeHtml(item.content)}</span>
+      </button>`;
+  } else {
+    const formatted = item.entryType === 'quote'
+      ? `"${escapeHtml(item.content.replace(/^["“”'‘’]|["“”'‘’]$/g, ''))}"`
+      : escapeHtml(item.content);
+    bodyHtml = `<div class="note-body ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''} ${longItem && !isExpanded ? 'desk-clamp' : ''}">${formatted}</div>`;
+  }
+
+  const kwRowHtml = longItem
+    ? `<div class="kw-row">
+         ${keywords.map((k) => `<span class="kw-chip">#${escapeHtml(k)}</span>`).join('')}
+         <button type="button" class="kw-toggle-btn" data-desk-expand="${escapeHtml(item.id)}">
+           ${escapeHtml(isExpanded ? t('deskFold', lang) : t('deskExpand', lang))}
+         </button>
+       </div>`
+    : '';
+
+  const compactPreviewHtml = longItem && item.compactOnMove
+    ? `<div class="compact-preview-box">
+         <strong>${escapeHtml(t('deskCompactPreview', lang))}:</strong> ${escapeHtml(buildKeywordSummary(item.content, lang))}
+       </div>`
+    : '';
+
+  const schedBadge = item.scheduledText
+    ? `<span class="type-pill" style="background:${item.isDone ? '#EDF5EF' : '#EBF2FA'}; color:${item.isDone ? '#3D624E' : '#3F658B'};">${getIcon('schedule')} ${escapeHtml(item.scheduledText)}${item.isDone ? ' · ✓' : ''}</span>`
+    : '';
+
+  const pickerHtml = pickerOpen
+    ? `<div class="room-row" style="margin-top:2px;">
+         ${ROOMS.map((r) => {
+           const rtxt = getRoomText(r.id, lang);
+           const active = item.roomId === r.id;
+           return `<button type="button" class="room-chip ${active ? 'active' : ''}" data-desk-set-room="${escapeHtml(item.id)}" data-room="${r.id}" style="${active ? `background:${r.bg}; border-color:${r.color}; color:${r.color};` : ''}">${escapeHtml(rtxt.short)}</button>`;
+         }).join('')}
+       </div>`
+    : '';
+
+  return `
+    <article class="card note-card ${cls}">
+      <div class="note-top">
+        <div class="pill-group">
+          <button type="button" class="desk-room-btn" data-desk-room-toggle="${escapeHtml(item.id)}" style="background:${rt.bg}; color:${rt.color};">
+            <span>${escapeHtml(rt.full)}</span>
+            <span style="font-size:11px; opacity:0.75;">▾</span>
+          </button>
+          ${item.entryType !== 'note' ? `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)} ${escapeHtml(et[lang] || et.ko)}</span>` : ''}
+          ${schedBadge}
+        </div>
+        <span class="note-date">${formatDate(item.createdAt, lang)}</span>
+      </div>
+      ${pickerHtml}
+      ${photosHtml}
+      ${bodyHtml}
+      ${kwRowHtml}
+      ${compactPreviewHtml}
+      <div class="note-footer">
+        <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel || '')}</span>
+        <div class="note-actions">
+          ${item.entryType === 'schedule' ? `<button type="button" class="act-chip ${item.isDone ? 'done-on' : ''}" data-desk-todo="${escapeHtml(item.id)}">${getIcon('check')} ${escapeHtml(item.isDone ? t('actDoneOn', lang) : t('actDone', lang))}</button>` : ''}
+          ${longItem ? `<button type="button" class="act-chip ${item.compactOnMove ? 'on' : ''}" data-desk-compact="${escapeHtml(item.id)}">${getIcon('spark')} ${escapeHtml(item.compactOnMove ? t('deskCompactOn', lang) : t('deskCompactOff', lang))}</button>` : ''}
+          <button type="button" class="act-chip" data-desk-edit="${escapeHtml(item.id)}">${getIcon('edit')} ${escapeHtml(t('actEdit', lang))}</button>
+          <button type="button" class="act-chip del" data-desk-del="${escapeHtml(item.id)}">${getIcon('trash')}</button>
+        </div>
+      </div>
+    </article>`;
+}
+
 export function renderMemoTab(container, { openSettings }) {
   const state = store.getState();
-  const { lang, learnedMap } = state;
-  const todayNotes = getTodayNotes(state.notes);
+  const { lang, learnedMap, deskNotes } = state;
+  const todayRoomNotes = getTodayNotes(state.notes);
   const schedCount = state.notes.filter((n) => n.entryType === 'schedule' && !n.isDone).length;
   const todoCount = state.notes.filter((n) => n.entryType === 'todo' && !n.isDone).length;
   const habits = DEFAULT_HABITS[lang] || DEFAULT_HABITS.ko;
@@ -273,7 +445,7 @@ export function renderMemoTab(container, { openSettings }) {
       </div>
     </header>
 
-    <div class="page-pad screen-full">
+    <div class="page-pad">
       <div class="greeting-line">
         <span class="greeting-date">${escapeHtml(todayLabel)}</span>
         <span class="greeting-mood">${escapeHtml(t(getMoodKey(), lang))}</span>
@@ -321,14 +493,34 @@ export function renderMemoTab(container, { openSettings }) {
         </div>
       </section>
 
-      <button type="button" class="today-bar" id="btn-open-today">
-        <span>${escapeHtml(todayNotes.length ? t('todayBarCount', lang, { n: todayNotes.length }) : t('todayBarZero', lang))}</span>
-        <span style="font-size:20px; color:var(--muted);">›</span>
-      </button>
+      <section class="desk-section" id="desk-section">
+        <div class="desk-head">
+          <span class="desk-title">${getIcon('note')} ${escapeHtml(t('deskTitle', lang, { n: deskNotes.length }))}</span>
+          <span class="desk-sub">${escapeHtml(t('deskSub', lang))}</span>
+        </div>
+
+        ${!deskNotes.length
+          ? `<div class="desk-empty">${renderMascot('lobby')}${escapeHtml(t('deskEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
+          : `
+            ${deskNotes.map((item) => renderDeskCard(item, lang)).join('')}
+            <button type="button" class="desk-wrap-btn" id="btn-open-wrap-modal">
+              ${ICONS.telescope}
+              <span>${escapeHtml(t('deskWrapBtn', lang, { n: deskNotes.length }))}</span>
+            </button>`}
+      </section>
+
+      ${todayRoomNotes.length ? `
+        <button type="button" class="today-bar" id="btn-open-today">
+          <span>${escapeHtml(t('todayRoomBar', lang, { n: todayRoomNotes.length }))}</span>
+          <span style="font-size:20px; color:var(--muted);">›</span>
+        </button>` : ''}
     </div>
   `;
 
   hydrateMediaIn(container);
+
+  const textarea = container.querySelector('#lobby-textarea');
+  const destSlot = container.querySelector('#dest-preview-slot');
 
   container.querySelector('#brand-avatar-img')?.addEventListener('error', (e) => { e.target.parentElement.style.display = 'none'; });
   container.querySelector('#btn-open-goal')?.addEventListener('click', openGoalSheet);
@@ -337,9 +529,10 @@ export function renderMemoTab(container, { openSettings }) {
   container.querySelector('#btn-open-inbox')?.addEventListener('click', openPhotoCuratorModal);
   container.querySelector('#btn-open-upcoming')?.addEventListener('click', openTodaySheet);
   container.querySelector('#btn-open-today')?.addEventListener('click', openTodaySheet);
-
-  const textarea = container.querySelector('#lobby-textarea');
-  const destSlot = container.querySelector('#dest-preview-slot');
+  container.querySelector('#btn-open-wrap-modal')?.addEventListener('click', () => {
+    textarea?.blur();
+    openWrapUpModal();
+  });
 
   function refreshDest() {
     if (!destSlot) return;
@@ -430,6 +623,7 @@ export function renderMemoTab(container, { openSettings }) {
     })
   );
 
+  // 오늘의 책상에 올리기
   container.querySelector('#btn-lobby-save')?.addEventListener('click', () => {
     const trimmed = draft.text.trim();
     if (!trimmed && !draft.photoIds.length && !draft.selectedHabit) {
@@ -465,27 +659,67 @@ export function renderMemoTab(container, { openSettings }) {
     draft.roomId = 'daily';
     draftStorage.clear();
 
-    const created = store.addNotesBatch(payloads);
+    const created = store.addDeskNotesBatch(payloads);
     if (!created.length) return;
 
-    if (created.length === 1) {
-      const savedNote = created[0];
-      showToast(t('savedReceiptOne', lang, { room: getRoomText(savedNote.roomId, lang).full }), {
-        iconKey: 'lamp',
-        actionLabel: t('changeAfterSave', lang),
-        duration: 4200,
-        onAction: () => {
-          const latest = store.getState().notes.find((n) => n.id === savedNote.id);
-          if (latest) openEditNoteModal(latest);
-        },
-      });
-    } else {
-      showToast(t('savedReceiptMany', lang, { n: created.length }), {
-        iconKey: 'lamp',
-        actionLabel: t('viewAfterSave', lang),
-        duration: 4200,
-        onAction: openTodaySheet,
-      });
-    }
+    showToast(
+      created.length === 1 ? t('deskAddedOne', lang) : t('deskAddedMany', lang, { n: created.length }),
+      { iconKey: 'note', duration: 2200 }
+    );
   });
+
+  // 오늘의 책상 카드 인터랙션
+  const deskSlot = container.querySelector('#desk-section');
+  deskSlot?.querySelectorAll('[data-desk-lightbox]').forEach((b) =>
+    b.addEventListener('click', () => openLightbox(b.dataset.deskLightbox))
+  );
+  deskSlot?.querySelectorAll('[data-desk-room-toggle]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = b.dataset.deskRoomToggle;
+      openDeskRoomPickerId = openDeskRoomPickerId === id ? null : id;
+      renderMemoTab(container, { openSettings });
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-set-room]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textarea?.blur();
+      openDeskRoomPickerId = null;
+      store.updateDeskNote(b.dataset.deskSetRoom, { roomId: b.dataset.room });
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-todo]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textarea?.blur();
+      store.toggleDeskTodo(b.dataset.deskTodo);
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-expand]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = b.dataset.deskExpand;
+      if (expandedDeskIds.has(id)) expandedDeskIds.delete(id);
+      else expandedDeskIds.add(id);
+      renderMemoTab(container, { openSettings });
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-compact]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textarea?.blur();
+      store.toggleDeskCompact(b.dataset.deskCompact);
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-edit]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textarea?.blur();
+      const target = store.getState().deskNotes.find((n) => n.id === b.dataset.deskEdit);
+      if (target) openEditNoteModal(target, null, { isDesk: true });
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-del]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textarea?.blur();
+      if (window.confirm(t('deleteConfirm', lang))) {
+        store.deleteDeskNote(b.dataset.deskDel);
+      }
+    })
+  );
 }
