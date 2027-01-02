@@ -1,8 +1,13 @@
 const STOP_WORDS = new Set([
   '오늘','내일','어제','모레','그냥','너무','정말','진짜','우리','이번','다음','지금','아침','점심','저녁',
   '그리고','하지만','그래서','조금','많이','매우','항상','가끔','여기','저기','이거','저거','무슨','어떤',
-  'today','tomorrow','yesterday','just','very','really','this','that','with','from','about','have',
+  '오전','오후','시간','하루','정도','조금','약간','다시','계속','바로','먼저','나중','그때',
+  'today','tomorrow','yesterday','just','very','really','this','that','with','from','about','have','been',
 ]);
+
+const KO_HOURS = {
+  한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 열한: 11, 열두: 12,
+};
 
 function normalizeForClassify(raw = '') {
   let s = String(raw).trim();
@@ -31,7 +36,7 @@ const ROOM_WEIGHTS = {
     [/책|독서|밑줄|문장|강의|배움|공부|요약|유튜브|인강|아티클|논문|📚|book|study|lesson/i, 2],
   ],
   workshop: [
-    [/프로젝트|작업|기획|업무|개발|디자인|마감|회의|레슨|출력|준비|제출|결제|예약|치과|병원|약속|📅|☑️/i, 2],
+    [/프로젝트|작업|기획|업무|개발|웹앱|코딩|배포|출시|디자인|마감|회의|레슨|출력|제출|결제|완성|가동|버그|📅|☑️/i, 2],
     [/할\s?일|해야\s?돼|해야\s?지|사야\s?됨|챙겨야|까먹지|todo|task|meeting|deadline/i, 2],
   ],
   thought: [
@@ -39,33 +44,66 @@ const ROOM_WEIGHTS = {
     [/생각|질문|왜\s|wonder|thought|\?$/i, 1.5],
   ],
   daily: [
-    [/산책|카페|점심|저녁|날씨|외식|기분|운동|차\s?한\s?잔|노을|커피|간식|🙏|walk|coffee|sunset/i, 2],
+    [/산책|카페|점심|저녁|날씨|외식|기분|운동|차\s?한\s?잔|노을|커피|간식|롯데월드|에버랜드|나들이|놀이공원|여행|소풍|공원|맛집|도착|입장|퇴장|귀가|탑승|🙏|walk|coffee|sunset/i, 2],
   ],
 };
 
-// 후방탐색(?<!) 없이 모든 모바일 브라우저·WebView에서 100% 호환되는 날짜/시간 패턴
 const DATE_PATTERNS = [
   /(\d{1,2}\s*월\s*\d{1,2}\s*일(?:\s*(?:오전|오후)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?)?)/,
   /(?:^|[^\d/])(\d{1,2}\/\d{1,2}(?:\s*\d{1,2}:\d{2})?)(?!\/\d|\s*박자)/,
-  /((?:내일|모레|글피|이번\s*주|다음\s*주)\s*(?:[월화수목금토일]요일?)?\s*(?:아침|점심|저녁|오전|오후)?\s*(?:(?:\d{1,2}|[한두세네다여일여아열]{1,2})\s*시(?:\s*\d{1,2}\s*분|\s*반)?)?)/,
-  /([월화수목금토일]요일\s*(?:오전|오후|아침|점심|저녁)?\s*(?:(?:\d{1,2}|[한두세네다여일여아열]{1,2})\s*시(?:\s*반)?)?)/,
-  /((?:오전|오후)?\s*(?:\d{1,2}|[한두세네다여일여아열]{1,2})\s*시(?:\s*\d{1,2}\s*분|\s*반)?)/,
+  /((?:내일|모레|글피|이번\s*주|다음\s*주)\s*(?:[월화수목금토일]요일?)?\s*(?:아침|점심|저녁|오전|오후)?\s*(?:(?:\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*시(?:\s*\d{1,2}\s*분|\s*반)?)?)/,
+  /([월화수목금토일]요일\s*(?:오전|오후|아침|점심|저녁)?\s*(?:(?:\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*시(?:\s*\d{1,2}\s*분|\s*반)?)?)/,
+  /((?:오전|오후)?\s*(?:\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*시(?:\s*\d{1,2}\s*분|\s*반)?)/,
   /\b(tomorrow|next week|mon|tue|wed|thu|fri|sat|sun)(?:\s+\d{1,2}(?::\d{2})?\s?(?:am|pm)?)?\b/i,
   /\b(\d{1,2}(?::\d{2})?\s?(?:am|pm))\b/i,
 ];
 
-const PAST_TENSE_RX = /(어제|그제|지난\s?주|다녀옴|다녀왔|갔다옴|갔다왔|끝남|끝났|완료함|마쳤|했음|했어|였다|이었|went|finished|done)/i;
+const FUTURE_DATE_RX = /(내일|모레|글피|다음\s*주|이번\s*주|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\/\d{1,2}|[월화수목금토일]요일|tomorrow|next week)/i;
+const PAST_OR_LOG_RX = /(어제|그제|지난\s?주|다녀옴|다녀왔|갔다옴|갔다왔|끝남|끝났|완료함|마쳤|했음|했어|였다|이었|도착|입장|퇴장|귀가|탑승|하차|완성|가동|성공|먹음|먹었|마심|마셨|갔음|왔음|went|finished|arrived|done)/i;
+const SCHEDULE_INTENT_RX = /(약속|예약|치과|병원|회의|모임|상담|마감|수업|레슨|방문|만나|출발\s?예정|미팅|면접|meeting|appt|dentist|call|booking)/i;
 const HOMONYM_AUDIT_RX = /(감사팀|감사원|감사실|세무\s?감사|회계\s?감사|내부\s?감사|외부\s?감사)/;
 const NEGATIVE_GRATITUDE_RX = /(안\s?고마|안\s?감사|감사하지\s?않|고맙지\s?않)/;
 const CANCEL_SCHEDULE_RX = /(취소됨|취소됐|취소함|미뤄짐|미뤄졌|cancelled|canceled)/i;
 const HOMONYM_FRAUD_RX = /(보이스\s?피싱|사기꾼|사기\s?당|사기\s?주의|전세\s?사기)/;
+
+// 미래 날짜가 명시되지 않은 '오늘 시각'이 현재 시각보다 이미 지났는지 판별
+function isElapsedClockTime(timeStr = '', fullText = '') {
+  if (!timeStr || FUTURE_DATE_RX.test(fullText)) return false;
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+
+  const koMatch = timeStr.match(/(오전|오후)?\s*(\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?/);
+  if (koMatch) {
+    const ampm = koMatch[1] || '';
+    let h = /^\d+$/.test(koMatch[2]) ? Number(koMatch[2]) : (KO_HOURS[koMatch[2]] || -1);
+    if (h < 0 || h > 24) return false;
+    const min = koMatch[4] ? 30 : (koMatch[3] ? Number(koMatch[3]) : 0);
+
+    if (ampm === '오후' && h < 12) h += 12;
+    else if (ampm === '오전' && h === 12) h = 0;
+    else if (!ampm && h >= 1 && h <= 6 && now.getHours() >= 7) h += 12;
+
+    return h * 60 + min <= nowMins;
+  }
+
+  const enMatch = timeStr.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+  if (enMatch) {
+    let h = Number(enMatch[1]);
+    const min = enMatch[2] ? Number(enMatch[2]) : 0;
+    const ap = enMatch[3].toLowerCase();
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    return h * 60 + min <= nowMins;
+  }
+  return false;
+}
 
 export function detectScheduleDate(rawText = '') {
   const { clean } = normalizeForClassify(rawText);
   const safe = clean.replace(/\d{2,4}-\d{3,4}-\d{4}/g, ' ').replace(/\d{1,3}(,\d{3})+원?/g, ' ');
   for (const rx of DATE_PATTERNS) {
     const m = safe.match(rx);
-    const hit = (m && (m[1] || m[0]) || '').trim();
+    const hit = ((m && (m[1] || m[0])) || '').trim();
     if (hit.length >= 2) {
       if (hit === '오늘' || hit.toLowerCase() === 'today') continue;
       return hit;
@@ -74,13 +112,50 @@ export function detectScheduleDate(rawText = '') {
   return '';
 }
 
-export function extractKeyword(text = '') {
-  const words = String(text)
+function stripKoreanJosa(word = '') {
+  if (word.length < 3 || !/[가-힣]$/.test(word)) return word;
+  return word.replace(/(에서는|으로는|에게는|에서|으로|에게|까지|부터|처럼|보다|하고|이랑|은|는|이|가|을|를|의|에|도|만|로|과|와)$/, '') || word;
+}
+
+export function extractKeywords(text = '', max = 4) {
+  const cleaned = String(text || '')
     .replace(/https?:\/\/\S+/gi, ' ')
-    .replace(/[^\s가-힣a-zA-Z0-9]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 2 && w.length <= 7 && !STOP_WORDS.has(w.toLowerCase()) && !/^\d+$/.test(w));
-  return words[0] || null;
+    .replace(/\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?/g, ' ')
+    .replace(/[^\s가-힣a-zA-Z0-9]/g, ' ');
+
+  const seen = new Set();
+  const out = [];
+  for (const rawWord of cleaned.split(/\s+/)) {
+    if (!rawWord) continue;
+    const w = stripKoreanJosa(rawWord);
+    const low = w.toLowerCase();
+    if (w.length < 2 || w.length > 10) continue;
+    if (/^\d+$/.test(w) || STOP_WORDS.has(low)) continue;
+    if (/(했다|한다|였다|이다|있다|없다|같다|됐다|해서|하고|인데|먹었다|갔다|왔다|봤다|보고|했다가)$/.test(w)) continue;
+    if (!seen.has(low)) {
+      seen.add(low);
+      out.push(w);
+      if (out.length >= max) break;
+    }
+  }
+  return out;
+}
+
+export function extractKeyword(text = '') {
+  return extractKeywords(text, 1)[0] || null;
+}
+
+export function isLongText(text = '') {
+  const s = String(text || '').trim();
+  return s.length > 72 || s.split(/\r?\n/).filter((l) => l.trim()).length >= 3;
+}
+
+export function buildKeywordSummary(text = '', lang = 'ko') {
+  const kws = extractKeywords(text, 5);
+  if (kws.length >= 2) return kws.map((k) => `#${k}`).join(' ');
+  const firstLine = String(text || '').trim().split(/\r?\n/)[0] || '';
+  if (firstLine.length <= 42) return firstLine;
+  return `${firstLine.slice(0, 40)}…`;
 }
 
 export function predictRoom(text = '', learnedMap = {}) {
@@ -127,15 +202,24 @@ export function parseLine(rawLine = '', learnedMap = {}) {
     forcedRoom = 'workshop';
   }
 
-  const scheduledText = detectScheduleDate(content);
-  const isPast = PAST_TENSE_RX.test(clean);
+  const rawDateHit = detectScheduleDate(content);
+  const isPastOrLog = PAST_OR_LOG_RX.test(clean);
   const isCancelled = CANCEL_SCHEDULE_RX.test(clean);
+  const isElapsedToday = isElapsedClockTime(rawDateHit, clean);
+  const hasFutureDate = FUTURE_DATE_RX.test(clean);
+  const hasScheduleIntent = SCHEDULE_INTENT_RX.test(clean);
   const bodyNoPunct = clean.replace(/[.!?~]+$/g, '').trim();
 
   if (entryType === 'note') {
     if (/감사|고마워|고맙|행복했|grateful|thankful/i.test(clean) && !HOMONYM_AUDIT_RX.test(clean) && !NEGATIVE_GRATITUDE_RX.test(clean)) {
       entryType = 'gratitude';
-    } else if (scheduledText && !isPast && !isCancelled && (/약속|치과|병원|회의|모임|상담|마감|예약|수업|레슨|방문|출발|만나|meeting|appt|dentist|call/i.test(clean) || /\d{1,2}\s*시|\d{1,2}\/\d{1,2}|\d{1,2}\s*월|반/.test(scheduledText))) {
+    } else if (
+      rawDateHit &&
+      !isPastOrLog &&
+      !isCancelled &&
+      !isElapsedToday &&
+      (hasFutureDate || hasScheduleIntent)
+    ) {
       entryType = 'schedule';
     } else if (/["“”][^"“”]{2,}["“”]/.test(content) || /라고\s?했/.test(clean)) {
       entryType = 'quote';
@@ -174,11 +258,12 @@ export function parseLine(rawLine = '', learnedMap = {}) {
     }
   }
 
+  const scheduledText = entryType === 'schedule' ? rawDateHit : '';
+
   if (forcedRoom) {
     return {
       content, roomId: forcedRoom, entryType,
-      scheduledText: entryType === 'schedule' ? scheduledText : '',
-      isDone, explicit, confidence: 'high', altRoomId: null,
+      scheduledText, isDone, explicit, confidence: 'high', altRoomId: null,
     };
   }
 
@@ -199,11 +284,11 @@ export function parseLine(rawLine = '', learnedMap = {}) {
 
   return {
     content, roomId, entryType,
-    scheduledText: entryType === 'schedule' ? scheduledText : '',
-    isDone, explicit, confidence, altRoomId,
+    scheduledText, isDone, explicit, confidence, altRoomId,
   };
 }
 
+// 짧은 줄들이 서로 다른 방으로 명확히 갈릴 때만 분리하고, 같은 방 인접 일반 줄은 자연스럽게 묶음
 export function parseSmartInput(fullText = '', learnedMap = {}, allowMultiSplit = true) {
   const cleaned = String(fullText).trim();
   if (!cleaned) return [];
@@ -213,9 +298,27 @@ export function parseSmartInput(fullText = '', learnedMap = {}, allowMultiSplit 
   const parsedLines = lines.map((l) => parseLine(l, learnedMap));
   const explicitCount = parsedLines.filter((p) => p.explicit).length;
   const actionTypes = new Set(parsedLines.filter((p) => ['gratitude', 'schedule', 'todo'].includes(p.entryType)).map((p) => p.entryType));
+  const allShort = lines.every((l) => l.length <= 38);
+  const distinctHighRooms = new Set(parsedLines.filter((p) => p.confidence === 'high').map((p) => p.roomId));
 
-  if (explicitCount >= 2 || actionTypes.size >= 2) {
-    return parsedLines;
+  const shouldSplit = explicitCount >= 2 || actionTypes.size >= 2 || (allShort && distinctHighRooms.size >= 2);
+  if (!shouldSplit) return [parseLine(cleaned, learnedMap)];
+
+  const merged = [];
+  for (const item of parsedLines) {
+    const prev = merged[merged.length - 1];
+    if (
+      prev &&
+      !prev.explicit &&
+      !item.explicit &&
+      prev.entryType === 'note' &&
+      item.entryType === 'note' &&
+      prev.roomId === item.roomId
+    ) {
+      prev.content = `${prev.content}\n${item.content}`;
+    } else {
+      merged.push({ ...item });
+    }
   }
-  return [parseLine(cleaned, learnedMap)];
+  return merged;
 }
