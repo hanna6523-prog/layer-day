@@ -1,9 +1,9 @@
 import {
   ROOMS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, formatDate, openModal, showToast,
-} from './config.js?v=52';
-import { store, mediaStore } from './storage.js?v=52';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=52';
+} from './config.js?v=53';
+import { store, mediaStore } from './storage.js?v=53';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=55';
 
 function getMonthKey(ts) {
   const d = new Date(ts);
@@ -117,7 +117,7 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
         ${coverPhotoId
           ? `<img data-media-id="${escapeHtml(coverPhotoId)}" alt="대표 사진" style="width:100%; height:210px; object-fit:cover; border-radius:14px; margin-bottom:14px;" />
              <p style="margin:0; font-size:var(--fs-body); line-height:1.75;">"${escapeHtml(photoNotes[0].content)}"</p>`
-          : `<div class="empty-card" style="background:#F5F0E9;">${getIcon('photo')}<br/><br/>${escapeHtml(t('bookPhotoEmpty', lang)).replace(/\n/g, '<br/>')}</div>`}
+          : `<div class="empty-card" style="background:#F5F0E9; display:flex; flex-direction:column; align-items:center; gap:12px;">${getIcon('photo')}<div>${escapeHtml(t('bookPhotoEmpty', lang)).replace(/\n/g, '<br/>')}</div></div>`}
       </div>`;
   };
 
@@ -125,7 +125,7 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
     openModal(
       `<div class="sheet" style="min-height:78dvh; justify-content:space-between;">
         <div class="sheet-head">
-          <h3>${getIcon('book')} ${escapeHtml(t('bookModalTitle', lang, { cur: page + 1 }))}</h3>
+          <h3>${getIcon('book')}<span>${escapeHtml(t('bookModalTitle', lang, { cur: page + 1 }))}</span></h3>
           <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
         <div id="book-page-slot" style="overflow-y:auto;">${buildPage(page)}</div>
@@ -213,7 +213,7 @@ export function renderObservatoryTab(container) {
     bodyHtml = `
       <section class="card" style="display:flex; flex-direction:column; gap:16px;">
         <div>
-          <strong style="font-size:20px; display:inline-flex; align-items:center; gap:7px;">${getIcon('book')} ${escapeHtml(t('essayTitle', lang, { month: monthLabel }))}</strong>
+          <strong style="font-size:20px; display:inline-flex; align-items:center; gap:8px;">${getIcon('book')}<span>${escapeHtml(t('essayTitle', lang, { month: monthLabel }))}</span></strong>
           <p style="margin:6px 0 0; font-size:var(--fs-sm); color:var(--muted); line-height:1.6;">${escapeHtml(t('essayDesc', lang))}</p>
         </div>
         <div>
@@ -230,11 +230,11 @@ export function renderObservatoryTab(container) {
               <strong>${escapeHtml(t('styleRaw', lang))}</strong><span>${escapeHtml(t('styleRawDesc', lang))}</span>
             </button>
             <button type="button" class="mode-box ${essayMode === 'story' ? 'active' : ''}" data-mode="story">
-              <strong style="display:inline-flex; align-items:center; gap:5px;">${getIcon('spark')} ${escapeHtml(t('styleStory', lang))}</strong><span>${escapeHtml(t('styleStoryDesc', lang))}</span>
+              <strong style="display:inline-flex; align-items:center; gap:6px;">${getIcon('spark')}<span>${escapeHtml(t('styleStory', lang))}</span></strong><span>${escapeHtml(t('styleStoryDesc', lang))}</span>
             </button>
           </div>
         </div>
-        <button type="button" class="primary-btn" id="btn-open-sample-book">${getIcon('book')} ${escapeHtml(t('previewBookBtn', lang))}</button>
+        <button type="button" class="primary-btn" id="btn-open-sample-book">${getIcon('book')}<span>${escapeHtml(t('previewBookBtn', lang))}</span></button>
       </section>`;
   } else {
     const maxCount = Math.max(1, ...ROOMS.map((r) => topRoomInfo.counts[r.id] || 0));
@@ -249,7 +249,7 @@ export function renderObservatoryTab(container) {
           : `
             <div style="font-size:21px; font-weight:800; margin-top:6px;">${escapeHtml(t('reviewTotal', lang, { n: monthNotes.length }))}</div>
             <div style="font-size:var(--fs-sm); color:var(--ink-2); margin-top:6px;">${escapeHtml(t('reviewTopRoom', lang, { room: topRt.full, c: topRoomInfo.count }))}</div>
-            <div style="font-size:var(--fs-sm); color:var(--warm); font-weight:700; margin-top:6px; display:inline-flex; align-items:center; gap:6px;">${getIcon('gratitude')} ${escapeHtml(t('reviewGratitude', lang, { n: gratitudeCount, d: doneTodosCount }))}</div>
+            <div style="font-size:var(--fs-sm); color:var(--warm); font-weight:700; margin-top:8px; display:inline-flex; align-items:center; gap:7px;">${getIcon('gratitude')}<span>${escapeHtml(t('reviewGratitude', lang, { n: gratitudeCount, d: doneTodosCount }))}</span></div>
             <div style="display:flex; flex-direction:column; gap:10px; margin-top:16px;">
               ${ROOMS.map((r) => {
                 const rt = getRoomText(r.id, lang);
@@ -264,7 +264,7 @@ export function renderObservatoryTab(container) {
               }).join('')}
             </div>`}
       </section>
-      <strong style="font-size:var(--fs-body); margin-top:4px; display:inline-flex; align-items:center; gap:6px;">${getIcon('highlight')} ${escapeHtml(t('reviewHighlights', lang))}</strong>
+      <strong style="font-size:var(--fs-body); margin-top:4px; display:inline-flex; align-items:center; gap:7px;">${getIcon('highlight')}<span>${escapeHtml(t('reviewHighlights', lang))}</span></strong>
       ${!highlightNotes.length
         ? `<div class="empty-card">${escapeHtml(t('reviewHighlightsEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
         : highlightNotes.map((item, idx) => `<div class="quote-card"><div class="quote-num">0${idx + 1}</div><div class="quote-txt">"${escapeHtml(item.content)}"</div></div>`).join('')}`;
