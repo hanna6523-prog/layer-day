@@ -4,7 +4,7 @@ import {
 } from './config.js?v=53';
 import {
   parseSmartInput, isLongText, extractKeywords, buildKeywordSummary,
-} from './classifier.js?v=54';
+} from './classifier.js?v=57';
 import { matchHangul } from './hangul.js?v=51';
 import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=53';
 import { openPhotoCuratorModal } from './photoCurator.js?v=53';
@@ -13,6 +13,9 @@ import {
 } from './noteUi.js?v=55';
 
 const DAILY_CHECK_KEY = 'layer_day_daily_checks_v1';
+
+// 24x24 영역에 꽉 차게 확대 리디자인한 목표 깃발 아이콘
+const GOAL_FLAG_ICON = `<svg class="svg-ico goal-ico" viewBox="0 0 24 24" fill="none" stroke="#6B4E3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V3"/><path d="M5.5 4.2c3.2-1.5 6.1 1.1 9.8-.2 1.7-.6 3.1-.2 3.7.3v8.4c-1 .9-2.8 1.3-4.6.6-3-1-5.8 1-8.9.3V4.2Z" fill="#E79A74"/><path d="M2.8 21c2-1.7 5.4-1.7 7.4 0" fill="#9EC2A8"/></svg>`;
 
 const draft = {
   text: draftStorage.load(),
@@ -87,9 +90,10 @@ function openTodaySheet() {
 }
 
 function openGoalSheet() {
-  const { goals, notes, lang } = store.getState();
+  const { goals, notes, deskNotes, lang } = store.getState();
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const allMonthSource = [...notes, ...deskNotes];
   const habits = DEFAULT_HABITS[lang] || DEFAULT_HABITS.ko;
   const checkedToday = loadDailyChecks();
 
@@ -113,7 +117,7 @@ function openGoalSheet() {
     ? `<div class="empty-card">${escapeHtml(t('goalEmpty', lang))}</div>`
     : goals.map((g) => {
         const rt = getRoomText(g.roomId, lang);
-        const monthlyCount = notes.filter((n) => n.roomId === g.roomId && n.createdAt >= monthStart).length;
+        const monthlyCount = allMonthSource.filter((n) => n.roomId === g.roomId && n.createdAt >= monthStart).length;
         const pct = Math.min(100, Math.round((monthlyCount / Math.max(1, g.targetPerMonth)) * 100));
         const goalTitle = lang === 'en' && g.titleEn ? g.titleEn : g.title;
         return `
@@ -123,7 +127,7 @@ function openGoalSheet() {
               <button type="button" class="close-btn" style="font-size:var(--fs-xs);" data-del-goal="${escapeHtml(g.id)}">${escapeHtml(t('delete', lang))}</button>
             </div>
             <strong style="font-size:var(--fs-body);">${escapeHtml(goalTitle)}</strong>
-            <div style="font-size:var(--fs-xs); color:var(--muted); margin-top:4px;">${escapeHtml(t('goalProgress', lang, { c: monthlyCount, m: g.targetPerMonth, p: pct }))}</div>
+            <div style="font-size:var(--fs-xs); color:var(--muted); margin-top:5px;">${escapeHtml(t('goalProgress', lang, { c: monthlyCount, m: g.targetPerMonth, p: pct }))}</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${rt.color};"></div></div>
           </div>`;
       }).join('');
@@ -131,7 +135,7 @@ function openGoalSheet() {
   openModal(
     `<div class="sheet">
       <div class="sheet-head">
-        <h3>${ICONS.target}<span>${escapeHtml(t('goalTitle', lang))}</span></h3>
+        <h3>${GOAL_FLAG_ICON}<span>${escapeHtml(t('goalTitle', lang))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
@@ -290,6 +294,12 @@ function openWrapUpModal() {
           })
         );
         root.querySelector('#btn-confirm-wrap')?.addEventListener('click', () => {
+          const currentDesk = store.getState().deskNotes;
+          currentDesk.forEach((d) => {
+            if (d.compactOnMove && isLongText(d.content)) {
+              store.updateDeskNote(d.id, { content: buildKeywordSummary(d.content), compactOnMove: false });
+            }
+          });
           const moved = store.commitDeskToRooms();
           expandedDeskIds.clear();
           openDeskRoomPickerId = null;
@@ -426,7 +436,7 @@ export function renderMemoTab(container, { openSettings }) {
         </div>
       </div>
       <div class="topbar-actions">
-        <button type="button" class="goal-pill-btn" id="btn-open-goal">${ICONS.target}<span>${escapeHtml(t('goalBtn', lang))}</span></button>
+        <button type="button" class="goal-pill-btn" id="btn-open-goal">${GOAL_FLAG_ICON}<span>${escapeHtml(t('goalBtn', lang))}</span></button>
         <button type="button" class="icon-btn" id="btn-open-search" aria-label="검색">${ICONS.search}</button>
         <button type="button" class="icon-btn" id="btn-open-settings" aria-label="설정">${ICONS.settings}</button>
       </div>
