@@ -1,566 +1,271 @@
-import { DEFAULT_GOALS, showToast } from './config.js?v=52';
-import { extractKeyword } from './classifier.js?v=51';
+import {
+  APP_VERSION, ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
+  preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
+  t, escapeHtml, openModal, showToast,
+} from './config.js?v=52';
+import { store, mediaStore } from './storage.js?v=52';
+import { renderMemoTab } from './tabMemo.js?v=52';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=52';
+import { renderObservatoryTab } from './tabShelf.js?v=52';
 
-const STORAGE_KEY = 'layer_day_web_v2';
-const DRAFT_KEY = 'layer_day_draft_v5';
-const IDB_NAME = 'layer_day_media_v1';
-const IDB_STORE = 'photos';
+let currentTab = 'memo';
+let navDepth = 0;
+let ignoringPopstate = false;
 
-let dbPromise = null;
-const objectUrlCache = new Map();
+const viewport = document.getElementById('app-viewport');
+const tabBar = document.getElementById('tab-bar');
 
-function openMediaDB() {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB unavailable'));
-      return;
-    }
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE, { keyPath: 'id' });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+function pushNavState() {
+  if (ignoringPopstate) return;
+  navDepth += 1;
+  try { history.pushState({ layerDayDepth: navDepth }, ''); } catch { /* ignore */ }
+}
+
+function renderTabBar() {
+  if (!tabBar) return;
+  const { lang } = store.getState();
+  const tabs = [
+    { key: 'memo', icon: ICONS.pen, label: t('tabMemo', lang) },
+    { key: 'house', icon: ICONS.house, label: t('tabHouse', lang) },
+    { key: 'observatory', icon: ICONS.telescope, label: t('tabObs', lang) },
+  ];
+  tabBar.innerHTML = tabs.map((tb) => `
+    <button class="tab-btn ${currentTab === tb.key ? 'active' : ''}" data-tab="${tb.key}" type="button">
+      <span class="tab-ico-pill">${tb.icon}</span>
+      <span class="tab-label">${escapeHtml(tb.label)}</span>
+    </button>`).join('');
+  tabBar.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.tab)));
+}
+
+function navigate(tab, { push = false } = {}) {
+  if (tab === 'house' && currentTab === 'house' && isInRoomDetail() && !push) {
+    resetHouseView();
+  }
+  currentTab = tab;
+  if (push) pushNavState();
+  renderTabBar();
+  if (viewport) viewport.scrollTop = 0;
+  renderCurrentTab();
+}
+
+function renderCurrentTab({ preserveScroll = false } = {}) {
+  if (!viewport) return;
+  const prevScroll = preserveScroll ? viewport.scrollTop : 0;
+  if (currentTab === 'memo') renderMemoTab(viewport, { openSettings: openSettingsModal });
+  else if (currentTab === 'house') renderHouseTab(viewport, { navigate });
+  else renderObservatoryTab(viewport);
+  if (preserveScroll) viewport.scrollTop = prevScroll;
+}
+
+setModalHooks({
+  onOpen: () => pushNavState(),
+  onClose: () => {
+    renderTabBar();
+    renderCurrentTab({ preserveScroll: true });
+  },
+});
+
+window.addEventListener('popstate', () => {
+  ignoringPopstate = true;
+  const lbRoot = document.getElementById('lightbox-root');
+  if (lbRoot && lbRoot.innerHTML.trim()) {
+    lbRoot.innerHTML = '';
+  } else if (isModalOpen()) {
+    closeModal();
+  } else if (currentTab === 'house' && isInRoomDetail()) {
+    resetHouseView();
+    renderCurrentTab();
+  }
+  navDepth = Math.max(0, navDepth - 1);
+  setTimeout(() => { ignoringPopstate = false; }, 50);
+});
+
+if (window.visualViewport) {
+  let maxHeight = window.innerHeight;
+  window.visualViewport.addEventListener('resize', () => {
+    if (window.visualViewport.height > maxHeight) maxHeight = window.visualViewport.height;
+    const kbdOpen = window.visualViewport.height < maxHeight * 0.76;
+    document.body.classList.toggle('kbd-open', kbdOpen);
   });
-  return dbPromise;
 }
 
-function dataUrlToBlob(dataUrl) {
-  const parts = String(dataUrl || '').split(',');
-  if (parts.length < 2) return null;
-  const mimeMatch = parts[0].match(/data:(.*?);base64/);
-  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-  const bin = atob(parts[1]);
-  const arr = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
-  return new Blob([arr], { type: mime });
+function openRoomGuideModal() {
+  const { lang } = store.getState();
+  openModal(
+    `<div class="sheet">
+      <div class="sheet-head">
+        <h3>${ICONS.house} ${escapeHtml(t('guideModalTitle', lang))}</h3>
+        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
+      </div>
+      <div class="sheet-body">
+        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.72;">${escapeHtml(t('guideIntro', lang))}</p>
+        ${ROOMS.map((r) => {
+          const rt = getRoomText(r.id, lang);
+          return `
+            <div class="card" style="padding:15px;">
+              <span class="room-pill" style="background:${rt.bg}; color:${rt.color}; margin-bottom:6px;">${escapeHtml(rt.full)}</span>
+              <div style="font-size:var(--fs-sm); color:var(--ink-2); margin-top:4px;">${escapeHtml(rt.guide)}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`,
+    { skipHistory: true }
+  );
 }
 
-function blobToDataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => resolve(reader.result);
-    reader.readAsDataURL(blob);
-  });
-}
+async function openSettingsModal() {
+  const { fontKey, fontSize, lang, notes } = store.getState();
+  const samplePx = { normal: '16px', large: '20px', xlarge: '24px' };
+  const stats = await mediaStore.getStats();
+  const mb = (stats.bytes / (1024 * 1024)).toFixed(2);
 
-export const mediaStore = {
-  async putBlob(blob, preferredId = null) {
-    const id = preferredId || `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const db = await openMediaDB();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put({ id, blob, size: blob.size || 0, createdAt: Date.now() });
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    if (objectUrlCache.has(id)) {
-      URL.revokeObjectURL(objectUrlCache.get(id));
-      objectUrlCache.delete(id);
-    }
-    return id;
-  },
+  openModal(
+    `<div class="sheet">
+      <div class="sheet-head">
+        <h3>${ICONS.settings} ${escapeHtml(t('settingsTitle', lang))}</h3>
+        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
+      </div>
+      <div class="sheet-body">
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:10px;">${escapeHtml(t('langSection', lang))}</strong>
+          <div class="mode-grid">
+            <button type="button" class="mode-box ${lang === 'ko' ? 'active' : ''}" data-set-lang="ko"><strong>한국어</strong><span>층층노트</span></button>
+            <button type="button" class="mode-box ${lang === 'en' ? 'active' : ''}" data-set-lang="en"><strong>English</strong><span>Layer-Day</span></button>
+          </div>
+        </div>
 
-  async putDataUrl(dataUrl) {
-    if (!dataUrl || String(dataUrl).startsWith('data:image/svg+xml')) return null;
-    const blob = dataUrlToBlob(dataUrl);
-    if (!blob) return null;
-    return this.putBlob(blob);
-  },
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:10px;">${escapeHtml(t('fontSizeSection', lang))}</strong>
+          <div class="mode-grid-3">
+            ${FONT_SIZES.map((s) => {
+              const loc = s[lang] || s.ko;
+              return `<button type="button" class="mode-box center ${fontSize === s.key ? 'active' : ''}" data-set-size="${s.key}"><strong style="font-size:${samplePx[s.key]}; line-height:1.2;">${loc.sample}</strong><span>${escapeHtml(loc.name)}</span></button>`;
+            }).join('')}
+          </div>
+        </div>
 
-  async getBlob(id) {
-    if (!id) return null;
-    const db = await openMediaDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(id);
-      req.onsuccess = () => resolve(req.result?.blob || null);
-      req.onerror = () => reject(req.error);
-    });
-  },
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:10px;">${escapeHtml(t('fontSection', lang))}</strong>
+          <div style="display:flex; flex-direction:column; gap:9px;">
+            ${FONTS.map((f) => {
+              const loc = f[lang] || f.ko;
+              return `
+                <button type="button" class="option-row ${fontKey === f.key ? 'active' : ''}" data-set-font="${f.key}">
+                  <div>
+                    <strong style="display:block; font-size:var(--fs-body); font-family:${f.family};">${escapeHtml(loc.name)}</strong>
+                    <span style="display:block; font-size:var(--fs-xs); color:var(--muted); margin-top:2px;">${escapeHtml(loc.desc)}</span>
+                  </div>
+                  <strong style="font-size:19px;">${fontKey === f.key ? '✓' : ''}</strong>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
 
-  async getUrl(id) {
-    if (!id) return null;
-    if (objectUrlCache.has(id)) return objectUrlCache.get(id);
-    try {
-      const blob = await this.getBlob(id);
-      if (!blob) return null;
-      const url = URL.createObjectURL(blob);
-      objectUrlCache.set(id, url);
-      return url;
-    } catch {
-      return null;
-    }
-  },
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:6px;">${escapeHtml(t('storageSection', lang))}</strong>
+          <div style="font-size:var(--fs-xs); color:var(--muted);">
+            ${lang === 'en' ? `${notes.length} stories · ${stats.count} photos (~${mb} MB in IndexedDB)` : `이야기 ${notes.length}편 · 사진 ${stats.count}장 (약 ${mb} MB 보관 중)`}
+          </div>
+        </div>
 
-  getCachedUrl(id) {
-    return objectUrlCache.get(id) || null;
-  },
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:8px;">${escapeHtml(t('backupSection', lang))}</strong>
+          <button type="button" class="menu-row" id="btn-room-guide"><span class="menu-left">${getIcon('book')} ${escapeHtml(t('roomGuideMenu', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-export-text"><span class="menu-left">${getIcon('download')} ${escapeHtml(t('exportText', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-export-full"><span class="menu-left">${getIcon('photo')} ${escapeHtml(t('exportFull', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+          <button type="button" class="menu-row" id="btn-import-json"><span class="menu-left">${getIcon('upload')} ${escapeHtml(t('importJson', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-clear-learned"><span class="menu-left">${getIcon('spark')} ${escapeHtml(t('clearLearned', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')} ${escapeHtml(t('resetAll', lang))}</span><span>›</span></button>
+        </div>
 
-  async removeIds(ids = []) {
-    if (!ids.length) return;
-    try {
-      const db = await openMediaDB();
-      await new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        const os = tx.objectStore(IDB_STORE);
-        ids.forEach((id) => {
-          os.delete(id);
-          if (objectUrlCache.has(id)) {
-            URL.revokeObjectURL(objectUrlCache.get(id));
-            objectUrlCache.delete(id);
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v${APP_VERSION}</div>
+      </div>
+    </div>`,
+    {
+      onMount(root) {
+        root.querySelectorAll('[data-set-lang]').forEach((b) => b.addEventListener('click', () => { store.setLang(b.dataset.setLang); openSettingsModal(); }));
+        root.querySelectorAll('[data-set-size]').forEach((b) => b.addEventListener('click', () => { store.setFontSize(b.dataset.setSize); openSettingsModal(); }));
+        root.querySelectorAll('[data-set-font]').forEach((b) => b.addEventListener('click', () => { store.setFont(b.dataset.setFont); openSettingsModal(); }));
+        root.querySelector('#btn-room-guide')?.addEventListener('click', openRoomGuideModal);
+
+        const downloadJson = (jsonText, suffix) => {
+          const blob = new Blob([jsonText], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `layer-day-${suffix}-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        root.querySelector('#btn-export-text')?.addEventListener('click', () => {
+          downloadJson(store.exportTextJson(), 'text');
+          showToast(lang === 'en' ? 'Text backup saved.' : '글 백업 파일을 내려받았어요.');
+        });
+
+        root.querySelector('#btn-export-full')?.addEventListener('click', async () => {
+          showToast(lang === 'en' ? 'Packing photos...' : '사진을 함께 묶는 중...', { iconKey: 'photo' });
+          const fullJson = await store.exportFullJson();
+          downloadJson(fullJson, 'full');
+          showToast(lang === 'en' ? 'Full backup saved.' : '사진까지 담은 백업 파일을 내려받았어요.');
+        });
+
+        const importInput = root.querySelector('#import-json-input');
+        root.querySelector('#btn-import-json')?.addEventListener('click', () => importInput?.click());
+        importInput?.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0]; e.target.value = '';
+          if (!file) return;
+          try {
+            await store.importJson(await file.text());
+            showToast(lang === 'en' ? 'Backup restored.' : '백업 데이터를 복원했어요.', { iconKey: 'lamp' });
+            closeModal();
+          } catch {
+            showToast(lang === 'en' ? 'Invalid backup file.' : '올바른 층층노트 백업 파일이 아니에요.');
           }
         });
-        tx.oncomplete = resolve;
-        tx.onerror = resolve;
-      });
-    } catch { /* ignore */ }
-  },
 
-  async clearAll() {
-    objectUrlCache.forEach((url) => URL.revokeObjectURL(url));
-    objectUrlCache.clear();
-    try {
-      const db = await openMediaDB();
-      await new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).clear();
-        tx.oncomplete = resolve;
-        tx.onerror = resolve;
-      });
-    } catch { /* ignore */ }
-  },
+        root.querySelector('#btn-clear-learned')?.addEventListener('click', () => {
+          store.clearLearnedMap();
+          showToast(t('clearLearnedDone', lang), { iconKey: 'spark' });
+        });
 
-  async getStats() {
-    try {
-      const db = await openMediaDB();
-      return await new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).getAll();
-        req.onsuccess = () => {
-          const rows = req.result || [];
-          const bytes = rows.reduce((acc, r) => acc + (r.size || r.blob?.size || 0), 0);
-          resolve({ count: rows.length, bytes });
-        };
-        req.onerror = () => resolve({ count: 0, bytes: 0 });
-      });
-    } catch {
-      return { count: 0, bytes: 0 };
+        root.querySelector('#btn-reset-all')?.addEventListener('click', async () => {
+          if (window.confirm(t('resetConfirm', lang))) {
+            await store.resetAll();
+            showToast(lang === 'en' ? 'Started fresh.' : '깨끗하게 초기화했어요.');
+            closeModal();
+          }
+        });
+      },
     }
-  },
-
-  async gcOrphans(activeIdsSet) {
-    try {
-      const db = await openMediaDB();
-      const allKeys = await new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).getAllKeys();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => resolve([]);
-      });
-      const orphans = allKeys.filter((k) => !activeIdsSet.has(k));
-      if (orphans.length) await this.removeIds(orphans);
-    } catch { /* ignore */ }
-  },
-};
-
-function createDefaultState() {
-  return {
-    notes: [], learnedMap: {}, inboxCandidates: [],
-    goals: DEFAULT_GOALS, fontKey: 'gothic', fontSize: 'large', lang: 'ko',
-  };
+  );
 }
 
-function normalizeNote(n) {
-  return {
-    id: n.id || `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    roomId: n.roomId || 'daily',
-    content: String(n.content || ''),
-    photoIds: Array.isArray(n.photoIds) ? n.photoIds.slice(0, 4) : [],
-    habitLabel: n.habitLabel || '',
-    entryType: n.entryType || 'note',
-    scheduledText: n.scheduledText || '',
-    isDone: Boolean(n.isDone),
-    isPinned: Boolean(n.isPinned),
-    isHighlight: Boolean(n.isHighlight),
-    createdAt: Number(n.createdAt) || Date.now(),
-    updatedAt: Number(n.updatedAt) || Number(n.createdAt) || Date.now(),
-  };
-}
+function init() {
+  const { fontKey, fontSize, lang } = store.getState();
+  document.body.dataset.font = fontKey || 'gothic';
+  document.body.dataset.size = fontSize || 'large';
+  document.documentElement.lang = lang || 'ko';
+  document.title = lang === 'en' ? 'Layer-Day · 층층노트' : '층층노트 · Layer-Day';
 
-function normalizeGoals(list) {
-  if (!Array.isArray(list) || !list.length) return DEFAULT_GOALS;
-  return list
-    .filter((g) => g && typeof g === 'object' && String(g.title || '').trim())
-    .map((g, idx) => ({
-      id: g.id || `goal_${Date.now()}_${idx}`,
-      title: String(g.title).trim(),
-      titleEn: g.titleEn ? String(g.titleEn) : '',
-      roomId: g.roomId || 'daily',
-      targetPerMonth: Math.max(1, Number(g.targetPerMonth) || 8),
-    }));
-}
+  preloadIllustrationsIdle();
+  renderTabBar();
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultState();
-    const parsed = JSON.parse(raw);
-    const cleanedInbox = Array.isArray(parsed.inboxCandidates)
-      ? parsed.inboxCandidates.filter((it) => it && it.id !== 'demo_photo_1' && it.id !== 'demo_shot_1')
-      : [];
-    const notes = Array.isArray(parsed.notes) ? parsed.notes.map(normalizeNote) : [];
-    return {
-      ...createDefaultState(),
-      ...parsed,
-      fontKey: ['gothic', 'myeongjo', 'dodum'].includes(parsed.fontKey) ? parsed.fontKey : 'gothic',
-      fontSize: ['normal', 'large', 'xlarge'].includes(parsed.fontSize) ? parsed.fontSize : 'large',
-      lang: parsed.lang === 'en' ? 'en' : 'ko',
-      learnedMap: parsed.learnedMap && typeof parsed.learnedMap === 'object' ? parsed.learnedMap : {},
-      goals: normalizeGoals(parsed.goals),
-      notes,
-      inboxCandidates: cleanedInbox,
-    };
-  } catch {
-    return createDefaultState();
-  }
-}
-
-let state = loadState();
-const listeners = new Set();
-
-function commitState(nextState, { notify = true, allowRollback = true } = {}) {
-  const prevState = state;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-    state = nextState;
-  } catch {
-    if (allowRollback) state = prevState;
-    showToast(
-      state.lang === 'en'
-        ? 'Storage is full. Export a backup first.'
-        : '저장 공간이 부족해요. 백업 후 오래된 이야기를 정리해 주세요.'
-    );
-    return false;
-  }
-  if (notify) listeners.forEach((fn) => fn(state));
-  return true;
-}
-
-async function migrateLegacyPhotos() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      let changed = false;
-
-      const migratedMap = new Map();
-      for (const n of parsed.notes || []) {
-        if (Array.isArray(n.photos) && n.photos.length) {
-          const ids = [...(n.photoIds || [])];
-          for (const p of n.photos) {
-            const id = await mediaStore.putDataUrl(p);
-            if (id) ids.push(id);
-          }
-          migratedMap.set(n.id, ids.slice(0, 4));
-          changed = true;
-        }
-      }
-
-      const nextInbox = await Promise.all(
-        (parsed.inboxCandidates || []).map(async (it) => {
-          if (!it || it.id === 'demo_photo_1' || it.id === 'demo_shot_1') { changed = true; return null; }
-          let bestPhotoId = it.bestPhotoId || null;
-          const altIds = [...(it.alternativePhotoIds || [])];
-          if (it.bestPhotoUri && !bestPhotoId) {
-            bestPhotoId = await mediaStore.putDataUrl(it.bestPhotoUri);
-            changed = true;
-          }
-          if (Array.isArray(it.alternativeUris) && !altIds.length) {
-            for (const u of it.alternativeUris) {
-              const id = await mediaStore.putDataUrl(u);
-              if (id) altIds.push(id);
-            }
-            changed = true;
-          }
-          const copy = { ...it, bestPhotoId, alternativePhotoIds: altIds };
-          delete copy.bestPhotoUri;
-          delete copy.alternativeUris;
-          return copy;
-        })
-      );
-
-      if (changed) {
-        const mergedNotes = state.notes.map((n) =>
-          migratedMap.has(n.id) ? normalizeNote({ ...n, photoIds: migratedMap.get(n.id) }) : n
-        );
-        commitState({ ...state, notes: mergedNotes, inboxCandidates: nextInbox.filter(Boolean) }, { notify: true });
-      }
-    }
-
-    const activeIds = new Set();
-    (state.notes || []).forEach((n) => (n.photoIds || []).forEach((id) => activeIds.add(id)));
-    (state.inboxCandidates || []).forEach((it) => {
-      if (it.bestPhotoId) activeIds.add(it.bestPhotoId);
-      (it.alternativePhotoIds || []).forEach((id) => activeIds.add(id));
-    });
-    await mediaStore.gcOrphans(activeIds);
-  } catch { /* ignore */ }
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEY && e.newValue) {
-      state = loadState();
-      document.body.dataset.font = state.fontKey;
-      document.body.dataset.size = state.fontSize;
-      document.documentElement.lang = state.lang;
-      listeners.forEach((fn) => fn(state));
+  store.subscribe(() => {
+    renderTabBar();
+    if (!isModalOpen() && document.activeElement?.id !== 'lobby-textarea') {
+      renderCurrentTab({ preserveScroll: true });
     }
   });
-  migrateLegacyPhotos();
+
+  renderCurrentTab();
+  window.__LAYER_DAY_BOOTED__ = true;
 }
 
-export const draftStorage = {
-  save(text) { try { sessionStorage.setItem(DRAFT_KEY, String(text || '')); } catch { /* ignore */ } },
-  load() { try { return sessionStorage.getItem(DRAFT_KEY) || ''; } catch { return ''; } },
-  clear() { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } },
-};
-
-export const store = {
-  getState: () => state,
-  subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-
-  addNote(payload) { return this.addNotesBatch([payload])[0]; },
-
-  addNotesBatch(payloads = []) {
-    if (!payloads.length) return [];
-    const now = Date.now();
-    const nextLearned = { ...state.learnedMap };
-    const created = payloads.map((p, idx) => {
-      const note = normalizeNote({
-        id: `note_${now + idx}_${Math.random().toString(36).slice(2, 6)}`,
-        roomId: p.roomId || 'daily',
-        content: String(p.content || '').trim(),
-        photoIds: p.photoIds || [],
-        habitLabel: p.habitLabel || '',
-        entryType: p.entryType || 'note',
-        scheduledText: p.scheduledText || '',
-        isDone: Boolean(p.isDone),
-        createdAt: now + idx,
-        updatedAt: now + idx,
-      });
-      if (p.manualChanged) {
-        const kw = extractKeyword(note.content);
-        if (kw) nextLearned[kw] = note.roomId;
-      }
-      return note;
-    });
-
-    const nextState = {
-      ...state,
-      notes: [...[...created].reverse(), ...state.notes],
-      learnedMap: nextLearned,
-    };
-    const ok = commitState(nextState, { notify: true });
-    return ok ? created : [];
-  },
-
-  updateNote(id, patch) {
-    const target = state.notes.find((n) => n.id === id);
-    if (!target) return;
-    const nextLearned = { ...state.learnedMap };
-    if (patch.roomId && target.roomId !== patch.roomId) {
-      const kw = extractKeyword(patch.content || target.content);
-      if (kw) nextLearned[kw] = patch.roomId;
-    }
-
-    const prevIds = target.photoIds || [];
-    const nextIds = Array.isArray(patch.photoIds) ? patch.photoIds.slice(0, 4) : prevIds;
-    const removedIds = prevIds.filter((pid) => !nextIds.includes(pid));
-
-    const nextState = {
-      ...state,
-      notes: state.notes.map((n) =>
-        n.id === id ? normalizeNote({ ...n, ...patch, photoIds: nextIds, updatedAt: Date.now() }) : n
-      ),
-      learnedMap: nextLearned,
-    };
-    if (commitState(nextState, { notify: true }) && removedIds.length) {
-      mediaStore.removeIds(removedIds);
-    }
-  },
-
-  deleteNote(id) {
-    const target = state.notes.find((n) => n.id === id);
-    const removedIds = target?.photoIds || [];
-    const nextState = { ...state, notes: state.notes.filter((n) => n.id !== id) };
-    if (commitState(nextState, { notify: true }) && removedIds.length) {
-      mediaStore.removeIds(removedIds);
-    }
-  },
-
-  togglePin(id) {
-    commitState({ ...state, notes: state.notes.map((n) => (n.id === id ? { ...n, isPinned: !n.isPinned } : n)) });
-  },
-  toggleHighlight(id) {
-    commitState({ ...state, notes: state.notes.map((n) => (n.id === id ? { ...n, isHighlight: !n.isHighlight } : n)) });
-  },
-  toggleTodo(id) {
-    commitState({ ...state, notes: state.notes.map((n) => (n.id === id ? { ...n, isDone: !n.isDone } : n)) });
-  },
-
-  addInboxCandidates(items) {
-    commitState({ ...state, inboxCandidates: [...items, ...state.inboxCandidates] });
-  },
-  updateInboxRoom(id, roomId, { silent = false } = {}) {
-    commitState(
-      { ...state, inboxCandidates: state.inboxCandidates.map((it) => (it.id === id ? { ...it, roomId } : it)) },
-      { notify: !silent }
-    );
-  },
-  swapInboxPhoto(id, photoId) {
-    commitState({ ...state, inboxCandidates: state.inboxCandidates.map((it) => (it.id === id ? { ...it, bestPhotoId: photoId } : it)) });
-  },
-  skipInboxItem(id) {
-    const target = state.inboxCandidates.find((it) => it.id === id);
-    const nextState = { ...state, inboxCandidates: state.inboxCandidates.filter((it) => it.id !== id) };
-    if (commitState(nextState) && target) {
-      const ids = [...(target.alternativePhotoIds || [])];
-      if (target.bestPhotoId) ids.push(target.bestPhotoId);
-      const stillUsed = new Set();
-      nextState.notes.forEach((n) => (n.photoIds || []).forEach((pid) => stillUsed.add(pid)));
-      nextState.inboxCandidates.forEach((it) => {
-        if (it.bestPhotoId) stillUsed.add(it.bestPhotoId);
-        (it.alternativePhotoIds || []).forEach((pid) => stillUsed.add(pid));
-      });
-      mediaStore.removeIds(ids.filter((pid) => !stillUsed.has(pid)));
-    }
-  },
-
-  clearLearnedMap() {
-    commitState({ ...state, learnedMap: {} });
-  },
-
-  addGoal(title, roomId, targetPerMonth = 8) {
-    const clean = String(title || '').trim();
-    if (!clean) return;
-    commitState({
-      ...state,
-      goals: [...state.goals, { id: `goal_${Date.now()}`, title: clean, titleEn: '', roomId, targetPerMonth: Math.max(1, Number(targetPerMonth) || 8) }],
-    });
-  },
-  deleteGoal(id) {
-    commitState({ ...state, goals: state.goals.filter((g) => g.id !== id) });
-  },
-
-  setFont(fontKey) { document.body.dataset.font = fontKey; commitState({ ...state, fontKey }); },
-  setFontSize(fontSize) {
-    const next = ['normal', 'large', 'xlarge'].includes(fontSize) ? fontSize : 'large';
-    document.body.dataset.size = next; commitState({ ...state, fontSize: next });
-  },
-  setLang(lang) {
-    const next = lang === 'en' ? 'en' : 'ko';
-    document.documentElement.lang = next;
-    document.title = next === 'en' ? 'Layer-Day · 층층노트' : '층층노트 · Layer-Day';
-    commitState({ ...state, lang: next });
-  },
-  toggleLang() { this.setLang(state.lang === 'en' ? 'ko' : 'en'); },
-
-  exportTextJson() {
-    return JSON.stringify({ version: 5, type: 'text', exportedAt: Date.now(), ...state }, null, 2);
-  },
-
-  async exportFullJson() {
-    const photos = {};
-    const neededIds = new Set();
-    state.notes.forEach((n) => (n.photoIds || []).forEach((id) => neededIds.add(id)));
-    for (const id of neededIds) {
-      const blob = await mediaStore.getBlob(id);
-      if (blob) photos[id] = await blobToDataUrl(blob);
-    }
-    return JSON.stringify({ version: 5, type: 'full', exportedAt: Date.now(), ...state, photos }, null, 2);
-  },
-
-  async importJson(jsonText) {
-    const parsed = JSON.parse(jsonText);
-    if (!Array.isArray(parsed.notes)) throw new Error('Invalid backup file');
-
-    if (parsed.photos && typeof parsed.photos === 'object') {
-      for (const [id, dataUrl] of Object.entries(parsed.photos)) {
-        const blob = dataUrlToBlob(dataUrl);
-        if (blob) await mediaStore.putBlob(blob, id);
-      }
-    }
-
-    const nextState = {
-      ...createDefaultState(),
-      ...parsed,
-      fontKey: ['gothic', 'myeongjo', 'dodum'].includes(parsed.fontKey) ? parsed.fontKey : 'gothic',
-      fontSize: ['normal', 'large', 'xlarge'].includes(parsed.fontSize) ? parsed.fontSize : 'large',
-      lang: parsed.lang === 'en' ? 'en' : 'ko',
-      notes: parsed.notes.map(normalizeNote),
-      learnedMap: parsed.learnedMap && typeof parsed.learnedMap === 'object' ? parsed.learnedMap : {},
-      goals: normalizeGoals(parsed.goals),
-      inboxCandidates: Array.isArray(parsed.inboxCandidates) ? parsed.inboxCandidates : [],
-    };
-    commitState(nextState, { notify: true });
-    document.body.dataset.font = state.fontKey;
-    document.body.dataset.size = state.fontSize;
-    document.documentElement.lang = state.lang;
-  },
-
-  async resetAll() {
-    const keepLang = state.lang;
-    const keepSize = state.fontSize;
-    const nextState = { ...createDefaultState(), lang: keepLang, fontSize: keepSize };
-    commitState(nextState, { notify: true });
-    draftStorage.clear();
-    await mediaStore.clearAll();
-  },
-};
-
-export function compressImageToBlob(file, maxWidth = 960, quality = 0.72) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const ratio = Math.min(1, maxWidth / Math.max(1, img.width));
-        const w = Math.max(1, Math.round(img.width * ratio));
-        const h = Math.max(1, Math.round(img.height * ratio));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        if (typeof canvas.toBlob === 'function') {
-          canvas.toBlob(
-            (blob) => {
-              if (blob) resolve(blob);
-              else {
-                const fb = dataUrlToBlob(canvas.toDataURL('image/jpeg', quality));
-                if (fb) resolve(fb);
-                else reject(new Error('Blob failed'));
-              }
-            },
-            'image/jpeg',
-            quality
-          );
-        } else {
-          const fb = dataUrlToBlob(canvas.toDataURL('image/jpeg', quality));
-          if (fb) resolve(fb);
-          else reject(new Error('Blob failed'));
-        }
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
+init();
