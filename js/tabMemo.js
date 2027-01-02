@@ -1,12 +1,12 @@
 import {
   ROOMS, ASSETS, ENTRY_TYPES, DEFAULT_HABITS, ICONS, renderMascot, getIcon,
   withRo, getRoomText, t, escapeHtml, openModal, showToast,
-} from './config.js?v=51';
+} from './config.js?v=52';
 import { parseSmartInput } from './classifier.js?v=51';
 import { matchHangul } from './hangul.js?v=51';
-import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=51';
-import { openPhotoCuratorModal } from './photoCurator.js?v=51';
-import { renderNoteCard, bindNoteCardActions, openEditNoteModal, hydrateMediaIn } from './noteUi.js?v=51';
+import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=52';
+import { openPhotoCuratorModal } from './photoCurator.js?v=52';
+import { renderNoteCard, bindNoteCardActions, openEditNoteModal, hydrateMediaIn } from './noteUi.js?v=52';
 
 const draft = {
   text: draftStorage.load(),
@@ -267,8 +267,7 @@ export function renderMemoTab(container, { openSettings }) {
         </div>
       </div>
       <div class="topbar-actions">
-        <button type="button" class="lang-btn" id="btn-toggle-lang">${escapeHtml(t('langSwitch', lang))}</button>
-        <button type="button" class="icon-btn" id="btn-open-goal" aria-label="목표">${ICONS.target}</button>
+        <button type="button" class="goal-pill-btn" id="btn-open-goal">${ICONS.target}<span>${escapeHtml(t('goalBtn', lang))}</span></button>
         <button type="button" class="icon-btn" id="btn-open-search" aria-label="검색">${ICONS.search}</button>
         <button type="button" class="icon-btn" id="btn-open-settings" aria-label="설정">${ICONS.settings}</button>
       </div>
@@ -332,7 +331,6 @@ export function renderMemoTab(container, { openSettings }) {
   hydrateMediaIn(container);
 
   container.querySelector('#brand-avatar-img')?.addEventListener('error', (e) => { e.target.parentElement.style.display = 'none'; });
-  container.querySelector('#btn-toggle-lang')?.addEventListener('click', () => store.toggleLang());
   container.querySelector('#btn-open-goal')?.addEventListener('click', openGoalSheet);
   container.querySelector('#btn-open-search')?.addEventListener('click', openSearchSheet);
   container.querySelector('#btn-open-settings')?.addEventListener('click', openSettings);
@@ -455,7 +453,6 @@ export function renderMemoTab(container, { openSettings }) {
       isDone: p.isDone,
     }));
 
-    // 포커스를 먼저 풀어 모바일 브라우저에서도 저장 즉시 화면 전체가 깨끗이 갱신되도록 보장
     textarea?.blur();
 
     draft.text = '';
