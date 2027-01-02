@@ -1,327 +1,270 @@
 import {
-  ROOMS, ASSETS, MASCOT_POS, getIcon,
-  getRoomText, t, escapeHtml, formatDate, openModal, showToast,
+  APP_VERSION, ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
+  preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
+  t, escapeHtml, openModal, showToast,
 } from './config.js?v=51';
 import { store, mediaStore } from './storage.js?v=51';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=51';
+import { renderMemoTab } from './tabMemo.js?v=51';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=51';
+import { renderObservatoryTab } from './tabShelf.js?v=51';
 
-function getMonthKey(ts) {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+let currentTab = 'memo';
+let navDepth = 0;
+let ignoringPopstate = false;
+
+const viewport = document.getElementById('app-viewport');
+const tabBar = document.getElementById('tab-bar');
+
+function pushNavState() {
+  if (ignoringPopstate) return;
+  navDepth += 1;
+  try { history.pushState({ layerDayDepth: navDepth }, ''); } catch { /* ignore */ }
 }
 
-let subTab = 'timeline';
-let monthKey = getMonthKey(Date.now()); // 기본: 이번 달 (전체 버튼으로 1탭 전환)
-let essayScope = 'all';
-let essayMode = 'story';
-
-function getAvailableMonths(notes) {
-  const set = new Set(notes.map((n) => getMonthKey(n.createdAt)));
-  set.add(getMonthKey(Date.now()));
-  return [...set].sort().reverse();
+function renderTabBar() {
+  if (!tabBar) return;
+  const { lang } = store.getState();
+  const tabs = [
+    { key: 'memo', icon: ICONS.pen, label: t('tabMemo', lang) },
+    { key: 'house', icon: ICONS.house, label: t('tabHouse', lang) },
+    { key: 'observatory', icon: ICONS.telescope, label: t('tabObs', lang) },
+  ];
+  tabBar.innerHTML = tabs.map((tb) => `
+    <button class="tab-btn ${currentTab === tb.key ? 'active' : ''}" data-tab="${tb.key}" type="button">
+      <span class="tab-ico-pill">${tb.icon}</span>
+      <span class="tab-label">${escapeHtml(tb.label)}</span>
+    </button>`).join('');
+  tabBar.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.tab)));
 }
 
-function formatMonthLabel(key, lang) {
-  if (key === 'all') return lang === 'en' ? 'All Months' : '전체 기간';
-  const [y, m] = key.split('-').map(Number);
-  const d = new Date(y, (m || 1) - 1, 1);
-  return lang === 'en' ? d.toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) : `${y}년 ${m}월`;
-}
-
-function getTopRoom(notes) {
-  const counts = {};
-  notes.forEach((n) => { counts[n.roomId] = (counts[n.roomId] || 0) + 1; });
-  const sorted = [...ROOMS].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
-  return { room: sorted[0], count: counts[sorted[0].id] || 0, counts };
-}
-
-function ensurePeriod(str) {
-  const s = String(str || '').trim();
-  if (!s) return '';
-  return /[.!?~…"'”’]$/.test(s) ? s : `${s}.`;
-}
-
-function buildEssayText(scopedNotes, mode, lang) {
-  if (!scopedNotes.length) {
-    return lang === 'en'
-      ? 'Looking out the window, a quiet smile paused the rush of the afternoon.\n\nPerhaps it is not the grand plans, but these small warm layers that carry us gently through the year.'
-      : '창밖을 바라보며 잠시 숨을 고르던 오후, 바쁘게 지나가던 하루가 따뜻한 한마디에 멈춰 섰다.\n\n거창한 계획보다 마음이 놓이는 짧은 순간들이 차곡차곡 쌓여 결국 한 해를 버티게 해주는 힘이 된다.';
+function navigate(tab, { push = false } = {}) {
+  if (tab === 'house' && currentTab === 'house' && isInRoomDetail() && !push) {
+    resetHouseView();
   }
-  const chrono = [...scopedNotes].sort((a, b) => a.createdAt - b.createdAt);
-  if (mode === 'raw') {
-    return chrono.map((n) => `[${formatDate(n.createdAt, lang, false)} · ${getRoomText(n.roomId, lang).short}]\n${n.content}`).join('\n\n');
-  }
-
-  const gratitudes = chrono.filter((n) => n.entryType === 'gratitude');
-  const quotes = chrono.filter((n) => n.entryType === 'quote' || n.roomId === 'talk');
-  const rest = chrono.filter((n) => !gratitudes.includes(n) && !quotes.includes(n));
-  const paras = [];
-
-  if (gratitudes.length) {
-    const lines = gratitudes.map((n) => ensurePeriod(n.content)).join(' ');
-    paras.push(lang === 'en' ? `What warmed this chapter most were the quiet moments of gratitude. ${lines}` : `이달의 공기를 가장 따뜻하게 데워준 것은 소소한 감사들이었다. ${lines}`);
-  }
-  if (quotes.length) {
-    const q = quotes[0].content.replace(/^["“”'‘’]|["“”'‘’]$/g, '');
-    paras.push(lang === 'en' ? `One voice lingered long after the day ended: "${q}" Ordinary hours felt brighter inside that conversation.` : `하루가 저문 뒤에도 오래 맴돌던 말이 있다. "${q}" 평범하게 흘러갈 뻔한 시간이 그 다정한 대화 덕분에 선명한 장면으로 남았다.`);
-  }
-  if (rest.length) {
-    const body = rest.map((n) => ensurePeriod(n.content)).join(' ');
-    paras.push(lang === 'en' ? `Between busy tasks and quiet pauses, these thoughts took root: ${body}` : `분주한 일과와 조용한 틈 사이로 이런 기록들이 자리 잡았다. ${body}`);
-  }
-  paras.push(lang === 'en' ? `Gathered across ${chrono.length} small notes, these ordinary layers quietly became the story of this month.` : `이렇게 ${chrono.length}개의 조각이 차곡차곡 포개져, 어느새 나만의 온도가 담긴 한 달의 이야기가 완성되었다.`);
-  return paras.join('\n\n');
+  currentTab = tab;
+  if (push) pushNavState();
+  renderTabBar();
+  if (viewport) viewport.scrollTop = 0;
+  renderCurrentTab();
 }
 
-function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, lang) {
-  const topRt = getRoomText(topRoomInfo.room.id, lang);
-  let page = 0;
-  const chapterText = buildEssayText(scopedNotes, essayMode, lang);
-  const coverPhotoId = photoNotes[0]?.photoIds?.[0] || null;
-
-  const buildPage = (idx) => {
-    if (idx === 0) {
-      return `
-        <div class="book-page book-cover">
-          <img src="${ASSETS.rooftop}" alt="기록집 표지" class="book-cover-art" />
-          <div class="book-tag">LAYER-DAY · 층층노트</div>
-          <h2 class="book-title">${escapeHtml(t('bookCoverTitle', lang, { month: monthLabel })).replace(/\n/g, '<br/>')}</h2>
-          <div class="book-divider"></div>
-          <div style="font-size:var(--fs-sm); color:var(--muted);">${escapeHtml(t('bookCoverMeta', lang, { n: scopedNotes.length }))}</div>
-        </div>`;
-    }
-    if (idx === 1) {
-      const body = scopedNotes.length === 0
-        ? escapeHtml(t('reviewEmptyMonth', lang))
-        : (lang === 'en'
-            ? `In this selection, you gathered <strong>${scopedNotes.length} stories</strong>.<br/><br/>Your warmest stay was inside <strong>${escapeHtml(topRt.full)}</strong>. Quiet lines, conversations, and photos layered together into a keepsake.`
-            : `이 기간에는 총 <strong>${scopedNotes.length}편</strong>의 이야기가 모였습니다.<br/><br/>그중에서도 <strong>'${escapeHtml(topRt.full)}'</strong>에 가장 오래 머물렀네요. 스쳐 지나갈 뻔한 감사와 대화, 짧은 메모들이 차곡차곡 쌓여 한 권의 기록이 되었습니다.`);
-      return `
-        <div class="book-page" style="justify-content:flex-start;">
-          <div class="book-tag" style="margin-bottom:8px;">PROLOGUE</div>
-          <h3 style="margin:0 0 14px; font-size:20px;">${escapeHtml(t('bookPrologueTitle', lang))}</h3>
-          <p style="margin:0; font-size:var(--fs-body); line-height:1.85; color:var(--ink-2);">${body}</p>
-        </div>`;
-    }
-    if (idx === 2) {
-      return `
-        <div class="book-page" style="justify-content:flex-start;">
-          <div class="book-tag" style="margin-bottom:8px;">CHAPTER 1 · ${escapeHtml(essayMode === 'story' ? t('styleStory', lang) : t('styleRaw', lang))}</div>
-          <h3 style="margin:0 0 14px; font-size:20px;">${escapeHtml(t('bookChapterTitle', lang))}</h3>
-          <div style="font-size:var(--fs-body); line-height:1.85; color:var(--ink-2); white-space:pre-wrap;">${escapeHtml(chapterText)}</div>
-        </div>`;
-    }
-    return `
-      <div class="book-page" style="justify-content:flex-start;">
-        <div class="book-tag" style="margin-bottom:12px;">PHOTO SPREAD</div>
-        ${coverPhotoId
-          ? `<img data-media-id="${escapeHtml(coverPhotoId)}" alt="대표 사진" style="width:100%; height:210px; object-fit:cover; border-radius:14px; margin-bottom:14px;" />
-             <p style="margin:0; font-size:var(--fs-body); line-height:1.75;">"${escapeHtml(photoNotes[0].content)}"</p>`
-          : `<div class="empty-card" style="background:#F5F0E9;">${getIcon('photo')}<br/><br/>${escapeHtml(t('bookPhotoEmpty', lang)).replace(/\n/g, '<br/>')}</div>`}
-      </div>`;
-  };
-
-  function renderBook() {
-    openModal(
-      `<div class="sheet" style="min-height:78dvh; justify-content:space-between;">
-        <div class="sheet-head">
-          <h3>${getIcon('book')} ${escapeHtml(t('bookModalTitle', lang, { cur: page + 1 }))}</h3>
-          <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
-        </div>
-        <div id="book-page-slot" style="overflow-y:auto;">${buildPage(page)}</div>
-        <div class="book-controls">
-          <button type="button" class="chip-btn" id="btn-book-prev" style="height:46px; padding:0 18px; ${page === 0 ? 'opacity:0.35;' : ''}" ${page === 0 ? 'disabled' : ''}>${escapeHtml(t('bookPrev', lang))}</button>
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="chip-btn" id="btn-book-copy" style="height:46px; padding:0 15px;">${escapeHtml(t('bookCopy', lang))}</button>
-            ${page < 3
-              ? `<button type="button" class="save-btn" id="btn-book-next" style="height:46px; padding:0 22px; background:var(--accent); box-shadow:none;">${escapeHtml(t('bookNext', lang))}</button>`
-              : `<button type="button" class="save-btn" id="btn-book-print" style="height:46px; padding:0 20px;">${escapeHtml(t('bookPrint', lang))}</button>`}
-          </div>
-        </div>
-      </div>`,
-      {
-        onMount(root) {
-          hydrateMediaIn(root.querySelector('#book-page-slot'));
-          root.querySelector('#btn-book-prev')?.addEventListener('click', () => { if (page > 0) { page -= 1; renderBook(); } });
-          root.querySelector('#btn-book-next')?.addEventListener('click', () => { if (page < 3) { page += 1; renderBook(); } });
-          root.querySelector('#btn-book-copy')?.addEventListener('click', async () => {
-            try { await navigator.clipboard.writeText(`[${t('bookCoverTitle', lang, { month: monthLabel }).replace(/\n/g, ' ')}]\n\n${chapterText}`); showToast(t('bookCopied', lang)); }
-            catch { showToast(lang === 'en' ? 'Copy not supported here.' : '브라우저에서 직접 선택해 복사해 주세요.'); }
-          });
-
-          root.querySelector('#btn-book-print')?.addEventListener('click', async () => {
-            const printRoot = document.getElementById('print-root');
-            if (!printRoot) return;
-            printRoot.innerHTML = [0, 1, 2, 3].map((i) => buildPage(i)).join('');
-            for (const img of printRoot.querySelectorAll('img[data-media-id]')) {
-              const url = await mediaStore.getUrl(img.dataset.mediaId);
-              if (url) img.src = url;
-            }
-            const cleanup = () => { printRoot.innerHTML = ''; window.removeEventListener('afterprint', cleanup); };
-            window.addEventListener('afterprint', cleanup);
-            window.print();
-            setTimeout(cleanup, 1500);
-          });
-        },
-      }
-    );
-  }
-  renderBook();
+function renderCurrentTab({ preserveScroll = false } = {}) {
+  if (!viewport) return;
+  const prevScroll = preserveScroll ? viewport.scrollTop : 0;
+  if (currentTab === 'memo') renderMemoTab(viewport, { openSettings: openSettingsModal });
+  else if (currentTab === 'house') renderHouseTab(viewport, { navigate });
+  else renderObservatoryTab(viewport);
+  if (preserveScroll) viewport.scrollTop = prevScroll;
 }
 
-export function renderObservatoryTab(container) {
-  const { notes, lang } = store.getState();
-  const months = getAvailableMonths(notes);
-  if (monthKey !== 'all' && !months.includes(monthKey)) monthKey = months[0];
+setModalHooks({
+  onOpen: () => pushNavState(),
+  onClose: () => {
+    renderTabBar();
+    renderCurrentTab({ preserveScroll: true });
+  },
+});
 
-  const monthNotes = monthKey === 'all' ? notes : notes.filter((n) => getMonthKey(n.createdAt) === monthKey);
-  const photoNotes = monthNotes.filter((n) => (n.photoIds?.length || 0) > 0);
-  const highlightNotes = monthNotes.filter((n) => n.isHighlight).slice(0, 3);
-  const gratitudeCount = monthNotes.filter((n) => n.entryType === 'gratitude').length;
-  const doneTodosCount = monthNotes.filter((n) => n.entryType === 'todo' && n.isDone).length;
-  const topRoomInfo = getTopRoom(monthNotes);
-  const topRt = getRoomText(topRoomInfo.room.id, lang);
-  const scopedNotes = essayScope === 'all' ? monthNotes : monthNotes.filter((n) => n.roomId === essayScope);
-  const scopedPhotos = scopedNotes.filter((n) => (n.photoIds?.length || 0) > 0);
-  const monthLabel = formatMonthLabel(monthKey, lang);
+window.addEventListener('popstate', () => {
+  ignoringPopstate = true;
+  const lbRoot = document.getElementById('lightbox-root');
+  if (lbRoot && lbRoot.innerHTML.trim()) {
+    lbRoot.innerHTML = '';
+  } else if (isModalOpen()) {
+    closeModal();
+  } else if (currentTab === 'house' && isInRoomDetail()) {
+    resetHouseView();
+    renderCurrentTab();
+  }
+  navDepth = Math.max(0, navDepth - 1);
+  setTimeout(() => { ignoringPopstate = false; }, 50);
+});
 
-  const monthIdx = months.indexOf(monthKey);
-  const canPrevMonth = monthKey !== 'all' && monthIdx < months.length - 1;
-  const canNextMonth = monthKey !== 'all' && monthIdx > 0;
+if (window.visualViewport) {
+  const fullHeight = window.innerHeight;
+  window.visualViewport.addEventListener('resize', () => {
+    const kbdOpen = window.visualViewport.height < fullHeight * 0.76;
+    document.body.classList.toggle('kbd-open', kbdOpen);
+  });
+}
 
-  let bodyHtml = '';
-  if (subTab === 'timeline') {
-    bodyHtml = !monthNotes.length
-      ? `<div class="empty-card"><div class="mascot-spot" style="background-position:${MASCOT_POS.lobby};"></div>${escapeHtml(t('timelineEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
-      : monthNotes.map((n) => renderNoteCard(n, lang)).join('');
-  } else if (subTab === 'album') {
-    bodyHtml = `
-      <p style="margin:0; font-size:var(--fs-sm); color:var(--muted);">${escapeHtml(t('albumHint', lang))}</p>
-      ${!photoNotes.length
-        ? `<div class="empty-card"><div class="mascot-spot" style="background-position:${MASCOT_POS.daily};"></div>${escapeHtml(t('albumEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
-        : photoNotes.map((item) => `
-            <figure class="polaroid" style="margin:0;">
-              <button type="button" class="note-photo-btn" data-lightbox="${escapeHtml(item.photoIds[0])}">
-                <img data-media-id="${escapeHtml(item.photoIds[0])}" alt="앨범 사진" loading="lazy" />
-              </button>
-              <figcaption class="polaroid-cap">"${escapeHtml(item.content)}"</figcaption>
-              <div class="polaroid-meta">${formatDate(item.createdAt, lang, false)} · ${escapeHtml(getRoomText(item.roomId, lang).full)}</div>
-            </figure>`).join('')}`;
-  } else if (subTab === 'essay') {
-    bodyHtml = `
-      <section class="card" style="display:flex; flex-direction:column; gap:16px;">
-        <div>
-          <strong style="font-size:20px; display:inline-flex; align-items:center; gap:7px;">${getIcon('book')} ${escapeHtml(t('essayTitle', lang, { month: monthLabel }))}</strong>
-          <p style="margin:6px 0 0; font-size:var(--fs-sm); color:var(--muted); line-height:1.6;">${escapeHtml(t('essayDesc', lang))}</p>
-        </div>
-        <div>
-          <div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); margin-bottom:9px;">${escapeHtml(t('essayScope', lang))}</div>
-          <div class="scope-row">
-            <button type="button" class="chip-btn ${essayScope === 'all' ? 'active' : ''}" data-scope="all">${escapeHtml(t('essayAll', lang, { n: monthNotes.length }))}</button>
-            ${ROOMS.map((r) => `<button type="button" class="chip-btn ${essayScope === r.id ? 'active' : ''}" data-scope="${r.id}">${escapeHtml(getRoomText(r.id, lang).name)}</button>`).join('')}
-          </div>
-        </div>
-        <div>
-          <div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); margin-bottom:9px;">${escapeHtml(t('essayStyle', lang))}</div>
+function openRoomGuideModal() {
+  const { lang } = store.getState();
+  openModal(
+    `<div class="sheet">
+      <div class="sheet-head">
+        <h3>${ICONS.house} ${escapeHtml(t('guideModalTitle', lang))}</h3>
+        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
+      </div>
+      <div class="sheet-body">
+        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.72;">${escapeHtml(t('guideIntro', lang))}</p>
+        ${ROOMS.map((r) => {
+          const rt = getRoomText(r.id, lang);
+          return `
+            <div class="card" style="padding:15px;">
+              <span class="room-pill" style="background:${rt.bg}; color:${rt.color}; margin-bottom:6px;">${escapeHtml(rt.full)}</span>
+              <div style="font-size:var(--fs-sm); color:var(--ink-2); margin-top:4px;">${escapeHtml(rt.guide)}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`,
+    { skipHistory: true }
+  );
+}
+
+async function openSettingsModal() {
+  const { fontKey, fontSize, lang, notes } = store.getState();
+  const samplePx = { normal: '16px', large: '20px', xlarge: '24px' };
+  const stats = await mediaStore.getStats();
+  const mb = (stats.bytes / (1024 * 1024)).toFixed(2);
+
+  openModal(
+    `<div class="sheet">
+      <div class="sheet-head">
+        <h3>${ICONS.settings} ${escapeHtml(t('settingsTitle', lang))}</h3>
+        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
+      </div>
+      <div class="sheet-body">
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:10px;">${escapeHtml(t('langSection', lang))}</strong>
           <div class="mode-grid">
-            <button type="button" class="mode-box ${essayMode === 'raw' ? 'active' : ''}" data-mode="raw">
-              <strong>${escapeHtml(t('styleRaw', lang))}</strong><span>${escapeHtml(t('styleRawDesc', lang))}</span>
-            </button>
-            <button type="button" class="mode-box ${essayMode === 'story' ? 'active' : ''}" data-mode="story">
-              <strong style="display:inline-flex; align-items:center; gap:5px;">${getIcon('spark')} ${escapeHtml(t('styleStory', lang))}</strong><span>${escapeHtml(t('styleStoryDesc', lang))}</span>
-            </button>
+            <button type="button" class="mode-box ${lang === 'ko' ? 'active' : ''}" data-set-lang="ko"><strong>한국어</strong><span>층층노트</span></button>
+            <button type="button" class="mode-box ${lang === 'en' ? 'active' : ''}" data-set-lang="en"><strong>English</strong><span>Layer-Day</span></button>
           </div>
         </div>
-        <button type="button" class="primary-btn" id="btn-open-sample-book">${getIcon('book')} ${escapeHtml(t('previewBookBtn', lang))}</button>
-      </section>`;
-  } else {
-    const maxCount = Math.max(1, ...ROOMS.map((r) => topRoomInfo.counts[r.id] || 0));
-    bodyHtml = `
-      <section class="card">
-        <div style="font-size:var(--fs-sm); font-weight:800; color:var(--muted);">${escapeHtml(t('reviewHouseTitle', lang, { month: monthLabel }))}</div>
-        ${!monthNotes.length
-          ? `<div style="margin-top:12px; text-align:center;">
-               <div class="mascot-spot" style="background-position:${MASCOT_POS.thought};"></div>
-               <div style="font-size:var(--fs-body); color:var(--muted);">${escapeHtml(t('reviewEmptyMonth', lang))}</div>
-             </div>`
-          : `
-            <div style="font-size:21px; font-weight:800; margin-top:6px;">${escapeHtml(t('reviewTotal', lang, { n: monthNotes.length }))}</div>
-            <div style="font-size:var(--fs-sm); color:var(--ink-2); margin-top:6px;">${escapeHtml(t('reviewTopRoom', lang, { room: topRt.full, c: topRoomInfo.count }))}</div>
-            <div style="font-size:var(--fs-sm); color:var(--warm); font-weight:700; margin-top:6px; display:inline-flex; align-items:center; gap:6px;">${getIcon('gratitude')} ${escapeHtml(t('reviewGratitude', lang, { n: gratitudeCount, d: doneTodosCount }))}</div>
-            <div style="display:flex; flex-direction:column; gap:10px; margin-top:16px;">
-              ${ROOMS.map((r) => {
-                const rt = getRoomText(r.id, lang);
-                const cnt = topRoomInfo.counts[r.id] || 0;
-                const pct = Math.round((cnt / maxCount) * 100);
-                return `
-                  <div style="display:grid; grid-template-columns:80px 1fr 30px; align-items:center; gap:8px; font-size:var(--fs-xs);">
-                    <span style="font-weight:800; color:${r.color};">${r.floor}F ${escapeHtml(rt.short)}</span>
-                    <div class="progress-track" style="margin:0;"><div class="progress-fill" style="width:${cnt ? Math.max(8, pct) : 0}%; background:${r.color};"></div></div>
-                    <span style="text-align:right; color:var(--muted); font-weight:700;">${cnt}</span>
-                  </div>`;
-              }).join('')}
-            </div>`}
-      </section>
-      <strong style="font-size:var(--fs-body); margin-top:4px; display:inline-flex; align-items:center; gap:6px;">${getIcon('highlight')} ${escapeHtml(t('reviewHighlights', lang))}</strong>
-      ${!highlightNotes.length
-        ? `<div class="empty-card">${escapeHtml(t('reviewHighlightsEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
-        : highlightNotes.map((item, idx) => `<div class="quote-card"><div class="quote-num">0${idx + 1}</div><div class="quote-txt">"${escapeHtml(item.content)}"</div></div>`).join('')}`;
-  }
 
-  container.innerHTML = `
-    <div class="page-pad" style="padding-top:14px;">
-      <section class="banner-card">
-        <div class="banner-art-box">
-          <img src="${ASSETS.rooftop}" alt="루프탑 전망대" class="banner-img" id="rooftop-banner-img" decoding="async" />
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:10px;">${escapeHtml(t('fontSizeSection', lang))}</strong>
+          <div class="mode-grid-3">
+            ${FONT_SIZES.map((s) => {
+              const loc = s[lang] || s.ko;
+              return `<button type="button" class="mode-box center ${fontSize === s.key ? 'active' : ''}" data-set-size="${s.key}"><strong style="font-size:${samplePx[s.key]}; line-height:1.2;">${loc.sample}</strong><span>${escapeHtml(loc.name)}</span></button>`;
+            }).join('')}
+          </div>
         </div>
-        <div class="banner-meta">
-          <h2>${escapeHtml(t('obsTitle', lang))}</h2>
-          <p>${escapeHtml(t('obsSub', lang))}</p>
-        </div>
-      </section>
 
-      <div class="month-nav">
-        <button type="button" class="month-nav-btn" id="btn-prev-month" ${canPrevMonth ? '' : 'disabled'}>‹</button>
-        <div class="month-nav-center">
-          <span class="month-nav-label">${escapeHtml(monthLabel)}</span>
-          <button type="button" class="month-all-pill ${monthKey === 'all' ? 'active' : ''}" id="btn-toggle-all-months">${escapeHtml(t('monthAllBtn', lang))}</button>
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:10px;">${escapeHtml(t('fontSection', lang))}</strong>
+          <div style="display:flex; flex-direction:column; gap:9px;">
+            ${FONTS.map((f) => {
+              const loc = f[lang] || f.ko;
+              return `
+                <button type="button" class="option-row ${fontKey === f.key ? 'active' : ''}" data-set-font="${f.key}">
+                  <div>
+                    <strong style="display:block; font-size:var(--fs-body); font-family:${f.family};">${escapeHtml(loc.name)}</strong>
+                    <span style="display:block; font-size:var(--fs-xs); color:var(--muted); margin-top:2px;">${escapeHtml(loc.desc)}</span>
+                  </div>
+                  <strong style="font-size:19px;">${fontKey === f.key ? '✓' : ''}</strong>
+                </button>`;
+            }).join('')}
+          </div>
         </div>
-        <button type="button" class="month-nav-btn" id="btn-next-month" ${canNextMonth ? '' : 'disabled'}>›</button>
+
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:6px;">${escapeHtml(t('storageSection', lang))}</strong>
+          <div style="font-size:var(--fs-xs); color:var(--muted);">
+            ${lang === 'en' ? `${notes.length} stories · ${stats.count} photos (~${mb} MB in IndexedDB)` : `이야기 ${notes.length}편 · 사진 ${stats.count}장 (약 ${mb} MB 보관 중)`}
+          </div>
+        </div>
+
+        <div class="card">
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:8px;">${escapeHtml(t('backupSection', lang))}</strong>
+          <button type="button" class="menu-row" id="btn-room-guide"><span class="menu-left">${getIcon('book')} ${escapeHtml(t('roomGuideMenu', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-export-text"><span class="menu-left">${getIcon('download')} ${escapeHtml(t('exportText', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-export-full"><span class="menu-left">${getIcon('photo')} ${escapeHtml(t('exportFull', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+          <button type="button" class="menu-row" id="btn-import-json"><span class="menu-left">${getIcon('upload')} ${escapeHtml(t('importJson', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row" id="btn-clear-learned"><span class="menu-left">${getIcon('spark')} ${escapeHtml(t('clearLearned', lang))}</span><span>›</span></button>
+          <div class="divider"></div>
+          <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')} ${escapeHtml(t('resetAll', lang))}</span><span>›</span></button>
+        </div>
+
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v${APP_VERSION}</div>
       </div>
+    </div>`,
+    {
+      onMount(root) {
+        root.querySelectorAll('[data-set-lang]').forEach((b) => b.addEventListener('click', () => { store.setLang(b.dataset.setLang); openSettingsModal(); }));
+        root.querySelectorAll('[data-set-size]').forEach((b) => b.addEventListener('click', () => { store.setFontSize(b.dataset.setSize); openSettingsModal(); }));
+        root.querySelectorAll('[data-set-font]').forEach((b) => b.addEventListener('click', () => { store.setFont(b.dataset.setFont); openSettingsModal(); }));
+        root.querySelector('#btn-room-guide')?.addEventListener('click', openRoomGuideModal);
 
-      <div class="subtab-bar">
-        ${[
-          { key: 'timeline', label: t('subTimeline', lang) },
-          { key: 'album', label: t('subAlbum', lang) },
-          { key: 'essay', label: t('subEssay', lang) },
-          { key: 'review', label: t('subReview', lang) },
-        ].map((tb) => `<button type="button" class="subtab-btn ${subTab === tb.key ? 'active' : ''}" data-subtab="${tb.key}">${escapeHtml(tb.label)}</button>`).join('')}
-      </div>
+        const downloadJson = (jsonText, suffix) => {
+          const blob = new Blob([jsonText], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `layer-day-${suffix}-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
 
-      <div id="obs-body-slot" style="display:flex; flex-direction:column; gap:13px;">${bodyHtml}</div>
-    </div>`;
+        root.querySelector('#btn-export-text')?.addEventListener('click', () => {
+          downloadJson(store.exportTextJson(), 'text');
+          showToast(lang === 'en' ? 'Text backup saved.' : '글 백업 파일을 내려받았어요.');
+        });
 
-  const bodySlot = container.querySelector('#obs-body-slot');
-  container.querySelector('#rooftop-banner-img')?.addEventListener('error', (e) => e.target.classList.add('is-broken'));
+        root.querySelector('#btn-export-full')?.addEventListener('click', async () => {
+          showToast(lang === 'en' ? 'Packing photos...' : '사진을 함께 묶는 중...', { iconKey: 'photo' });
+          const fullJson = await store.exportFullJson();
+          downloadJson(fullJson, 'full');
+          showToast(lang === 'en' ? 'Full backup saved.' : '사진까지 담은 백업 파일을 내려받았어요.');
+        });
 
-  container.querySelector('#btn-prev-month')?.addEventListener('click', () => {
-    if (canPrevMonth) { monthKey = months[monthIdx + 1]; renderObservatoryTab(container); }
-  });
-  container.querySelector('#btn-next-month')?.addEventListener('click', () => {
-    if (canNextMonth) { monthKey = months[monthIdx - 1]; renderObservatoryTab(container); }
-  });
-  container.querySelector('#btn-toggle-all-months')?.addEventListener('click', () => {
-    monthKey = monthKey === 'all' ? months[0] : 'all';
-    renderObservatoryTab(container);
-  });
+        const importInput = root.querySelector('#import-json-input');
+        root.querySelector('#btn-import-json')?.addEventListener('click', () => importInput?.click());
+        importInput?.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0]; e.target.value = '';
+          if (!file) return;
+          try {
+            await store.importJson(await file.text());
+            showToast(lang === 'en' ? 'Backup restored.' : '백업 데이터를 복원했어요.', { iconKey: 'lamp' });
+            closeModal();
+          } catch {
+            showToast(lang === 'en' ? 'Invalid backup file.' : '올바른 층층노트 백업 파일이 아니에요.');
+          }
+        });
 
-  container.querySelectorAll('[data-subtab]').forEach((b) => b.addEventListener('click', () => { subTab = b.dataset.subtab; renderObservatoryTab(container); }));
-  container.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => { essayScope = b.dataset.scope; renderObservatoryTab(container); }));
-  container.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { essayMode = b.dataset.mode; renderObservatoryTab(container); }));
+        root.querySelector('#btn-clear-learned')?.addEventListener('click', () => {
+          store.clearLearnedMap();
+          showToast(t('clearLearnedDone', lang), { iconKey: 'spark' });
+        });
 
-  bindNoteCardActions(bodySlot, null, lang);
-
-  container.querySelector('#btn-open-sample-book')?.addEventListener('click', () => {
-    openSampleBookModal(monthLabel, scopedNotes, scopedPhotos, topRoomInfo, lang);
-  });
+        root.querySelector('#btn-reset-all')?.addEventListener('click', async () => {
+          if (window.confirm(t('resetConfirm', lang))) {
+            await store.resetAll();
+            showToast(lang === 'en' ? 'Started fresh.' : '깨끗하게 초기화했어요.');
+            closeModal();
+          }
+        });
+      },
+    }
+  );
 }
+
+function init() {
+  const { fontKey, fontSize, lang } = store.getState();
+  document.body.dataset.font = fontKey || 'gothic';
+  document.body.dataset.size = fontSize || 'large';
+  document.documentElement.lang = lang || 'ko';
+  document.title = lang === 'en' ? 'Layer-Day · 층층노트' : '층층노트 · Layer-Day';
+
+  preloadIllustrationsIdle();
+  renderTabBar();
+
+  store.subscribe(() => {
+    renderTabBar();
+    if (!isModalOpen() && document.activeElement?.id !== 'lobby-textarea') {
+      renderCurrentTab({ preserveScroll: true });
+    }
+  });
+
+  renderCurrentTab();
+  window.__LAYER_DAY_BOOTED__ = true;
+}
+
+init();
