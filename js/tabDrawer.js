@@ -2,9 +2,9 @@ import {
   ROOMS, ROOM_FILTERS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, openModal, closeModal, showToast,
 } from './config.js?v=53';
-import { parseLine } from './classifier.js?v=57';
+import { parseLine, toIsoDate } from './classifier.js?v=60';
 import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=58';
+import { MAX_PHOTOS, renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=60';
 
 let activeRoomId = null;
 let activeFilter = 'all';
@@ -35,7 +35,7 @@ function openRoomWriteModal(roomId, presetText = '') {
           <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
         <div class="sheet-body">
-          <textarea id="room-quick-input" class="text-input" rows="4" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.68; min-height:104px;">${escapeHtml(textVal)}</textarea>
+          <textarea id="room-quick-input" class="text-input" rows="4" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.65; min-height:96px;">${escapeHtml(textVal)}</textarea>
           ${photoIds.length ? `
             <div class="attach-preview">
               ${photoIds.map((pid, i) => `
@@ -46,7 +46,7 @@ function openRoomWriteModal(roomId, presetText = '') {
             </div>` : ''}
           <div class="action-row" style="border-top:none; padding-top:2px;">
             <input type="file" id="room-photo-input" accept="image/*" multiple hidden />
-            <button type="button" class="soft-tool-btn" id="btn-room-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))} (${photoIds.length}/4)</span></button>
+            <button type="button" class="soft-tool-btn" id="btn-room-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))} (${photoIds.length}/${MAX_PHOTOS})</span></button>
             <button type="button" class="save-btn" id="btn-room-quick-save">${escapeHtml(t('saveSimple', lang))}</button>
           </div>
         </div>
@@ -61,8 +61,8 @@ function openRoomWriteModal(roomId, presetText = '') {
 
           const fileInput = root.querySelector('#room-photo-input');
           root.querySelector('#btn-room-photo')?.addEventListener('click', () => {
-            if (photoIds.length >= 4) {
-              showToast(lang === 'en' ? 'Up to 4 photos per story.' : '사진은 최대 4장까지 담을 수 있어요.');
+            if (photoIds.length >= MAX_PHOTOS) {
+              showToast(lang === 'en' ? `Up to ${MAX_PHOTOS} photos per story.` : `사진은 최대 ${MAX_PHOTOS}장까지 담을 수 있어요.`);
               return;
             }
             fileInput?.click();
@@ -70,7 +70,7 @@ function openRoomWriteModal(roomId, presetText = '') {
           fileInput?.addEventListener('change', async (e) => {
             const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
             e.target.value = '';
-            const remain = Math.max(0, 4 - photoIds.length);
+            const remain = Math.max(0, MAX_PHOTOS - photoIds.length);
             for (const file of files.slice(0, remain)) {
               try {
                 const blob = await compressImageToBlob(file, 960, 0.72);
@@ -92,10 +92,13 @@ function openRoomWriteModal(roomId, presetText = '') {
             const val = textVal.trim();
             if (!val && !photoIds.length) { showToast(t('emptyInput', lang)); return; }
             const parsed = parseLine(val || (lang === 'en' ? 'Photo note' : '사진 기록'), learnedMap);
-            store.addNote({
+            const added = store.addNote({
               content: parsed.content, roomId, photoIds,
               entryType: parsed.entryType, scheduledText: parsed.scheduledText, isDone: parsed.isDone,
             });
+            if (added && added.id && parsed.scheduledDate) {
+              store.updateNote(added.id, { scheduledDate: parsed.scheduledDate });
+            }
             showToast(t('savedReceiptOne', lang, { room: rt.full }), { iconKey: 'lamp' });
             closeModal();
           });
@@ -107,14 +110,17 @@ function openRoomWriteModal(roomId, presetText = '') {
 }
 
 function renderHouseOverview(container, navigate) {
-  const { notes, lang } = store.getState();
-  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-  const todayTs = startOfToday.getTime();
+  const { notes, deskNotes, lang } = store.getState();
+  const todayIso = toIsoDate(Date.now());
+  const combined = [...notes, ...deskNotes];
 
   const stats = {};
   ROOMS.forEach((r) => {
-    const list = notes.filter((n) => n.roomId === r.id);
-    stats[r.id] = { total: list.length, litToday: list.some((n) => n.createdAt >= todayTs) };
+    const list = combined.filter((n) => n.roomId === r.id);
+    stats[r.id] = {
+      total: list.length,
+      litToday: list.some((n) => toIsoDate(n.createdAt) === todayIso),
+    };
   });
 
   container.innerHTML = `
@@ -168,18 +174,22 @@ function matchRoomFilter(note, filterKey) {
 }
 
 function renderRoomDetail(container, navigate) {
-  const { notes, lang } = store.getState();
+  const { notes, deskNotes, lang } = store.getState();
   const rt = getRoomText(activeRoomId, lang);
   const filters = ROOM_FILTERS[rt.id] || [{ key: 'all', icon: '', ko: '전체', en: 'All' }];
 
-  const allInRoom = notes.filter((n) => n.roomId === rt.id).sort((a, b) => b.createdAt - a.createdAt);
-  const filtered = allInRoom.filter((n) => matchRoomFilter(n, activeFilter));
-  const pinnedNotes = filtered.filter((n) => n.isPinned);
-  const regularNotes = filtered.filter((n) => !n.isPinned);
+  const allEntries = [
+    ...deskNotes.filter((n) => n.roomId === rt.id).map((item) => ({ item, isDesk: true })),
+    ...notes.filter((n) => n.roomId === rt.id).map((item) => ({ item, isDesk: false })),
+  ].sort((a, b) => b.item.createdAt - a.item.createdAt);
+
+  const filtered = allEntries.filter(({ item }) => matchRoomFilter(item, activeFilter));
+  const pinnedEntries = filtered.filter(({ item, isDesk }) => !isDesk && item.isPinned);
+  const regularEntries = filtered.filter(({ item, isDesk }) => isDesk || !item.isPinned);
   const mascotPos = MASCOT_POS[rt.id] || MASCOT_POS.daily;
 
   let listContent = '';
-  if (!allInRoom.length) {
+  if (!allEntries.length) {
     listContent = `
       <div class="room-guide-card">
         <div class="mascot-spot" style="background-position:${mascotPos};" aria-hidden="true"></div>
@@ -193,22 +203,22 @@ function renderRoomDetail(container, navigate) {
     listContent = `<div class="empty-card">${escapeHtml(t('roomFilterEmpty', lang))}</div>`;
   } else {
     listContent = `
-      ${pinnedNotes.length ? `
+      ${pinnedEntries.length ? `
         <section class="pinned-section">
           <div class="pinned-label">${getIcon('pin')}<span>${escapeHtml(t('pinnedZoneLabel', lang))}</span></div>
-          ${pinnedNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}
+          ${pinnedEntries.map(({ item }) => renderNoteCard(item, lang, { showRoomPill: false })).join('')}
         </section>` : ''}
-      ${regularNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}`;
+      ${regularEntries.map(({ item, isDesk }) => renderNoteCard(item, lang, { showRoomPill: false, isDesk })).join('')}`;
   }
 
   container.innerHTML = `
-    <header class="topbar" style="border-bottom:1px solid var(--border-soft); min-height:70px;">
-      <button type="button" id="btn-back-house" style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); padding:8px 10px 8px 0;">${escapeHtml(t('backHouse', lang))}</button>
+    <header class="topbar" style="border-bottom:1px solid var(--border-soft); min-height:62px;">
+      <button type="button" id="btn-back-house" style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); padding:6px 10px 6px 0;">${escapeHtml(t('backHouse', lang))}</button>
       <strong style="font-size:var(--fs-body); letter-spacing:0.2px;">${escapeHtml(rt.full)}</strong>
-      <button type="button" id="btn-room-add" style="background:var(--warm); color:#FFF; padding:9px 16px; border-radius:15px; font-size:var(--fs-sm); font-weight:800;">${escapeHtml(t('addMemo', lang))}</button>
+      <button type="button" id="btn-room-add" style="background:var(--warm); color:#FFF; padding:8px 14px; border-radius:13px; font-size:var(--fs-xs); font-weight:800;">${escapeHtml(t('addMemo', lang))}</button>
     </header>
 
-    <div class="page-pad" style="padding-top:14px;">
+    <div class="page-pad" style="padding-top:12px;">
       <section class="banner-card">
         <div class="banner-art-box" style="background:${rt.bg};">
           <img src="${ASSETS.rooms[rt.id]}" alt="${escapeHtml(rt.name)}" class="banner-img" id="room-banner-img" decoding="async" />
@@ -219,7 +229,7 @@ function renderRoomDetail(container, navigate) {
         </div>
       </section>
 
-      ${allInRoom.length ? `
+      ${allEntries.length ? `
         <div class="filter-bar">
           <span class="filter-count">${escapeHtml(t('roomCount', lang, { n: filtered.length }))}</span>
           <div class="filter-chips">
@@ -227,7 +237,7 @@ function renderRoomDetail(container, navigate) {
           </div>
         </div>` : ''}
 
-      <div id="room-notes-slot" style="display:flex; flex-direction:column; gap:13px;">${listContent}</div>
+      <div id="room-notes-slot" style="display:flex; flex-direction:column; gap:10px;">${listContent}</div>
     </div>`;
 
   container.querySelector('#room-banner-img')?.addEventListener('error', (e) => e.target.classList.add('is-broken'));
