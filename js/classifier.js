@@ -1,7 +1,7 @@
 const STOP_WORDS = new Set([
   '오늘','내일','어제','모레','그냥','너무','정말','진짜','우리','이번','다음','지금','아침','점심','저녁',
   '그리고','하지만','그래서','조금','많이','매우','항상','가끔','여기','저기','이거','저거','무슨','어떤',
-  '오전','오후','시간','하루','정도','조금','약간','다시','계속','바로','먼저','나중','그때',
+  '오전','오후','시간','하루','정도','약간','다시','계속','바로','먼저','나중','그때',
   'today','tomorrow','yesterday','just','very','really','this','that','with','from','about','have','been',
 ]);
 
@@ -36,7 +36,8 @@ const ROOM_WEIGHTS = {
     [/책|독서|밑줄|문장|강의|배움|공부|요약|유튜브|인강|아티클|논문|📚|book|study|lesson/i, 2],
   ],
   workshop: [
-    [/프로젝트|작업|기획|업무|개발|웹앱|코딩|배포|출시|디자인|마감|회의|레슨|출력|제출|결제|완성|가동|버그|📅|☑️/i, 2],
+    [/프로젝트|작업|기획|업무|개발|웹앱|웹사이트|코딩|배포|출시|업데이트|테스트|디자인|마감|회의|레슨|출력|제출|결제|완성|가동|버그|수정|📅|☑️/i, 2],
+    [/(?:^|\s)(?:웹|앱)(?=$|\s|앱|사이트|페이지|으로|에서|을|이|은)/, 2],
     [/할\s?일|해야\s?돼|해야\s?지|사야\s?됨|챙겨야|까먹지|todo|task|meeting|deadline/i, 2],
   ],
   thought: [
@@ -66,7 +67,6 @@ const NEGATIVE_GRATITUDE_RX = /(안\s?고마|안\s?감사|감사하지\s?않|고
 const CANCEL_SCHEDULE_RX = /(취소됨|취소됐|취소함|미뤄짐|미뤄졌|cancelled|canceled)/i;
 const HOMONYM_FRAUD_RX = /(보이스\s?피싱|사기꾼|사기\s?당|사기\s?주의|전세\s?사기)/;
 
-// 미래 날짜가 명시되지 않은 '오늘 시각'이 현재 시각보다 이미 지났는지 판별
 function isElapsedClockTime(timeStr = '', fullText = '') {
   if (!timeStr || FUTURE_DATE_RX.test(fullText)) return false;
   const now = new Date();
@@ -150,7 +150,7 @@ export function isLongText(text = '') {
   return s.length > 72 || s.split(/\r?\n/).filter((l) => l.trim()).length >= 3;
 }
 
-export function buildKeywordSummary(text = '', lang = 'ko') {
+export function buildKeywordSummary(text = '') {
   const kws = extractKeywords(text, 5);
   if (kws.length >= 2) return kws.map((k) => `#${k}`).join(' ');
   const firstLine = String(text || '').trim().split(/\r?\n/)[0] || '';
@@ -288,7 +288,6 @@ export function parseLine(rawLine = '', learnedMap = {}) {
   };
 }
 
-// 짧은 줄들이 서로 다른 방으로 명확히 갈릴 때만 분리하고, 같은 방 인접 일반 줄은 자연스럽게 묶음
 export function parseSmartInput(fullText = '', learnedMap = {}, allowMultiSplit = true) {
   const cleaned = String(fullText).trim();
   if (!cleaned) return [];
