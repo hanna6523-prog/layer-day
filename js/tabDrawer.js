@@ -4,7 +4,7 @@ import {
 } from './config.js?v=53';
 import { parseLine } from './classifier.js?v=57';
 import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=55';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=58';
 
 let activeRoomId = null;
 let activeFilter = 'all';
