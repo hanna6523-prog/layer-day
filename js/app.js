@@ -3,10 +3,11 @@ import {
   preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
   t, escapeHtml, openModal, showToast,
 } from './config.js?v=53';
+import { toIsoDate } from './classifier.js?v=60';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderMemoTab } from './tabMemo.js?v=60';
-import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=60';
-import { renderObservatoryTab } from './tabShelf.js?v=60';
+import { renderMemoTab } from './tabMemo.js?v=61';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=61';
+import { renderObservatoryTab } from './tabShelf.js?v=61';
 
 let currentTab = 'memo';
 let navDepth = 0;
@@ -57,11 +58,10 @@ function renderCurrentTab({ preserveScroll = false } = {}) {
   if (preserveScroll) viewport.scrollTop = prevScroll;
 }
 
-function runAutoCommitCheck() {
-  const moved = store.autoCommitPastDeskNotes();
-  if (moved.length) {
-    const { lang } = store.getState();
-    showToast(t('autoMovedToast', lang, { n: moved.length }), { iconKey: 'lamp', duration: 4200 });
+function migrateLegacyDeskNotes() {
+  const { deskNotes } = store.getState();
+  if (deskNotes && deskNotes.length) {
+    store.commitDeskToRooms();
   }
 }
 
@@ -97,14 +97,145 @@ if (window.visualViewport) {
   });
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    runAutoCommitCheck();
+function openCleanupModal() {
+  let selectedDateIso = toIsoDate(Date.now());
+
+  function renderCleanup() {
+    const { notes, lang } = store.getState();
+    const dateMatches = notes.filter((n) => toIsoDate(n.createdAt) === selectedDateIso);
+    const photoCount = notes.reduce((acc, n) => acc + (n.photoIds?.length || 0), 0);
+    const textOnlyCount = notes.filter((n) => !(n.photoIds?.length)).length;
+
+    openModal(
+      `<div class="sheet">
+        <div class="sheet-head">
+          <h3>${getIcon('trash')}<span>${lang === 'en' ? 'Clean Up & Reset' : '데이터 정리 · 초기화'}</span></h3>
+          <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
+        </div>
+        <div class="sheet-body">
+          <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+            <strong style="font-size:var(--fs-sm);">${lang === 'en' ? 'Delete by Date' : '특정 날짜만 지우기'}</strong>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="date" id="cleanup-date-input" class="text-input" value="${escapeHtml(selectedDateIso)}" style="flex:1;" />
+              <button type="button" class="save-btn" id="btn-clean-date" style="background:var(--danger); box-shadow:none; margin:0; white-space:nowrap;">
+                ${lang === 'en' ? `Delete (${dateMatches.length})` : `삭제 (${dateMatches.length}건)`}
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <button type="button" class="menu-row" id="btn-clean-photos">
+              <span class="menu-left">${getIcon('photo')}<span>${lang === 'en' ? `Clear Photos Only (${photoCount})` : `사진만 모두 비우기 (${photoCount}장)`}</span></span>
+              <span style="font-size:var(--fs-xs); color:var(--muted);">글 유지</span>
+            </button>
+            <div class="divider"></div>
+            <button type="button" class="menu-row" id="btn-clean-texts">
+              <span class="menu-left">${getIcon('edit')}<span>${lang === 'en' ? `Clear Text Only (${textOnlyCount}+)` : `글만 모두 비우기`}</span></span>
+              <span style="font-size:var(--fs-xs); color:var(--muted);">사진 유지</span>
+            </button>
+            <div class="divider"></div>
+            <button type="button" class="menu-row danger" id="btn-clean-all">
+              <span class="menu-left">${getIcon('trash')}<span>${lang === 'en' ? 'Reset Everything' : '모든 기록 및 사진 초기화'}</span></span>
+              <span>›</span>
+            </button>
+          </div>
+        </div>
+      </div>`,
+      {
+        skipHistory: true,
+        onMount(root) {
+          root.querySelector('#cleanup-date-input')?.addEventListener('change', (e) => {
+            if (e.target.value) {
+              selectedDateIso = e.target.value;
+              renderCleanup();
+            }
+          });
+
+          root.querySelector('#btn-clean-date')?.addEventListener('click', async () => {
+            const targets = store.getState().notes.filter((n) => toIsoDate(n.createdAt) === selectedDateIso);
+            if (!targets.length) {
+              showToast(lang === 'en' ? 'No notes on this date.' : '선택한 날짜에 지울 기록이 없어요.');
+              return;
+            }
+            const msg = lang === 'en'
+              ? `Delete ${targets.length} record(s) from ${selectedDateIso}?`
+              : `${selectedDateIso}의 기록 ${targets.length}건(사진 포함)을 모두 지울까요?`;
+            if (!window.confirm(msg)) return;
+
+            const pids = [];
+            targets.forEach((n) => {
+              (n.photoIds || []).forEach((pid) => pids.push(pid));
+              store.deleteNote(n.id);
+            });
+            if (pids.length) await mediaStore.removeIds(pids);
+            showToast(lang === 'en' ? 'Deleted selected date.' : `${selectedDateIso} 기록을 정리했어요.`, { iconKey: 'lamp' });
+            closeModal();
+          });
+
+          root.querySelector('#btn-clean-photos')?.addEventListener('click', async () => {
+            const allNotes = store.getState().notes;
+            const pids = [];
+            allNotes.forEach((n) => (n.photoIds || []).forEach((pid) => pids.push(pid)));
+            if (!pids.length) {
+              showToast(lang === 'en' ? 'No photos to clear.' : '지울 사진이 없어요.');
+              return;
+            }
+            const msg = lang === 'en'
+              ? `Remove all ${pids.length} photos? Text notes will stay.`
+              : `사진 ${pids.length}장을 모두 비울까요?\n글 기록은 그대로 남고, 사진만 있던 카드만 삭제됩니다.`;
+            if (!window.confirm(msg)) return;
+
+            allNotes.forEach((n) => {
+              if (!(n.photoIds?.length)) return;
+              const isPhotoOnly = !n.content || n.content === '사진 기록' || n.content === 'Photo note';
+              if (isPhotoOnly) store.deleteNote(n.id);
+              else store.updateNote(n.id, { photoIds: [] });
+            });
+            await mediaStore.removeIds(pids);
+            showToast(lang === 'en' ? 'All photos cleared.' : '사진만 깔끔하게 비웠어요.', { iconKey: 'lamp' });
+            closeModal();
+          });
+
+          root.querySelector('#btn-clean-texts')?.addEventListener('click', () => {
+            const allNotes = store.getState().notes;
+            if (!allNotes.length) {
+              showToast(lang === 'en' ? 'No text notes to clear.' : '지울 글 기록이 없어요.');
+              return;
+            }
+            const msg = lang === 'en'
+              ? 'Clear all text memos? Photos will stay.'
+              : '글 내용만 모두 비울까요?\n사진이 첨부된 기록의 사진은 그대로 유지됩니다.';
+            if (!window.confirm(msg)) return;
+
+            const fallbackTitle = lang === 'en' ? 'Photo note' : '사진 기록';
+            allNotes.forEach((n) => {
+              if (n.photoIds && n.photoIds.length) {
+                store.updateNote(n.id, { content: fallbackTitle });
+              } else {
+                store.deleteNote(n.id);
+              }
+            });
+            showToast(lang === 'en' ? 'Text memos cleared.' : '글만 깔끔하게 비웠어요.', { iconKey: 'lamp' });
+            closeModal();
+          });
+
+          root.querySelector('#btn-clean-all')?.addEventListener('click', async () => {
+            if (!window.confirm(t('resetConfirm', lang))) return;
+            try { localStorage.removeItem('layer_day_daily_checks_v1'); } catch { /* ignore */ }
+            await store.resetAll();
+            showToast(lang === 'en' ? 'Started fresh.' : '모든 데이터를 깨끗하게 초기화했어요.');
+            closeModal();
+          });
+        },
+      }
+    );
   }
-});
+
+  renderCleanup();
+}
 
 async function openSettingsModal() {
-  const { fontKey, fontSize, lang, notes, deskNotes } = store.getState();
+  const { fontKey, fontSize, lang, notes } = store.getState();
   const samplePx = { normal: '15px', large: '18px', xlarge: '21px' };
   const stats = await mediaStore.getStats();
   const mb = (stats.bytes / (1024 * 1024)).toFixed(2);
@@ -155,8 +286,8 @@ async function openSettingsModal() {
           <strong style="font-size:var(--fs-sm); display:block; margin-bottom:5px;">${escapeHtml(t('storageSection', lang))}</strong>
           <div style="font-size:var(--fs-xs); color:var(--muted);">
             ${lang === 'en'
-              ? `${notes.length} room stories · ${deskNotes.length} on desk · ${stats.count} photos (~${mb} MB)`
-              : `방 이야기 ${notes.length}편 · 책상 ${deskNotes.length}건 · 사진 ${stats.count}장 (약 ${mb} MB)`}
+              ? `${notes.length} stories · ${stats.count} photos (~${mb} MB)`
+              : `기록 ${notes.length}편 · 사진 ${stats.count}장 (약 ${mb} MB)`}
           </div>
         </div>
 
@@ -173,13 +304,13 @@ async function openSettingsModal() {
             <span>›</span>
           </button>
           <div class="divider"></div>
-          <button type="button" class="menu-row danger" id="btn-reset-all">
-            <span class="menu-left">${getIcon('trash')}<span>${lang === 'en' ? 'Reset All Data' : '모든 기록 및 사진 초기화'}</span></span>
+          <button type="button" class="menu-row danger" id="btn-open-cleanup">
+            <span class="menu-left">${getIcon('trash')}<span>${lang === 'en' ? 'Clean Up & Reset' : '데이터 정리 · 초기화'}</span></span>
             <span>›</span>
           </button>
         </div>
 
-        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:4px;">층층노트 · Layer-Day v6.0</div>
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:4px;">층층노트 · Layer-Day v6.1</div>
       </div>
     </div>`,
     {
@@ -208,6 +339,7 @@ async function openSettingsModal() {
           if (!file) return;
           try {
             await store.importJson(await file.text());
+            migrateLegacyDeskNotes();
             showToast(lang === 'en' ? 'Backup restored.' : '백업 데이터를 복원했어요.', { iconKey: 'lamp' });
             closeModal();
           } catch {
@@ -215,14 +347,7 @@ async function openSettingsModal() {
           }
         });
 
-        root.querySelector('#btn-reset-all')?.addEventListener('click', async () => {
-          if (window.confirm(t('resetConfirm', lang))) {
-            try { localStorage.removeItem('layer_day_daily_checks_v1'); } catch { /* ignore */ }
-            await store.resetAll();
-            showToast(lang === 'en' ? 'Started fresh.' : '깨끗하게 초기화했어요.');
-            closeModal();
-          }
-        });
+        root.querySelector('#btn-open-cleanup')?.addEventListener('click', openCleanupModal);
       },
     }
   );
@@ -235,6 +360,7 @@ function init() {
   document.documentElement.lang = lang || 'ko';
   document.title = lang === 'en' ? 'Layer-Day · 층층노트' : '층층노트 · Layer-Day';
 
+  migrateLegacyDeskNotes();
   preloadIllustrationsIdle();
   renderTabBar();
 
@@ -245,7 +371,6 @@ function init() {
     }
   });
 
-  runAutoCommitCheck();
   renderCurrentTab();
   window.__LAYER_DAY_BOOTED__ = true;
 }
