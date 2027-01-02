@@ -1,8 +1,8 @@
 import {
   ROOMS, ENTRY_TYPES, getIcon, getRoomText,
   t, escapeHtml, formatDate, openModal, closeModal, showToast,
-} from './config.js?v=52';
-import { store, mediaStore, compressImageToBlob } from './storage.js?v=52';
+} from './config.js?v=53';
+import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
 
 export function openLightbox(photoId) {
   if (!photoId) return;
@@ -121,7 +121,7 @@ export function bindNoteCardActions(scopeEl, onMutate, lang) {
   );
 }
 
-export function openEditNoteModal(note, onAfterSave) {
+export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
   const { lang } = store.getState();
   const editState = {
     content: note.content,
@@ -169,15 +169,10 @@ export function openEditNoteModal(note, onAfterSave) {
       {
         onMount(root) {
           hydrateMediaIn(root);
-          const contentEl = root.querySelector('#edit-note-content');
-          const roomEl = root.querySelector('#edit-note-room');
-          const typeEl = root.querySelector('#edit-note-type');
-          const schedEl = root.querySelector('#edit-note-schedule');
-
-          contentEl?.addEventListener('input', (e) => { editState.content = e.target.value; });
-          roomEl?.addEventListener('change', (e) => { editState.roomId = e.target.value; });
-          typeEl?.addEventListener('change', (e) => { editState.entryType = e.target.value; });
-          schedEl?.addEventListener('input', (e) => { editState.scheduledText = e.target.value; });
+          root.querySelector('#edit-note-content')?.addEventListener('input', (e) => { editState.content = e.target.value; });
+          root.querySelector('#edit-note-room')?.addEventListener('change', (e) => { editState.roomId = e.target.value; });
+          root.querySelector('#edit-note-type')?.addEventListener('change', (e) => { editState.entryType = e.target.value; });
+          root.querySelector('#edit-note-schedule')?.addEventListener('input', (e) => { editState.scheduledText = e.target.value; });
 
           const fileInput = root.querySelector('#edit-photo-input');
           root.querySelector('#btn-edit-add-photo')?.addEventListener('click', () => {
@@ -218,14 +213,18 @@ export function openEditNoteModal(note, onAfterSave) {
             const scheduledText = entryType === 'schedule' ? editState.scheduledText.trim() : '';
             const isDone = entryType === 'schedule' || entryType === 'todo' ? note.isDone : false;
 
-            store.updateNote(note.id, {
+            const patch = {
               content: content || (lang === 'en' ? 'Photo note' : '사진 기록'),
               roomId: editState.roomId || note.roomId,
               entryType,
               scheduledText,
               isDone,
               photoIds: editState.photoIds,
-            });
+            };
+
+            if (isDesk) store.updateDeskNote(note.id, patch);
+            else store.updateNote(note.id, patch);
+
             showToast(t('editSaved', lang), { iconKey: 'lamp' });
             if (typeof onAfterSave === 'function') onAfterSave();
             else closeModal();
