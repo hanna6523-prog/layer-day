@@ -3,30 +3,31 @@ import {
   getRoomText, t, escapeHtml, formatDate, openModal, closeModal, showToast,
 } from './config.js?v=53';
 import {
+  toIsoDate, parseIsoToTimestamp, getItemScheduleIso, getDdayInfo, isUpcomingSchedule,
   parseSmartInput, isLongText, extractKeywords, buildKeywordSummary,
-} from './classifier.js?v=57';
+} from './classifier.js?v=60';
 import { matchHangul } from './hangul.js?v=51';
 import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=53';
-import { openPhotoCuratorModal } from './photoCurator.js?v=53';
 import {
-  renderTypePill, renderNoteCard, bindNoteCardActions, openEditNoteModal, openLightbox, hydrateMediaIn,
-} from './noteUi.js?v=58';
+  MAX_PHOTOS, downloadScheduleIcs, renderPhotoGrid, renderTypePill, renderNoteCard,
+  bindLightboxIn, bindNoteCardActions, openEditNoteModal, hydrateMediaIn,
+} from './noteUi.js?v=60';
 
 const DAILY_CHECK_KEY = 'layer_day_daily_checks_v1';
-
 const GOAL_FLAG_ICON = `<svg class="svg-ico goal-ico" viewBox="0 0 24 24" fill="none" stroke="#6B4E3D" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V3"/><path d="M5.5 4.2c3.2-1.5 6.1 1.1 9.8-.2 1.7-.6 3.1-.2 3.7.3v8.4c-1 .9-2.8 1.3-4.6.6-3-1-5.8 1-8.9.3V4.2Z" fill="#E79A74"/><path d="M2.8 21c2-1.7 5.4-1.7 7.4 0" fill="#9EC2A8"/></svg>`;
 
 const draft = {
   text: draftStorage.load(),
   photoIds: [],
+  recordDateIso: '',
+  suggestedPhotoDateIso: '',
 };
 
 const expandedDeskIds = new Set();
 let openDeskRoomPickerId = null;
 
-function getTodayDateKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function getTodayIso() {
+  return toIsoDate(Date.now());
 }
 
 function loadDailyChecks() {
@@ -34,7 +35,7 @@ function loadDailyChecks() {
     const raw = localStorage.getItem(DAILY_CHECK_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.date === getTodayDateKey() && Array.isArray(parsed.items)) {
+    if (parsed && parsed.date === getTodayIso() && Array.isArray(parsed.items)) {
       return parsed.items;
     }
   } catch { /* ignore */ }
@@ -47,14 +48,35 @@ function toggleDailyCheck(label) {
     ? current.filter((x) => x !== label)
     : [...current, label];
   try {
-    localStorage.setItem(DAILY_CHECK_KEY, JSON.stringify({ date: getTodayDateKey(), items: next }));
+    localStorage.setItem(DAILY_CHECK_KEY, JSON.stringify({ date: getTodayIso(), items: next }));
   } catch { /* ignore */ }
   return next;
 }
 
-function getTodayNotes(notes) {
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  return notes.filter((n) => n.createdAt >= start.getTime());
+function getAutoCheckedHabits(notes, deskNotes, lang) {
+  const todayIso = getTodayIso();
+  const todayAll = [...notes, ...deskNotes].filter((n) => toIsoDate(n.createdAt) === todayIso);
+  const autoSet = new Set();
+  const habits = DEFAULT_HABITS[lang] || DEFAULT_HABITS.ko;
+
+  if (todayAll.some((n) => n.entryType === 'gratitude') && habits[0]) autoSet.add(habits[0]);
+  if (todayAll.some((n) => n.roomId === 'study') && habits[1]) autoSet.add(habits[1]);
+  return autoSet;
+}
+
+function getAllUpcomingSchedules(notes, deskNotes) {
+  return [
+    ...deskNotes.map((item) => ({ item, isDesk: true })),
+    ...notes.map((item) => ({ item, isDesk: false })),
+  ]
+    .filter(({ item }) => isUpcomingSchedule(item))
+    .map((entry) => ({ ...entry, iso: getItemScheduleIso(entry.item) }))
+    .sort((a, b) => a.iso.localeCompare(b.iso) || a.item.createdAt - b.item.createdAt);
+}
+
+function getTodayRoomNotes(notes) {
+  const todayIso = getTodayIso();
+  return notes.filter((n) => toIsoDate(n.createdAt) === todayIso);
 }
 
 function getMoodKey() {
@@ -64,14 +86,217 @@ function getMoodKey() {
   return 'moodEvening';
 }
 
+function formatShortKoDate(isoStr = '', lang = 'ko') {
+  const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  const mo = Number(m[2]);
+  const dy = Number(m[3]);
+  return lang === 'en' ? `${mo}/${dy}` : `${mo}월 ${dy}일`;
+}
+
+function openCalendarModal(initialIso = '') {
+  const todayIso = getTodayIso();
+  let selectedIso = initialIso || todayIso;
+  let [viewYear, viewMonth] = selectedIso.split('-').map(Number);
+
+  function renderCal() {
+    const { notes, deskNotes, lang } = store.getState();
+    const allEntries = [
+      ...deskNotes.map((item) => ({ item, isDesk: true })),
+      ...notes.map((item) => ({ item, isDesk: false })),
+    ];
+
+    const schedMap = new Map();
+    const noteMap = new Map();
+
+    allEntries.forEach((entry) => {
+      const recIso = toIsoDate(entry.item.createdAt);
+      if (recIso) {
+        if (!noteMap.has(recIso)) noteMap.set(recIso, []);
+        noteMap.get(recIso).push(entry);
+      }
+      if (entry.item.entryType === 'schedule') {
+        const sIso = getItemScheduleIso(entry.item);
+        if (sIso) {
+          if (!schedMap.has(sIso)) schedMap.set(sIso, []);
+          schedMap.get(sIso).push(entry);
+        }
+      }
+    });
+
+    const firstDay = new Date(viewYear, viewMonth - 1, 1);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+    const prevMonthDays = new Date(viewYear, viewMonth - 1, 0).getDate();
+
+    const cells = [];
+    for (let i = startWeekday - 1; i >= 0; i -= 1) {
+      const d = new Date(viewYear, viewMonth - 2, prevMonthDays - i);
+      cells.push({ iso: toIsoDate(d), day: d.getDate(), other: true });
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      cells.push({
+        iso: `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+        day: d,
+        other: false,
+      });
+    }
+    while (cells.length % 7 !== 0) {
+      const nextIdx = cells.length - (startWeekday + daysInMonth) + 1;
+      const d = new Date(viewYear, viewMonth, nextIdx);
+      cells.push({ iso: toIsoDate(d), day: d.getDate(), other: true });
+    }
+
+    const selectedScheds = schedMap.get(selectedIso) || [];
+    const selectedNotes = (noteMap.get(selectedIso) || []).filter(
+      (e) => !selectedScheds.some((s) => s.item.id === e.item.id)
+    );
+    const upcoming = getAllUpcomingSchedules(notes, deskNotes);
+    const weekdays = lang === 'en' ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['일', '월', '화', '수', '목', '금', '토'];
+    const monthTitle = lang === 'en' ? `${viewYear}.${String(viewMonth).padStart(2, '0')}` : `${viewYear}년 ${viewMonth}월`;
+
+    const renderCalScheduleRow = ({ item, isDesk, iso }) => {
+      const dday = getDdayInfo(iso);
+      const urgent = dday.diffDays !== null && dday.diffDays >= 0 && dday.diffDays <= 3;
+      const editAttr = isDesk ? `data-cal-desk-edit="${escapeHtml(item.id)}"` : `data-cal-note-edit="${escapeHtml(item.id)}"`;
+      const todoAttr = isDesk ? `data-cal-desk-todo="${escapeHtml(item.id)}"` : `data-cal-note-todo="${escapeHtml(item.id)}"`;
+
+      return `
+        <div class="cal-item-row">
+          <div class="cal-item-top">
+            <div class="pill-group">
+              ${dday.label ? `<span class="dday-pill ${urgent ? 'urgent' : ''}">${escapeHtml(dday.label)}</span>` : ''}
+              <button type="button" class="type-pill is-toggle" ${todoAttr} style="background:${item.isDone ? '#EDF5EF' : '#EBF2FA'}; color:${item.isDone ? '#3D624E' : '#3F658B'};">
+                <span>${escapeHtml(item.scheduledText || formatShortKoDate(iso, lang))}${item.isDone ? ' ✓' : ''}</span>
+              </button>
+              ${isDesk ? `<span class="desk-badge-pill">${lang === 'en' ? 'Desk' : '책상'}</span>` : ''}
+            </div>
+            <button type="button" class="cal-mini-ics" data-cal-ics="${escapeHtml(item.id)}" data-cal-isdesk="${isDesk ? '1' : '0'}">.ics</button>
+          </div>
+          <div class="note-body tappable ${item.isDone ? 'todo-text done' : ''}" ${editAttr} style="font-size:var(--fs-sm);">${escapeHtml(item.content)}</div>
+        </div>`;
+    };
+
+    openModal(
+      `<div class="sheet" style="height:86dvh;">
+        <div class="sheet-head">
+          <h3>${getIcon('schedule')}<span>${lang === 'en' ? 'Calendar & Schedules' : '일정 · 월간 달력'}</span></h3>
+          <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
+        </div>
+        <div class="sheet-body" id="cal-sheet-body">
+          <div class="cal-box">
+            <div class="cal-nav">
+              <span class="cal-nav-title">${escapeHtml(monthTitle)}</span>
+              <div class="cal-nav-btns">
+                <button type="button" class="cal-today-btn" id="btn-cal-today">${lang === 'en' ? 'Today' : '오늘'}</button>
+                <button type="button" class="cal-nav-btn" id="btn-cal-prev" aria-label="이전 달">‹</button>
+                <button type="button" class="cal-nav-btn" id="btn-cal-next" aria-label="다음 달">›</button>
+              </div>
+            </div>
+            <div class="cal-weekdays">${weekdays.map((w) => `<span>${w}</span>`).join('')}</div>
+            <div class="cal-grid">
+              ${cells.map((c) => {
+                const hasSched = schedMap.has(c.iso);
+                const hasNote = noteMap.has(c.iso);
+                const cls = [
+                  'cal-cell',
+                  c.other ? 'other-month' : '',
+                  c.iso === todayIso ? 'is-today' : '',
+                  c.iso === selectedIso ? 'selected' : '',
+                ].filter(Boolean).join(' ');
+                return `
+                  <button type="button" class="${cls}" data-cal-day="${c.iso}">
+                    <span>${c.day}</span>
+                    <span class="cal-dots">
+                      ${hasSched ? '<span class="cal-dot-sched"></span>' : ''}
+                      ${hasNote ? '<span class="cal-dot-note"></span>' : ''}
+                    </span>
+                  </button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="cal-section-head">
+            <span>${escapeHtml(formatShortKoDate(selectedIso, lang))} ${lang === 'en' ? 'Records' : '일정 · 기록'}</span>
+            <span style="font-size:12px; color:var(--muted);">${selectedScheds.length + selectedNotes.length}${lang === 'en' ? '' : '건'}</span>
+          </div>
+
+          ${selectedScheds.map((e) => renderCalScheduleRow({ ...e, iso: selectedIso })).join('')}
+          ${selectedNotes.map((e) => renderNoteCard(e.item, lang, { isDesk: e.isDesk })).join('')}
+          ${!selectedScheds.length && !selectedNotes.length ? `<div class="empty-card" style="padding:16px;">${lang === 'en' ? 'No records on this day.' : '이 날에 남긴 일정이나 기록이 아직 없어요.'}</div>` : ''}
+
+          ${upcoming.length ? `
+            <div class="divider" style="margin:4px 0;"></div>
+            <div class="cal-section-head">
+              <span>${lang === 'en' ? 'Upcoming Schedules' : '다가오는 일정 모아보기'}</span>
+              <span style="font-size:12px; color:var(--blue);">${upcoming.length}${lang === 'en' ? '' : '건'}</span>
+            </div>
+            ${upcoming.map((e) => renderCalScheduleRow(e)).join('')}` : ''}
+        </div>
+      </div>`,
+      {
+        onMount(root) {
+          const body = root.querySelector('#cal-sheet-body');
+          bindNoteCardActions(body, renderCal, lang);
+
+          root.querySelector('#btn-cal-prev')?.addEventListener('click', () => {
+            viewMonth -= 1;
+            if (viewMonth < 1) { viewMonth = 12; viewYear -= 1; }
+            renderCal();
+          });
+          root.querySelector('#btn-cal-next')?.addEventListener('click', () => {
+            viewMonth += 1;
+            if (viewMonth > 12) { viewMonth = 1; viewYear += 1; }
+            renderCal();
+          });
+          root.querySelector('#btn-cal-today')?.addEventListener('click', () => {
+            selectedIso = todayIso;
+            [viewYear, viewMonth] = todayIso.split('-').map(Number);
+            renderCal();
+          });
+          root.querySelectorAll('[data-cal-day]').forEach((b) =>
+            b.addEventListener('click', () => {
+              selectedIso = b.dataset.calDay;
+              [viewYear, viewMonth] = selectedIso.split('-').map(Number);
+              renderCal();
+            })
+          );
+          root.querySelectorAll('[data-cal-note-todo]').forEach((b) =>
+            b.addEventListener('click', () => { store.toggleTodo(b.dataset.calNoteTodo); renderCal(); })
+          );
+          root.querySelectorAll('[data-cal-desk-todo]').forEach((b) =>
+            b.addEventListener('click', () => { store.toggleDeskTodo(b.dataset.calDeskTodo); renderCal(); })
+          );
+          root.querySelectorAll('[data-cal-note-edit]').forEach((b) =>
+            b.addEventListener('click', () => {
+              const target = store.getState().notes.find((n) => n.id === b.dataset.calNoteEdit);
+              if (target) openEditNoteModal(target, renderCal, { isDesk: false });
+            })
+          );
+          root.querySelectorAll('[data-cal-desk-edit]').forEach((b) =>
+            b.addEventListener('click', () => {
+              const target = store.getState().deskNotes.find((n) => n.id === b.dataset.calDeskEdit);
+              if (target) openEditNoteModal(target, renderCal, { isDesk: true });
+            })
+          );
+          root.querySelectorAll('[data-cal-ics]').forEach((b) =>
+            b.addEventListener('click', () => {
+              const list = b.dataset.calIsdesk === '1' ? store.getState().deskNotes : store.getState().notes;
+              const target = list.find((n) => n.id === b.dataset.calIcs);
+              if (target) downloadScheduleIcs(target, lang);
+            })
+          );
+        },
+      }
+    );
+  }
+
+  renderCal();
+}
+
 function openTodaySheet() {
   const { notes, lang } = store.getState();
-  const todayNotes = getTodayNotes(notes);
-  const plans = [
-    ...notes.filter((n) => n.entryType === 'schedule' && !n.isDone).slice(0, 6),
-    ...notes.filter((n) => n.entryType === 'todo' && !n.isDone).slice(0, 8),
-  ];
-  const todayOnly = todayNotes.filter((n) => !plans.some((p) => p.id === n.id));
+  const todayNotes = getTodayRoomNotes(notes);
 
   openModal(
     `<div class="sheet">
@@ -80,8 +305,9 @@ function openTodaySheet() {
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body" id="today-sheet-body">
-        ${plans.length ? `<div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); display:flex; align-items:center; gap:6px;">${getIcon('schedule')}<span>${escapeHtml(t('upcomingSection', lang))}</span></div>${plans.map((n) => renderNoteCard(n, lang)).join('')}<div class="divider"></div>` : ''}
-        ${!todayOnly.length && !plans.length ? `<div class="empty-card">${renderMascot('lobby')}${escapeHtml(t('todayEmpty', lang)).replace(/\n/g, '<br/>')}</div>` : todayOnly.map((n) => renderNoteCard(n, lang)).join('')}
+        ${!todayNotes.length
+          ? `<div class="empty-card">${renderMascot('lobby')}${escapeHtml(t('todayEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
+          : todayNotes.map((n) => renderNoteCard(n, lang)).join('')}
       </div>
     </div>`,
     { onMount(root) { bindNoteCardActions(root.querySelector('#today-sheet-body'), openTodaySheet, lang); } }
@@ -94,20 +320,30 @@ function openGoalSheet() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const allMonthSource = [...notes, ...deskNotes];
   const habits = DEFAULT_HABITS[lang] || DEFAULT_HABITS.ko;
-  const checkedToday = loadDailyChecks();
+  const manualChecked = loadDailyChecks();
+  const autoChecked = getAutoCheckedHabits(notes, deskNotes, lang);
+  const totalCheckedCount = habits.filter((h) => manualChecked.includes(h) || autoChecked.has(h)).length;
 
   const quickCheckHtml = `
-    <div class="card" style="display:flex; flex-direction:column; gap:9px;">
+    <div class="card" style="display:flex; flex-direction:column; gap:8px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <strong style="font-size:var(--fs-sm); display:inline-flex; align-items:center; gap:6px;">
           ${getIcon('habit')}<span>${lang === 'en' ? "Today's Quick Check" : '오늘의 작은 체크'}</span>
         </strong>
-        <span style="font-size:var(--fs-xs); font-weight:800; color:var(--sage);">${checkedToday.length} / ${habits.length}</span>
+        <span style="font-size:var(--fs-xs); font-weight:800; color:var(--sage);">${totalCheckedCount} / ${habits.length}</span>
+      </div>
+      <div style="font-size:12px; color:var(--muted);">
+        ${lang === 'en' ? 'Gratitude & Study notes check off automatically.' : '감사·배움 기록을 남기면 자동으로 체크돼요.'}
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
         ${habits.map((h) => {
-          const on = checkedToday.includes(h);
-          return `<button type="button" class="habit-chip ${on ? 'active' : ''}" data-daily-check="${escapeHtml(h)}">${on ? '✓ ' : ''}${escapeHtml(h)}</button>`;
+          const isAuto = autoChecked.has(h);
+          const on = isAuto || manualChecked.includes(h);
+          return `
+            <button type="button" class="habit-chip ${on ? 'active' : ''}" data-daily-check="${escapeHtml(h)}" data-is-auto="${isAuto ? '1' : '0'}">
+              <span>${on ? '✓ ' : ''}${escapeHtml(h)}</span>
+              ${isAuto ? `<span class="habit-auto-tag">${lang === 'en' ? 'Auto' : '자동'}</span>` : ''}
+            </button>`;
         }).join('')}
       </div>
     </div>`;
@@ -165,6 +401,10 @@ function openGoalSheet() {
       onMount(root) {
         root.querySelectorAll('[data-daily-check]').forEach((b) =>
           b.addEventListener('click', () => {
+            if (b.dataset.isAuto === '1') {
+              showToast(lang === 'en' ? 'Checked automatically from today’s note.' : '오늘 남긴 기록으로 자동 체크된 항목이에요.');
+              return;
+            }
             toggleDailyCheck(b.dataset.dailyCheck);
             openGoalSheet();
           })
@@ -186,41 +426,6 @@ function openGoalSheet() {
       },
     }
   );
-}
-
-function renderSearchDeskCard(item, lang) {
-  const rt = getRoomText(item.roomId, lang);
-  const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
-  const pids = (item.photoIds || []).slice(0, 4);
-
-  const photosHtml = pids.length
-    ? `<div class="photo-grid cnt-${pids.length}">
-         ${pids.map((pid) => `<button type="button" class="note-photo-btn" data-lightbox="${escapeHtml(pid)}"><img data-media-id="${escapeHtml(pid)}" alt="책상 사진" class="note-photo" loading="lazy" /></button>`).join('')}
-       </div>`
-    : '';
-
-  const bodyHtml = item.entryType === 'todo'
-    ? `<div class="todo-row">
-         <button type="button" class="todo-check-btn" data-desk-todo="${escapeHtml(item.id)}" aria-label="할 일 완료">
-           <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
-         </button>
-         <div class="note-body tappable todo-text ${item.isDone ? 'done' : ''}" data-desk-edit="${escapeHtml(item.id)}">${escapeHtml(item.content)}</div>
-       </div>`
-    : `<div class="note-body tappable ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''}" data-desk-edit="${escapeHtml(item.id)}">${item.entryType === 'quote' ? `"${escapeHtml(item.content.replace(/^["“”'‘’]|["“”'‘’]$/g, ''))}"` : escapeHtml(item.content)}</div>`;
-
-  return `
-    <article class="card note-card ${cls}">
-      <div class="note-top">
-        <div class="pill-group">
-          <span class="desk-badge-pill">${lang === 'en' ? 'Desk' : '책상'}</span>
-          <span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(rt.full)}</span>
-          ${renderTypePill(item, lang, { isDesk: true })}
-        </div>
-        <span class="note-date">${formatDate(item.createdAt, lang)}</span>
-      </div>
-      ${photosHtml}
-      ${bodyHtml}
-    </article>`;
 }
 
 function openSearchSheet(initialQuery = '') {
@@ -250,7 +455,7 @@ function openSearchSheet(initialQuery = '') {
       : combined.slice(0, 14);
 
     return filtered.length
-      ? filtered.map(({ item, isDesk }) => (isDesk ? renderSearchDeskCard(item, lang) : renderNoteCard(item, lang))).join('')
+      ? filtered.map(({ item, isDesk }) => renderNoteCard(item, lang, { isDesk })).join('')
       : `<div class="empty-card">${escapeHtml(t('searchEmpty', lang)).replace(/\n/g, '<br/>')}</div>`;
   };
 
@@ -267,23 +472,6 @@ function openSearchSheet(initialQuery = '') {
       onMount(root) {
         const input = root.querySelector('#search-modal-input');
         const box = root.querySelector('#search-results-box');
-
-        const bindSearchDeskActions = () => {
-          box?.querySelectorAll('[data-desk-todo]').forEach((b) =>
-            b.addEventListener('click', () => {
-              store.toggleDeskTodo(b.dataset.deskTodo);
-              rerender();
-            })
-          );
-          box?.querySelectorAll('[data-desk-edit]').forEach((b) =>
-            b.addEventListener('click', () => {
-              if (window.getSelection && window.getSelection().toString()) return;
-              const target = store.getState().deskNotes.find((n) => n.id === b.dataset.deskEdit);
-              if (target) openEditNoteModal(target, () => openSearchSheet(lastQuery), { isDesk: true });
-            })
-          );
-        };
-
         const rerender = () => {
           if (!box || !box.isConnected) {
             openSearchSheet(lastQuery);
@@ -292,12 +480,9 @@ function openSearchSheet(initialQuery = '') {
           lastQuery = input?.value || '';
           box.innerHTML = buildList(lastQuery);
           bindNoteCardActions(box, rerender, lang);
-          bindSearchDeskActions();
         };
-
         if (!initialQuery) input?.focus();
         bindNoteCardActions(box, rerender, lang);
-        bindSearchDeskActions();
         input?.addEventListener('input', rerender);
       },
     }
@@ -402,17 +587,14 @@ function renderDeskSummaryInline(deskNotes, lang) {
 function renderDeskCard(item, lang) {
   const rt = getRoomText(item.roomId, lang);
   const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
-  const pids = (item.photoIds || []).slice(0, 4);
-  const longItem = isLongText(item.content);
+  const pids = item.photoIds || [];
+  const hasRealText = Boolean(item.content && item.content.trim() && item.content !== '사진 기록' && item.content !== 'Photo note');
+  const longItem = hasRealText && isLongText(item.content);
   const isExpanded = expandedDeskIds.has(item.id);
   const keywords = longItem ? extractKeywords(item.content, 4) : [];
   const pickerOpen = openDeskRoomPickerId === item.id;
 
-  const photosHtml = pids.length
-    ? `<div class="photo-grid cnt-${pids.length}">
-         ${pids.map((pid) => `<button type="button" class="note-photo-btn" data-desk-lightbox="${escapeHtml(pid)}"><img data-media-id="${escapeHtml(pid)}" alt="책상 사진" class="note-photo" loading="lazy" /></button>`).join('')}
-       </div>`
-    : '';
+  const photosHtml = renderPhotoGrid(pids);
 
   let bodyHtml = '';
   if (item.entryType === 'todo') {
@@ -423,7 +605,7 @@ function renderDeskCard(item, lang) {
         </button>
         <div class="note-body tappable todo-text ${item.isDone ? 'done' : ''} ${longItem && !isExpanded ? 'desk-clamp' : ''}" data-desk-edit="${escapeHtml(item.id)}">${escapeHtml(item.content)}</div>
       </div>`;
-  } else {
+  } else if (hasRealText || !pids.length) {
     const formatted = item.entryType === 'quote'
       ? `"${escapeHtml(item.content.replace(/^["“”'‘’]|["“”'‘’]$/g, ''))}"`
       : escapeHtml(item.content);
@@ -459,7 +641,10 @@ function renderDeskCard(item, lang) {
           </button>
           ${renderTypePill(item, lang, { isDesk: true })}
         </div>
-        <span class="note-date">${formatDate(item.createdAt, lang)}</span>
+        <div class="note-top-right">
+          <span class="note-date">${formatDate(item.createdAt, lang)}</span>
+          <button type="button" class="card-edit-ico" data-desk-edit="${escapeHtml(item.id)}" aria-label="편집">${getIcon('edit')}</button>
+        </div>
       </div>
       ${pickerHtml}
       ${photosHtml}
@@ -471,9 +656,15 @@ function renderDeskCard(item, lang) {
 export function renderMemoTab(container, { openSettings }) {
   const state = store.getState();
   const { lang, learnedMap, deskNotes } = state;
-  const todayRoomNotes = getTodayNotes(state.notes);
-  const schedCount = state.notes.filter((n) => n.entryType === 'schedule' && !n.isDone).length;
-  const todoCount = state.notes.filter((n) => n.entryType === 'todo' && !n.isDone).length;
+  const todayIso = getTodayIso();
+  if (!draft.recordDateIso) draft.recordDateIso = todayIso;
+
+  const isPastDraft = draft.recordDateIso < todayIso;
+  const todayRoomNotes = getTodayRoomNotes(state.notes);
+  const upcoming = getAllUpcomingSchedules(state.notes, deskNotes);
+  const nextSched = upcoming[0] || null;
+  const nextDday = nextSched ? getDdayInfo(nextSched.iso) : null;
+  const nextUrgent = nextDday && nextDday.diffDays !== null && nextDday.diffDays <= 3;
 
   const todayLabel = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', {
     month: 'long', day: 'numeric', weekday: 'long',
@@ -484,6 +675,12 @@ export function renderMemoTab(container, { openSettings }) {
     : '지금 떠오른 한 줄을 가볍게 남겨요.\n밤에 각 방으로 정리해 드려요.';
 
   const deskLabel = lang === 'en' ? "Today's Desk" : '오늘의 책상';
+  const dateBtnLabel = draft.recordDateIso === todayIso
+    ? (lang === 'en' ? 'Today' : '오늘')
+    : formatShortKoDate(draft.recordDateIso, lang);
+  const saveBtnLabel = isPastDraft
+    ? (lang === 'en' ? 'Save to Room' : `${formatShortKoDate(draft.recordDateIso, lang)} 저장`)
+    : t('save', lang);
 
   const rerenderKeepScroll = () => {
     const prev = container.scrollTop;
@@ -509,18 +706,36 @@ export function renderMemoTab(container, { openSettings }) {
 
     <div class="page-pad">
       <div class="greeting-line">
-        <span class="greeting-date">${escapeHtml(todayLabel)}</span>
+        <button type="button" class="greeting-date-btn" id="btn-open-cal-date">
+          ${getIcon('schedule')}
+          <span>${escapeHtml(todayLabel)}</span>
+        </button>
         <span class="greeting-mood">${escapeHtml(t(getMoodKey(), lang))}</span>
       </div>
 
-      ${schedCount || todoCount ? `
+      ${nextSched ? `
         <button type="button" class="status-strip" id="btn-open-upcoming">
-          <span class="strip-main">${getIcon('schedule')}<span>${escapeHtml(t('upcomingBar', lang, { s: schedCount, t: todoCount }))}</span></span>
+          <span class="strip-main">
+            <span class="dday-pill ${nextUrgent ? 'urgent' : ''}">${escapeHtml(nextDday.label)}</span>
+            <span class="strip-text-ellipsis">${escapeHtml(nextSched.item.content)}</span>
+            ${upcoming.length > 1 ? `<span class="strip-extra">${lang === 'en' ? `+${upcoming.length - 1}` : `외 ${upcoming.length - 1}건`}</span>` : ''}
+          </span>
           <span style="font-size:18px; color:var(--muted);">›</span>
         </button>` : ''}
 
       <section class="canvas-card">
         <textarea id="lobby-textarea" class="memo-textarea" placeholder="${escapeHtml(placeholderText)}">${escapeHtml(draft.text)}</textarea>
+
+        ${draft.suggestedPhotoDateIso && draft.suggestedPhotoDateIso !== draft.recordDateIso ? `
+          <div class="photo-date-hint">
+            <span>${lang === 'en'
+              ? `Photo taken on ${formatShortKoDate(draft.suggestedPhotoDateIso, lang)}. Use this date?`
+              : `사진 촬영일(${formatShortKoDate(draft.suggestedPhotoDateIso, lang)})로 기록할까요?`}</span>
+            <span class="photo-date-hint-actions">
+              <button type="button" class="hint-apply-btn" id="btn-apply-photo-date">${lang === 'en' ? 'Apply' : '적용'}</button>
+              <button type="button" class="hint-dismiss-btn" id="btn-dismiss-photo-date" aria-label="닫기">✕</button>
+            </span>
+          </div>` : ''}
 
         ${draft.photoIds.length ? `
           <div class="attach-preview">
@@ -533,11 +748,18 @@ export function renderMemoTab(container, { openSettings }) {
 
         <div class="action-row">
           <div class="left-tools">
+            <label class="soft-tool-btn ${isPastDraft ? 'active' : ''}" for="lobby-date-input">
+              ${getIcon('schedule')}
+              <span>${escapeHtml(dateBtnLabel)}</span>
+              <input type="date" id="lobby-date-input" class="date-input-hidden" value="${escapeHtml(draft.recordDateIso)}" />
+            </label>
             <input type="file" id="lobby-photo-input" accept="image/*" multiple hidden />
-            <button type="button" class="soft-tool-btn" id="btn-lobby-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))}</span></button>
-            <button type="button" class="soft-tool-btn" id="btn-open-inbox">${getIcon('inbox')}<span>${escapeHtml(t('toolInbox', lang))}</span>${state.inboxCandidates.length ? '<span class="dot-badge"></span>' : ''}</button>
+            <button type="button" class="soft-tool-btn" id="btn-lobby-photo">
+              ${getIcon('photo')}
+              <span>${escapeHtml(t('toolPhoto', lang))}${draft.photoIds.length ? ` (${draft.photoIds.length})` : ''}</span>
+            </button>
           </div>
-          <button type="button" class="save-btn" id="btn-lobby-save">${escapeHtml(t('save', lang))}</button>
+          <button type="button" class="save-btn" id="btn-lobby-save">${escapeHtml(saveBtnLabel)}</button>
         </div>
       </section>
 
@@ -571,6 +793,7 @@ export function renderMemoTab(container, { openSettings }) {
   `;
 
   hydrateMediaIn(container);
+  bindLightboxIn(container);
 
   const textarea = container.querySelector('#lobby-textarea');
   const fabBtn = container.querySelector('#btn-fab-top');
@@ -595,8 +818,8 @@ export function renderMemoTab(container, { openSettings }) {
   container.querySelector('#btn-open-goal')?.addEventListener('click', openGoalSheet);
   container.querySelector('#btn-open-search')?.addEventListener('click', () => openSearchSheet());
   container.querySelector('#btn-open-settings')?.addEventListener('click', openSettings);
-  container.querySelector('#btn-open-inbox')?.addEventListener('click', openPhotoCuratorModal);
-  container.querySelector('#btn-open-upcoming')?.addEventListener('click', openTodaySheet);
+  container.querySelector('#btn-open-cal-date')?.addEventListener('click', () => openCalendarModal(todayIso));
+  container.querySelector('#btn-open-upcoming')?.addEventListener('click', () => openCalendarModal(nextSched ? nextSched.iso : todayIso));
   container.querySelector('#btn-open-today')?.addEventListener('click', openTodaySheet);
   container.querySelector('#btn-open-wrap-modal')?.addEventListener('click', () => {
     textarea?.blur();
@@ -608,17 +831,45 @@ export function renderMemoTab(container, { openSettings }) {
     draftStorage.save(draft.text);
   });
 
+  container.querySelector('#lobby-date-input')?.addEventListener('change', (e) => {
+    draft.recordDateIso = e.target.value || todayIso;
+    draft.suggestedPhotoDateIso = '';
+    rerenderKeepScroll();
+  });
+
+  container.querySelector('#btn-apply-photo-date')?.addEventListener('click', () => {
+    if (draft.suggestedPhotoDateIso) {
+      draft.recordDateIso = draft.suggestedPhotoDateIso;
+      draft.suggestedPhotoDateIso = '';
+      rerenderKeepScroll();
+    }
+  });
+  container.querySelector('#btn-dismiss-photo-date')?.addEventListener('click', () => {
+    draft.suggestedPhotoDateIso = '';
+    rerenderKeepScroll();
+  });
+
   const photoInput = container.querySelector('#lobby-photo-input');
   container.querySelector('#btn-lobby-photo')?.addEventListener('click', () => photoInput?.click());
   photoInput?.addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
     e.target.value = '';
     if (!files.length) return;
-    const remain = Math.max(0, 4 - draft.photoIds.length);
+    const remain = Math.max(0, MAX_PHOTOS - draft.photoIds.length);
     if (!remain) {
-      showToast(lang === 'en' ? 'Up to 4 photos per note.' : '사진은 한 번에 4장까지 담을 수 있어요.');
+      showToast(lang === 'en' ? `Up to ${MAX_PHOTOS} photos per note.` : `사진은 한 번에 ${MAX_PHOTOS}장까지 담을 수 있어요.`);
       return;
     }
+
+    // 첫 번째 사진의 촬영/수정일이 오늘보다 이전이면 날짜 변경 제안
+    const firstFile = files[0];
+    if (firstFile && firstFile.lastModified && draft.recordDateIso === todayIso) {
+      const fileIso = toIsoDate(firstFile.lastModified);
+      if (fileIso && fileIso < todayIso) {
+        draft.suggestedPhotoDateIso = fileIso;
+      }
+    }
+
     showToast(lang === 'en' ? 'Compressing photos...' : '사진을 가볍게 담는 중...', { iconKey: 'photo' });
     for (const file of files.slice(0, remain)) {
       try {
@@ -647,9 +898,11 @@ export function renderMemoTab(container, { openSettings }) {
       return;
     }
 
+    const recordIso = draft.recordDateIso || todayIso;
+    const targetTs = recordIso === todayIso ? Date.now() : parseIsoToTimestamp(recordIso, Date.now());
     const parsedItems = trimmed
-      ? parseSmartInput(trimmed, learnedMap, true)
-      : [{ content: lang === 'en' ? 'Photo note' : '사진 기록', roomId: 'daily', entryType: 'note', scheduledText: '', isDone: false }];
+      ? parseSmartInput(trimmed, learnedMap, true, targetTs)
+      : [{ content: lang === 'en' ? 'Photo note' : '사진 기록', roomId: 'daily', entryType: 'note', scheduledText: '', scheduledDate: '', isDone: false }];
 
     const payloads = parsedItems.map((p, idx) => ({
       content: p.content,
@@ -659,16 +912,42 @@ export function renderMemoTab(container, { openSettings }) {
       habitLabel: '',
       entryType: p.entryType,
       scheduledText: p.scheduledText,
+      scheduledDate: p.scheduledDate || '',
       isDone: p.isDone,
     }));
 
     textarea?.blur();
     draft.text = '';
     draft.photoIds = [];
+    draft.recordDateIso = todayIso;
+    draft.suggestedPhotoDateIso = '';
     draftStorage.clear();
+
+    if (recordIso < todayIso) {
+      // 과거 날짜 기록은 오늘의 책상을 거치지 않고 해당 날짜의 방으로 바로 저장
+      payloads.forEach((pl) => {
+        const added = store.addNote(pl);
+        if (added && added.id) {
+          store.updateNote(added.id, { createdAt: targetTs, scheduledDate: pl.scheduledDate });
+        }
+      });
+      showToast(
+        lang === 'en'
+          ? `Saved to ${formatShortKoDate(recordIso, lang)} room.`
+          : `${formatShortKoDate(recordIso, lang)} 기록으로 방에 저장했어요.`,
+        { iconKey: 'lamp', duration: 2600 }
+      );
+      return;
+    }
 
     const created = store.addDeskNotesBatch(payloads);
     if (!created.length) return;
+    created.forEach((item, idx) => {
+      const sd = payloads[idx]?.scheduledDate;
+      if (item && item.id && sd) {
+        store.updateDeskNote(item.id, { scheduledDate: sd });
+      }
+    });
 
     showToast(
       created.length === 1 ? t('deskAddedOne', lang) : t('deskAddedMany', lang, { n: created.length }),
@@ -677,9 +956,6 @@ export function renderMemoTab(container, { openSettings }) {
   });
 
   const deskSlot = container.querySelector('#desk-section');
-  deskSlot?.querySelectorAll('[data-desk-lightbox]').forEach((b) =>
-    b.addEventListener('click', () => openLightbox(b.dataset.deskLightbox))
-  );
   deskSlot?.querySelectorAll('[data-desk-room-toggle]').forEach((b) =>
     b.addEventListener('click', () => {
       const id = b.dataset.deskRoomToggle;
