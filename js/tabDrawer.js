@@ -2,7 +2,7 @@ import {
   ROOMS, ROOM_FILTERS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, openModal, closeModal, showToast,
 } from './config.js?v=53';
-import { parseLine } from './classifier.js?v=54';
+import { parseLine } from './classifier.js?v=57';
 import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
 import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=55';
 
@@ -143,6 +143,13 @@ function renderHouseOverview(container, navigate) {
 
   const img = container.querySelector('#house-section-img');
   const frame = container.querySelector('#house-frame');
+  const syncHouseRatio = () => {
+    if (img && frame && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      frame.style.setProperty('--house-ar', String(img.naturalWidth / img.naturalHeight));
+    }
+  };
+  if (img?.complete) syncHouseRatio();
+  img?.addEventListener('load', syncHouseRatio);
   img?.addEventListener('error', () => { img.classList.add('is-broken'); frame?.classList.add('fallback-mode'); });
 
   container.querySelectorAll('[data-floor]').forEach((b) =>
