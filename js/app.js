@@ -1,12 +1,12 @@
 import {
-  ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
+  FONTS, FONT_SIZES, ICONS, getIcon,
   preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
   t, escapeHtml, openModal, showToast,
 } from './config.js?v=53';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderMemoTab } from './tabMemo.js?v=59';
-import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=58';
-import { renderObservatoryTab } from './tabShelf.js?v=58';
+import { renderMemoTab } from './tabMemo.js?v=60';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=60';
+import { renderObservatoryTab } from './tabShelf.js?v=60';
 
 let currentTab = 'memo';
 let navDepth = 0;
@@ -103,30 +103,6 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-function openRoomGuideModal() {
-  const { lang } = store.getState();
-  openModal(
-    `<div class="sheet">
-      <div class="sheet-head">
-        <h3>${ICONS.house}<span>${escapeHtml(t('guideModalTitle', lang))}</span></h3>
-        <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
-      </div>
-      <div class="sheet-body">
-        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.7;">${escapeHtml(t('guideIntro', lang))}</p>
-        ${ROOMS.map((r) => {
-          const rt = getRoomText(r.id, lang);
-          return `
-            <div class="card" style="padding:13px;">
-              <span class="room-pill" style="background:${rt.bg}; color:${rt.color}; margin-bottom:5px;">${escapeHtml(rt.full)}</span>
-              <div style="font-size:var(--fs-sm); color:var(--ink-2); margin-top:4px;">${escapeHtml(rt.guide)}</div>
-            </div>`;
-        }).join('')}
-      </div>
-    </div>`,
-    { skipHistory: true }
-  );
-}
-
 async function openSettingsModal() {
   const { fontKey, fontSize, lang, notes, deskNotes } = store.getState();
   const samplePx = { normal: '15px', large: '18px', xlarge: '21px' };
@@ -185,22 +161,25 @@ async function openSettingsModal() {
         </div>
 
         <div class="card">
-          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:6px;">${escapeHtml(t('backupSection', lang))}</strong>
-          <button type="button" class="menu-row" id="btn-room-guide"><span class="menu-left">${getIcon('book')}<span>${escapeHtml(t('roomGuideMenu', lang))}</span></span><span>›</span></button>
-          <div class="divider"></div>
-          <button type="button" class="menu-row" id="btn-export-text"><span class="menu-left">${getIcon('download')}<span>${escapeHtml(t('exportText', lang))}</span></span><span>›</span></button>
-          <div class="divider"></div>
-          <button type="button" class="menu-row" id="btn-export-full"><span class="menu-left">${getIcon('photo')}<span>${escapeHtml(t('exportFull', lang))}</span></span><span>›</span></button>
+          <strong style="font-size:var(--fs-sm); display:block; margin-bottom:6px;">${lang === 'en' ? 'Backup & Data' : '백업 · 데이터 관리'}</strong>
+          <button type="button" class="menu-row" id="btn-export-full">
+            <span class="menu-left">${getIcon('download')}<span>${lang === 'en' ? 'Save Full Backup (Notes + Photos)' : '백업 저장 (글 + 사진)'}</span></span>
+            <span>›</span>
+          </button>
           <div class="divider"></div>
           <input type="file" id="import-json-input" accept=".json,application/json" hidden />
-          <button type="button" class="menu-row" id="btn-import-json"><span class="menu-left">${getIcon('upload')}<span>${escapeHtml(t('importJson', lang))}</span></span><span>›</span></button>
+          <button type="button" class="menu-row" id="btn-import-json">
+            <span class="menu-left">${getIcon('upload')}<span>${lang === 'en' ? 'Restore Backup' : '백업 불러오기'}</span></span>
+            <span>›</span>
+          </button>
           <div class="divider"></div>
-          <button type="button" class="menu-row" id="btn-clear-learned"><span class="menu-left">${getIcon('spark')}<span>${escapeHtml(t('clearLearned', lang))}</span></span><span>›</span></button>
-          <div class="divider"></div>
-          <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')}<span>${escapeHtml(t('resetAll', lang))}</span></span><span>›</span></button>
+          <button type="button" class="menu-row danger" id="btn-reset-all">
+            <span class="menu-left">${getIcon('trash')}<span>${lang === 'en' ? 'Reset All Data' : '모든 기록 및 사진 초기화'}</span></span>
+            <span>›</span>
+          </button>
         </div>
 
-        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:4px;">층층노트 · Layer-Day v5.9</div>
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:4px;">층층노트 · Layer-Day v6.0</div>
       </div>
     </div>`,
     {
@@ -208,28 +187,18 @@ async function openSettingsModal() {
         root.querySelectorAll('[data-set-lang]').forEach((b) => b.addEventListener('click', () => { store.setLang(b.dataset.setLang); openSettingsModal(); }));
         root.querySelectorAll('[data-set-size]').forEach((b) => b.addEventListener('click', () => { store.setFontSize(b.dataset.setSize); openSettingsModal(); }));
         root.querySelectorAll('[data-set-font]').forEach((b) => b.addEventListener('click', () => { store.setFont(b.dataset.setFont); openSettingsModal(); }));
-        root.querySelector('#btn-room-guide')?.addEventListener('click', openRoomGuideModal);
 
-        const downloadJson = (jsonText, suffix) => {
-          const blob = new Blob([jsonText], { type: 'application/json' });
+        root.querySelector('#btn-export-full')?.addEventListener('click', async () => {
+          showToast(lang === 'en' ? 'Packing notes & photos...' : '글과 사진을 함께 묶는 중...', { iconKey: 'photo' });
+          const fullJson = await store.exportFullJson();
+          const blob = new Blob([fullJson], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `layer-day-${suffix}-${new Date().toISOString().slice(0, 10)}.json`;
+          a.download = `layer-day-backup-${new Date().toISOString().slice(0, 10)}.json`;
           a.click();
           URL.revokeObjectURL(url);
-        };
-
-        root.querySelector('#btn-export-text')?.addEventListener('click', () => {
-          downloadJson(store.exportTextJson(), 'text');
-          showToast(lang === 'en' ? 'Text backup saved.' : '글 백업 파일을 내려받았어요.');
-        });
-
-        root.querySelector('#btn-export-full')?.addEventListener('click', async () => {
-          showToast(lang === 'en' ? 'Packing photos...' : '사진을 함께 묶는 중...', { iconKey: 'photo' });
-          const fullJson = await store.exportFullJson();
-          downloadJson(fullJson, 'full');
-          showToast(lang === 'en' ? 'Full backup saved.' : '사진까지 담은 백업 파일을 내려받았어요.');
+          showToast(lang === 'en' ? 'Backup saved.' : '백업 파일을 내려받았어요.', { iconKey: 'lamp' });
         });
 
         const importInput = root.querySelector('#import-json-input');
@@ -244,11 +213,6 @@ async function openSettingsModal() {
           } catch {
             showToast(lang === 'en' ? 'Invalid backup file.' : '올바른 층층노트 백업 파일이 아니에요.');
           }
-        });
-
-        root.querySelector('#btn-clear-learned')?.addEventListener('click', () => {
-          store.clearLearnedMap();
-          showToast(t('clearLearnedDone', lang), { iconKey: 'spark' });
         });
 
         root.querySelector('#btn-reset-all')?.addEventListener('click', async () => {
