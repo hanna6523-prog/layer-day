@@ -1,10 +1,10 @@
 import {
   ROOMS, ROOM_FILTERS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, openModal, closeModal, showToast,
-} from './config.js?v=51';
+} from './config.js?v=52';
 import { parseLine } from './classifier.js?v=51';
-import { store, mediaStore, compressImageToBlob } from './storage.js?v=51';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=51';
+import { store, mediaStore, compressImageToBlob } from './storage.js?v=52';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=52';
 
 let activeRoomId = null;
 let activeFilter = 'all';
@@ -130,7 +130,7 @@ function renderHouseOverview(container, navigate) {
           return `
             <button type="button" class="floor-zone" data-floor="${z.id}" style="top:${z.top}; height:${z.height};">
               <span class="floor-badge ${stat?.litToday ? 'lit' : ''}">
-                ${stat?.litToday ? `<span style="color:#D89828;">${getIcon('lamp')}</span>` : ''}
+                ${stat?.litToday ? `<span>${getIcon('lamp')}</span>` : ''}
                 <span>${escapeHtml(label)}</span>
                 ${stat ? `<span class="floor-count">${stat.total}</span>` : ''}
               </span>
