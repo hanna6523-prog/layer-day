@@ -4,7 +4,7 @@ import {
 } from './config.js?v=53';
 import { parseLine, toIsoDate } from './classifier.js?v=60';
 import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
-import { MAX_PHOTOS, renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=60';
+import { MAX_PHOTOS, renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=61';
 
 let activeRoomId = null;
 let activeFilter = 'all';
@@ -110,13 +110,12 @@ function openRoomWriteModal(roomId, presetText = '') {
 }
 
 function renderHouseOverview(container, navigate) {
-  const { notes, deskNotes, lang } = store.getState();
+  const { notes, lang } = store.getState();
   const todayIso = toIsoDate(Date.now());
-  const combined = [...notes, ...deskNotes];
 
   const stats = {};
   ROOMS.forEach((r) => {
-    const list = combined.filter((n) => n.roomId === r.id);
+    const list = notes.filter((n) => n.roomId === r.id);
     stats[r.id] = {
       total: list.length,
       litToday: list.some((n) => toIsoDate(n.createdAt) === todayIso),
@@ -174,22 +173,18 @@ function matchRoomFilter(note, filterKey) {
 }
 
 function renderRoomDetail(container, navigate) {
-  const { notes, deskNotes, lang } = store.getState();
+  const { notes, lang } = store.getState();
   const rt = getRoomText(activeRoomId, lang);
   const filters = ROOM_FILTERS[rt.id] || [{ key: 'all', icon: '', ko: '전체', en: 'All' }];
 
-  const allEntries = [
-    ...deskNotes.filter((n) => n.roomId === rt.id).map((item) => ({ item, isDesk: true })),
-    ...notes.filter((n) => n.roomId === rt.id).map((item) => ({ item, isDesk: false })),
-  ].sort((a, b) => b.item.createdAt - a.item.createdAt);
-
-  const filtered = allEntries.filter(({ item }) => matchRoomFilter(item, activeFilter));
-  const pinnedEntries = filtered.filter(({ item, isDesk }) => !isDesk && item.isPinned);
-  const regularEntries = filtered.filter(({ item, isDesk }) => isDesk || !item.isPinned);
+  const allInRoom = notes.filter((n) => n.roomId === rt.id).sort((a, b) => b.createdAt - a.createdAt);
+  const filtered = allInRoom.filter((n) => matchRoomFilter(n, activeFilter));
+  const pinnedNotes = filtered.filter((n) => n.isPinned);
+  const regularNotes = filtered.filter((n) => !n.isPinned);
   const mascotPos = MASCOT_POS[rt.id] || MASCOT_POS.daily;
 
   let listContent = '';
-  if (!allEntries.length) {
+  if (!allInRoom.length) {
     listContent = `
       <div class="room-guide-card">
         <div class="mascot-spot" style="background-position:${mascotPos};" aria-hidden="true"></div>
@@ -203,12 +198,12 @@ function renderRoomDetail(container, navigate) {
     listContent = `<div class="empty-card">${escapeHtml(t('roomFilterEmpty', lang))}</div>`;
   } else {
     listContent = `
-      ${pinnedEntries.length ? `
+      ${pinnedNotes.length ? `
         <section class="pinned-section">
           <div class="pinned-label">${getIcon('pin')}<span>${escapeHtml(t('pinnedZoneLabel', lang))}</span></div>
-          ${pinnedEntries.map(({ item }) => renderNoteCard(item, lang, { showRoomPill: false })).join('')}
+          ${pinnedNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}
         </section>` : ''}
-      ${regularEntries.map(({ item, isDesk }) => renderNoteCard(item, lang, { showRoomPill: false, isDesk })).join('')}`;
+      ${regularNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}`;
   }
 
   container.innerHTML = `
@@ -229,7 +224,7 @@ function renderRoomDetail(container, navigate) {
         </div>
       </section>
 
-      ${allEntries.length ? `
+      ${allInRoom.length ? `
         <div class="filter-bar">
           <span class="filter-count">${escapeHtml(t('roomCount', lang, { n: filtered.length }))}</span>
           <div class="filter-chips">
