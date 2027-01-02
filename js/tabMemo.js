@@ -1,10 +1,10 @@
 import {
   ROOMS, ASSETS, ENTRY_TYPES, DEFAULT_HABITS, ICONS, renderMascot, getIcon,
-  withRo, getRoomText, t, escapeHtml, formatDate, openModal, closeModal, showToast,
+  getRoomText, t, escapeHtml, formatDate, openModal, closeModal, showToast,
 } from './config.js?v=53';
 import {
   parseSmartInput, isLongText, extractKeywords, buildKeywordSummary,
-} from './classifier.js?v=53';
+} from './classifier.js?v=54';
 import { matchHangul } from './hangul.js?v=51';
 import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=53';
 import { openPhotoCuratorModal } from './photoCurator.js?v=53';
@@ -12,19 +12,43 @@ import {
   renderNoteCard, bindNoteCardActions, openEditNoteModal, openLightbox, hydrateMediaIn,
 } from './noteUi.js?v=53';
 
+const DAILY_CHECK_KEY = 'layer_day_daily_checks_v1';
+
 const draft = {
   text: draftStorage.load(),
-  roomId: 'daily',
-  manualPicked: false,
-  manualDrawerOpen: false,
-  allowMultiSplit: true,
   photoIds: [],
-  habitBarOpen: false,
-  selectedHabit: '',
 };
 
 const expandedDeskIds = new Set();
 let openDeskRoomPickerId = null;
+
+function getTodayDateKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function loadDailyChecks() {
+  try {
+    const raw = localStorage.getItem(DAILY_CHECK_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.date === getTodayDateKey() && Array.isArray(parsed.items)) {
+      return parsed.items;
+    }
+  } catch { /* ignore */ }
+  return [];
+}
+
+function toggleDailyCheck(label) {
+  const current = loadDailyChecks();
+  const next = current.includes(label)
+    ? current.filter((x) => x !== label)
+    : [...current, label];
+  try {
+    localStorage.setItem(DAILY_CHECK_KEY, JSON.stringify({ date: getTodayDateKey(), items: next }));
+  } catch { /* ignore */ }
+  return next;
+}
 
 function getTodayNotes(notes) {
   const start = new Date(); start.setHours(0, 0, 0, 0);
@@ -66,6 +90,24 @@ function openGoalSheet() {
   const { goals, notes, lang } = store.getState();
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const habits = DEFAULT_HABITS[lang] || DEFAULT_HABITS.ko;
+  const checkedToday = loadDailyChecks();
+
+  const quickCheckHtml = `
+    <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:var(--fs-sm); display:inline-flex; align-items:center; gap:6px;">
+          ${getIcon('habit')} ${lang === 'en' ? "Today's Quick Check" : '오늘의 작은 체크'}
+        </strong>
+        <span style="font-size:var(--fs-xs); font-weight:800; color:var(--sage);">${checkedToday.length} / ${habits.length}</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:7px;">
+        ${habits.map((h) => {
+          const on = checkedToday.includes(h);
+          return `<button type="button" class="habit-chip ${on ? 'active' : ''}" data-daily-check="${escapeHtml(h)}">${on ? '✓ ' : ''}${escapeHtml(h)}</button>`;
+        }).join('')}
+      </div>
+    </div>`;
 
   const goalsHtml = !goals.length
     ? `<div class="empty-card">${escapeHtml(t('goalEmpty', lang))}</div>`
@@ -93,6 +135,7 @@ function openGoalSheet() {
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
+        ${quickCheckHtml}
         ${goalsHtml}
         <div class="card" style="display:flex; flex-direction:column; gap:10px; background:#FAF5EE;">
           <strong style="font-size:var(--fs-sm);">${escapeHtml(t('goalAddTitle', lang))}</strong>
@@ -117,6 +160,12 @@ function openGoalSheet() {
     </div>`,
     {
       onMount(root) {
+        root.querySelectorAll('[data-daily-check]').forEach((b) =>
+          b.addEventListener('click', () => {
+            toggleDailyCheck(b.dataset.dailyCheck);
+            openGoalSheet();
+          })
+        );
         const targetInput = root.querySelector('#new-goal-target');
         root.querySelectorAll('[data-goal-preset]').forEach((b) =>
           b.addEventListener('click', () => { if (targetInput) targetInput.value = b.dataset.goalPreset; })
@@ -188,7 +237,7 @@ function openWrapUpModal() {
   const rowsHtml = deskNotes.map((item) => {
     const longItem = isLongText(item.content);
     const previewText = item.compactOnMove && longItem
-      ? buildKeywordSummary(item.content, lang)
+      ? buildKeywordSummary(item.content)
       : item.content;
     return `
       <div class="card note-card" style="padding:15px;">
@@ -254,80 +303,6 @@ function openWrapUpModal() {
   );
 }
 
-function buildDestStripHtml(text, learnedMap, lang) {
-  const parsed = parseSmartInput(text, learnedMap, draft.allowMultiSplit);
-  if (!parsed.length) return '';
-
-  const hasMultiLines = text.trim().split(/\r?\n/).filter((l) => l.trim()).length > 1;
-  let summaryHtml = '';
-  let altChipHtml = '';
-
-  if (parsed.length > 1) {
-    const badges = parsed.slice(0, 3).map((p) => {
-      const et = ENTRY_TYPES[p.entryType] || ENTRY_TYPES.note;
-      const rt = getRoomText(p.roomId, lang);
-      return `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)} ${escapeHtml(rt.short)}</span>`;
-    }).join('');
-    summaryHtml = `<span>${escapeHtml(t('destMany', lang, { n: parsed.length }))}</span> ${badges}`;
-  } else {
-    const single = parsed[0];
-    const effectiveRoom = draft.manualPicked ? draft.roomId : single.roomId;
-    const rt = getRoomText(effectiveRoom, lang);
-    const et = ENTRY_TYPES[single.entryType] || ENTRY_TYPES.note;
-
-    const lead = lang === 'en' && (draft.manualPicked || single.confidence === 'high')
-      ? `<span style="font-size:var(--fs-xs); color:var(--muted);">→</span>`
-      : '';
-
-    let tail = '';
-    if (lang === 'ko') {
-      tail = (draft.manualPicked || single.confidence === 'high')
-        ? `${withRo(rt.full)} ${t('destGo', lang)}`
-        : single.confidence === 'tie' ? t('destTie', lang) : t('destLow', lang);
-    } else {
-      tail = (draft.manualPicked || single.confidence === 'high')
-        ? ''
-        : single.confidence === 'tie' ? t('destTie', lang) : t('destLow', lang);
-    }
-
-    summaryHtml = `
-      ${lead}
-      <span class="type-pill" style="background:${rt.bg}; color:${rt.color};">${getIcon(et.iconKey)} ${escapeHtml(rt.full)}</span>
-      ${single.scheduledText ? `<span class="type-pill" style="background:#EBF2FA; color:#3F658B;">${getIcon('schedule')} ${escapeHtml(single.scheduledText)}</span>` : ''}
-      ${tail ? `<span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(tail)}</span>` : ''}`;
-
-    if (!draft.manualPicked && single.confidence === 'tie' && single.altRoomId && single.altRoomId !== effectiveRoom) {
-      const altRt = getRoomText(single.altRoomId, lang);
-      altChipHtml = `<button type="button" class="dest-alt-btn" data-alt-room="${altRt.id}">${escapeHtml(altRt.full)}?</button>`;
-    }
-  }
-
-  const drawerHtml = draft.manualDrawerOpen
-    ? `<div class="manual-room-drawer">
-         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-           <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(t('manualRoomHint', lang))}</span>
-           ${hasMultiLines ? `<button type="button" class="dest-change-btn" id="btn-toggle-split">${escapeHtml(draft.allowMultiSplit ? t('keepSingleBtn', lang) : t('autoSplitBtn', lang))}</button>` : ''}
-         </div>
-         <div class="room-row">
-           ${ROOMS.map((r) => {
-             const rt = getRoomText(r.id, lang);
-             const active = draft.roomId === r.id;
-             return `<button type="button" class="room-chip ${active ? 'active' : ''}" data-pick-room="${r.id}" style="${active ? `background:${r.bg}; border-color:${r.color}; color:${r.color};` : ''}">${escapeHtml(rt.short)}</button>`;
-           }).join('')}
-         </div>
-       </div>`
-    : '';
-
-  return `
-    <div class="dest-strip">
-      <div class="dest-left">${summaryHtml}${altChipHtml}</div>
-      <button type="button" class="dest-change-btn" id="btn-toggle-manual">
-        ${escapeHtml(draft.manualDrawerOpen ? t('doneChangeBtn', lang) : (draft.manualPicked ? t('changeRoomBtn', lang) : t('pickRoomBtn', lang)))}
-      </button>
-    </div>
-    ${drawerHtml}`;
-}
-
 function renderDeskCard(item, lang) {
   const rt = getRoomText(item.roomId, lang);
   const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
@@ -369,7 +344,7 @@ function renderDeskCard(item, lang) {
 
   const compactPreviewHtml = longItem && item.compactOnMove
     ? `<div class="compact-preview-box">
-         <strong>${escapeHtml(t('deskCompactPreview', lang))}:</strong> ${escapeHtml(buildKeywordSummary(item.content, lang))}
+         <strong>${escapeHtml(t('deskCompactPreview', lang))}:</strong> ${escapeHtml(buildKeywordSummary(item.content))}
        </div>`
     : '';
 
@@ -423,11 +398,16 @@ export function renderMemoTab(container, { openSettings }) {
   const todayRoomNotes = getTodayNotes(state.notes);
   const schedCount = state.notes.filter((n) => n.entryType === 'schedule' && !n.isDone).length;
   const todoCount = state.notes.filter((n) => n.entryType === 'todo' && !n.isDone).length;
-  const habits = DEFAULT_HABITS[lang] || DEFAULT_HABITS.ko;
 
   const todayLabel = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', {
     month: 'long', day: 'numeric', weekday: 'long',
   });
+
+  const rerenderKeepScroll = () => {
+    const prev = container.scrollTop;
+    renderMemoTab(container, { openSettings });
+    container.scrollTop = prev;
+  };
 
   container.innerHTML = `
     <header class="topbar">
@@ -460,14 +440,6 @@ export function renderMemoTab(container, { openSettings }) {
       <section class="canvas-card">
         <textarea id="lobby-textarea" class="memo-textarea" placeholder="${escapeHtml(t('lobbyPlaceholder', lang))}">${escapeHtml(draft.text)}</textarea>
 
-        <div id="dest-preview-slot">${buildDestStripHtml(draft.text, learnedMap, lang)}</div>
-
-        ${draft.selectedHabit ? `
-          <div class="active-habit-bar">
-            <span style="display:inline-flex; align-items:center; gap:6px;">${getIcon('habit')} ${escapeHtml(t('selectedHabit', lang))}: ${escapeHtml(draft.selectedHabit)}</span>
-            <button type="button" id="btn-clear-habit" style="padding:2px 8px;">✕</button>
-          </div>` : ''}
-
         ${draft.photoIds.length ? `
           <div class="attach-preview">
             ${draft.photoIds.map((pid, i) => `
@@ -477,16 +449,10 @@ export function renderMemoTab(container, { openSettings }) {
               </div>`).join('')}
           </div>` : ''}
 
-        ${draft.habitBarOpen ? `
-          <div class="habit-drawer">
-            ${habits.map((h) => `<button type="button" class="habit-chip ${draft.selectedHabit === h ? 'active' : ''}" data-habit="${escapeHtml(h)}">${escapeHtml(h)}</button>`).join('')}
-          </div>` : ''}
-
         <div class="action-row">
           <div class="left-tools">
             <input type="file" id="lobby-photo-input" accept="image/*" multiple hidden />
             <button type="button" class="soft-tool-btn" id="btn-lobby-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))}</span></button>
-            <button type="button" class="soft-tool-btn ${draft.habitBarOpen ? 'active' : ''}" id="btn-lobby-habit">${getIcon('habit')}<span>${escapeHtml(t('toolHabit', lang))}</span></button>
             <button type="button" class="soft-tool-btn" id="btn-open-inbox">${getIcon('inbox')}<span>${escapeHtml(t('toolInbox', lang))}</span>${state.inboxCandidates.length ? '<span class="dot-badge"></span>' : ''}</button>
           </div>
           <button type="button" class="save-btn" id="btn-lobby-save">${escapeHtml(t('save', lang))}</button>
@@ -520,7 +486,6 @@ export function renderMemoTab(container, { openSettings }) {
   hydrateMediaIn(container);
 
   const textarea = container.querySelector('#lobby-textarea');
-  const destSlot = container.querySelector('#dest-preview-slot');
 
   container.querySelector('#brand-avatar-img')?.addEventListener('error', (e) => { e.target.parentElement.style.display = 'none'; });
   container.querySelector('#btn-open-goal')?.addEventListener('click', openGoalSheet);
@@ -534,63 +499,10 @@ export function renderMemoTab(container, { openSettings }) {
     openWrapUpModal();
   });
 
-  function refreshDest() {
-    if (!destSlot) return;
-    const parsed = parseSmartInput(draft.text, learnedMap, draft.allowMultiSplit);
-    if (!draft.manualPicked && parsed.length) draft.roomId = parsed[0].roomId;
-    destSlot.innerHTML = buildDestStripHtml(draft.text, learnedMap, lang);
-
-    destSlot.querySelector('#btn-toggle-manual')?.addEventListener('click', () => {
-      draft.manualDrawerOpen = !draft.manualDrawerOpen;
-      refreshDest();
-    });
-    destSlot.querySelector('#btn-toggle-split')?.addEventListener('click', () => {
-      draft.allowMultiSplit = !draft.allowMultiSplit;
-      refreshDest();
-    });
-    destSlot.querySelectorAll('[data-alt-room]').forEach((b) =>
-      b.addEventListener('click', () => {
-        draft.roomId = b.dataset.altRoom;
-        draft.manualPicked = true;
-        refreshDest();
-      })
-    );
-    destSlot.querySelectorAll('[data-pick-room]').forEach((b) =>
-      b.addEventListener('click', () => {
-        draft.roomId = b.dataset.pickRoom;
-        draft.manualPicked = true;
-        draft.allowMultiSplit = false;
-        refreshDest();
-      })
-    );
-  }
-
-  refreshDest();
-
   textarea?.addEventListener('input', (e) => {
     draft.text = e.target.value;
     draftStorage.save(draft.text);
-    if (!draft.text.trim()) {
-      draft.manualPicked = false;
-      draft.allowMultiSplit = true;
-    }
-    refreshDest();
   });
-
-  container.querySelector('#btn-lobby-habit')?.addEventListener('click', () => {
-    draft.habitBarOpen = !draft.habitBarOpen;
-    renderMemoTab(container, { openSettings });
-  });
-  container.querySelector('#btn-clear-habit')?.addEventListener('click', () => {
-    draft.selectedHabit = '';
-    renderMemoTab(container, { openSettings });
-  });
-  container.querySelectorAll('[data-habit]').forEach((b) =>
-    b.addEventListener('click', () => {
-      draft.selectedHabit = draft.selectedHabit === b.dataset.habit ? '' : b.dataset.habit;
-      renderMemoTab(container, { openSettings });
-    })
-  );
 
   const photoInput = container.querySelector('#lobby-photo-input');
   container.querySelector('#btn-lobby-photo')?.addEventListener('click', () => photoInput?.click());
@@ -611,7 +523,7 @@ export function renderMemoTab(container, { openSettings }) {
         draft.photoIds.push(pid);
       } catch { /* skip */ }
     }
-    renderMemoTab(container, { openSettings });
+    rerenderKeepScroll();
   });
 
   container.querySelectorAll('[data-rm-photo]').forEach((b) =>
@@ -619,44 +531,36 @@ export function renderMemoTab(container, { openSettings }) {
       const idx = Number(b.dataset.rmPhoto);
       const [removed] = draft.photoIds.splice(idx, 1);
       if (removed) await mediaStore.removeIds([removed]);
-      renderMemoTab(container, { openSettings });
+      rerenderKeepScroll();
     })
   );
 
-  // 오늘의 책상에 올리기
   container.querySelector('#btn-lobby-save')?.addEventListener('click', () => {
     const trimmed = draft.text.trim();
-    if (!trimmed && !draft.photoIds.length && !draft.selectedHabit) {
+    if (!trimmed && !draft.photoIds.length) {
       showToast(t('emptyInput', lang));
       textarea?.focus();
       return;
     }
 
     const parsedItems = trimmed
-      ? parseSmartInput(trimmed, learnedMap, draft.allowMultiSplit)
-      : [{ content: draft.selectedHabit ? `${draft.selectedHabit}${lang === 'en' ? ' done' : ' 완료'}` : (lang === 'en' ? 'Photo note' : '사진 기록'), roomId: draft.roomId, entryType: 'note', scheduledText: '', isDone: false }];
+      ? parseSmartInput(trimmed, learnedMap, true)
+      : [{ content: lang === 'en' ? 'Photo note' : '사진 기록', roomId: 'daily', entryType: 'note', scheduledText: '', isDone: false }];
 
     const payloads = parsedItems.map((p, idx) => ({
       content: p.content,
-      roomId: parsedItems.length === 1 && draft.manualPicked ? draft.roomId : p.roomId,
+      roomId: p.roomId,
       photoIds: idx === 0 ? [...draft.photoIds] : [],
-      manualChanged: parsedItems.length === 1 && draft.manualPicked,
-      habitLabel: idx === 0 ? draft.selectedHabit : '',
+      manualChanged: false,
+      habitLabel: '',
       entryType: p.entryType,
       scheduledText: p.scheduledText,
       isDone: p.isDone,
     }));
 
     textarea?.blur();
-
     draft.text = '';
     draft.photoIds = [];
-    draft.selectedHabit = '';
-    draft.habitBarOpen = false;
-    draft.manualPicked = false;
-    draft.manualDrawerOpen = false;
-    draft.allowMultiSplit = true;
-    draft.roomId = 'daily';
     draftStorage.clear();
 
     const created = store.addDeskNotesBatch(payloads);
@@ -668,7 +572,6 @@ export function renderMemoTab(container, { openSettings }) {
     );
   });
 
-  // 오늘의 책상 카드 인터랙션
   const deskSlot = container.querySelector('#desk-section');
   deskSlot?.querySelectorAll('[data-desk-lightbox]').forEach((b) =>
     b.addEventListener('click', () => openLightbox(b.dataset.deskLightbox))
@@ -677,7 +580,7 @@ export function renderMemoTab(container, { openSettings }) {
     b.addEventListener('click', () => {
       const id = b.dataset.deskRoomToggle;
       openDeskRoomPickerId = openDeskRoomPickerId === id ? null : id;
-      renderMemoTab(container, { openSettings });
+      rerenderKeepScroll();
     })
   );
   deskSlot?.querySelectorAll('[data-desk-set-room]').forEach((b) =>
@@ -698,7 +601,7 @@ export function renderMemoTab(container, { openSettings }) {
       const id = b.dataset.deskExpand;
       if (expandedDeskIds.has(id)) expandedDeskIds.delete(id);
       else expandedDeskIds.add(id);
-      renderMemoTab(container, { openSettings });
+      rerenderKeepScroll();
     })
   );
   deskSlot?.querySelectorAll('[data-desk-compact]').forEach((b) =>
