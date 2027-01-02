@@ -678,4 +678,42 @@ export function renderMemoTab(container, { openSettings }) {
 
   const deskSlot = container.querySelector('#desk-section');
   deskSlot?.querySelectorAll('[data-desk-lightbox]').forEach((b) =>
-    b.addEventListener('click', () => openLightbox(
+    b.addEventListener('click', () => openLightbox(b.dataset.deskLightbox))
+  );
+  deskSlot?.querySelectorAll('[data-desk-room-toggle]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = b.dataset.deskRoomToggle;
+      openDeskRoomPickerId = openDeskRoomPickerId === id ? null : id;
+      rerenderKeepScroll();
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-set-room]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textarea?.blur();
+      openDeskRoomPickerId = null;
+      store.updateDeskNote(b.dataset.deskSetRoom, { roomId: b.dataset.room });
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-todo]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textarea?.blur();
+      store.toggleDeskTodo(b.dataset.deskTodo);
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-expand]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = b.dataset.deskExpand;
+      if (expandedDeskIds.has(id)) expandedDeskIds.delete(id);
+      else expandedDeskIds.add(id);
+      rerenderKeepScroll();
+    })
+  );
+  deskSlot?.querySelectorAll('[data-desk-edit]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (window.getSelection && window.getSelection().toString()) return;
+      textarea?.blur();
+      const target = store.getState().deskNotes.find((n) => n.id === b.dataset.deskEdit);
+      if (target) openEditNoteModal(target, null, { isDesk: true });
+    })
+  );
+}
