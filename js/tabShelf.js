@@ -1,24 +1,23 @@
 import {
-  ROOMS, ASSETS, ENTRY_TYPES, MASCOT_POS, getIcon,
+  ROOMS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, formatDate, openModal, showToast,
-} from './config.js';
-import { store, mediaStore } from './storage.js';
-import { renderNoteCard, bindNoteCardActions, openLightbox } from './noteUi.js';
-
-let subTab = 'timeline';
-let monthKey = 'all'; // 'all' | 'YYYY-MM'
-let essayScope = 'all';
-let essayMode = 'story';
+} from './config.js?v=51';
+import { store, mediaStore } from './storage.js?v=51';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=51';
 
 function getMonthKey(ts) {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+let subTab = 'timeline';
+let monthKey = getMonthKey(Date.now()); // 기본: 이번 달 (전체 버튼으로 1탭 전환)
+let essayScope = 'all';
+let essayMode = 'story';
+
 function getAvailableMonths(notes) {
   const set = new Set(notes.map((n) => getMonthKey(n.createdAt)));
-  const nowKey = getMonthKey(Date.now());
-  set.add(nowKey);
+  set.add(getMonthKey(Date.now()));
   return [...set].sort().reverse();
 }
 
@@ -36,11 +35,10 @@ function getTopRoom(notes) {
   return { room: sorted[0], count: counts[sorted[0].id] || 0, counts };
 }
 
-function ensurePeriod(str, lang) {
+function ensurePeriod(str) {
   const s = String(str || '').trim();
   if (!s) return '';
-  if (/[.!?~…"'”’]$/.test(s)) return s;
-  return lang === 'en' ? `${s}.` : `${s}.`;
+  return /[.!?~…"'”’]$/.test(s) ? s : `${s}.`;
 }
 
 function buildEssayText(scopedNotes, mode, lang) {
@@ -60,7 +58,7 @@ function buildEssayText(scopedNotes, mode, lang) {
   const paras = [];
 
   if (gratitudes.length) {
-    const lines = gratitudes.map((n) => ensurePeriod(n.content, lang)).join(' ');
+    const lines = gratitudes.map((n) => ensurePeriod(n.content)).join(' ');
     paras.push(lang === 'en' ? `What warmed this chapter most were the quiet moments of gratitude. ${lines}` : `이달의 공기를 가장 따뜻하게 데워준 것은 소소한 감사들이었다. ${lines}`);
   }
   if (quotes.length) {
@@ -68,7 +66,7 @@ function buildEssayText(scopedNotes, mode, lang) {
     paras.push(lang === 'en' ? `One voice lingered long after the day ended: "${q}" Ordinary hours felt brighter inside that conversation.` : `하루가 저문 뒤에도 오래 맴돌던 말이 있다. "${q}" 평범하게 흘러갈 뻔한 시간이 그 다정한 대화 덕분에 선명한 장면으로 남았다.`);
   }
   if (rest.length) {
-    const body = rest.map((n) => ensurePeriod(n.content, lang)).join(' ');
+    const body = rest.map((n) => ensurePeriod(n.content)).join(' ');
     paras.push(lang === 'en' ? `Between busy tasks and quiet pauses, these thoughts took root: ${body}` : `분주한 일과와 조용한 틈 사이로 이런 기록들이 자리 잡았다. ${body}`);
   }
   paras.push(lang === 'en' ? `Gathered across ${chrono.length} small notes, these ordinary layers quietly became the story of this month.` : `이렇게 ${chrono.length}개의 조각이 차곡차곡 포개져, 어느새 나만의 온도가 담긴 한 달의 이야기가 완성되었다.`);
@@ -143,12 +141,7 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
       </div>`,
       {
         onMount(root) {
-          const slot = root.querySelector('#book-page-slot');
-          slot?.querySelectorAll('img[data-media-id]').forEach(async (img) => {
-            const url = await mediaStore.getUrl(img.dataset.mediaId);
-            if (url && img.isConnected) img.src = url;
-          });
-
+          hydrateMediaIn(root.querySelector('#book-page-slot'));
           root.querySelector('#btn-book-prev')?.addEventListener('click', () => { if (page > 0) { page -= 1; renderBook(); } });
           root.querySelector('#btn-book-next')?.addEventListener('click', () => { if (page < 3) { page += 1; renderBook(); } });
           root.querySelector('#btn-book-copy')?.addEventListener('click', async () => {
@@ -179,7 +172,7 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
 export function renderObservatoryTab(container) {
   const { notes, lang } = store.getState();
   const months = getAvailableMonths(notes);
-  if (monthKey !== 'all' && !months.includes(monthKey)) monthKey = months[0] || 'all';
+  if (monthKey !== 'all' && !months.includes(monthKey)) monthKey = months[0];
 
   const monthNotes = monthKey === 'all' ? notes : notes.filter((n) => getMonthKey(n.createdAt) === monthKey);
   const photoNotes = monthNotes.filter((n) => (n.photoIds?.length || 0) > 0);
@@ -289,7 +282,10 @@ export function renderObservatoryTab(container) {
 
       <div class="month-nav">
         <button type="button" class="month-nav-btn" id="btn-prev-month" ${canPrevMonth ? '' : 'disabled'}>‹</button>
-        <button type="button" class="month-nav-label" id="btn-toggle-all-months">${escapeHtml(monthLabel)}</button>
+        <div class="month-nav-center">
+          <span class="month-nav-label">${escapeHtml(monthLabel)}</span>
+          <button type="button" class="month-all-pill ${monthKey === 'all' ? 'active' : ''}" id="btn-toggle-all-months">${escapeHtml(t('monthAllBtn', lang))}</button>
+        </div>
         <button type="button" class="month-nav-btn" id="btn-next-month" ${canNextMonth ? '' : 'disabled'}>›</button>
       </div>
 
@@ -323,8 +319,7 @@ export function renderObservatoryTab(container) {
   container.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => { essayScope = b.dataset.scope; renderObservatoryTab(container); }));
   container.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { essayMode = b.dataset.mode; renderObservatoryTab(container); }));
 
-  bindNoteCardActions(bodySlot, () => renderObservatoryTab(container), lang);
-  bodySlot?.querySelectorAll('.polaroid [data-lightbox]').forEach((b) => b.addEventListener('click', () => openLightbox(b.dataset.lightbox)));
+  bindNoteCardActions(bodySlot, null, lang);
 
   container.querySelector('#btn-open-sample-book')?.addEventListener('click', () => {
     openSampleBookModal(monthLabel, scopedNotes, scopedPhotos, topRoomInfo, lang);
