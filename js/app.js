@@ -4,9 +4,9 @@ import {
   t, escapeHtml, openModal, showToast,
 } from './config.js?v=53';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderMemoTab } from './tabMemo.js?v=54';
-import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=53';
-import { renderObservatoryTab } from './tabShelf.js?v=53';
+import { renderMemoTab } from './tabMemo.js?v=55';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=55';
+import { renderObservatoryTab } from './tabShelf.js?v=55';
 
 let currentTab = 'memo';
 let navDepth = 0;
@@ -108,7 +108,7 @@ function openRoomGuideModal() {
   openModal(
     `<div class="sheet">
       <div class="sheet-head">
-        <h3>${ICONS.house} ${escapeHtml(t('guideModalTitle', lang))}</h3>
+        <h3>${ICONS.house}<span>${escapeHtml(t('guideModalTitle', lang))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
@@ -136,7 +136,7 @@ async function openSettingsModal() {
   openModal(
     `<div class="sheet">
       <div class="sheet-head">
-        <h3>${ICONS.settings} ${escapeHtml(t('settingsTitle', lang))}</h3>
+        <h3>${ICONS.settings}<span>${escapeHtml(t('settingsTitle', lang))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
@@ -186,21 +186,21 @@ async function openSettingsModal() {
 
         <div class="card">
           <strong style="font-size:var(--fs-sm); display:block; margin-bottom:8px;">${escapeHtml(t('backupSection', lang))}</strong>
-          <button type="button" class="menu-row" id="btn-room-guide"><span class="menu-left">${getIcon('book')} ${escapeHtml(t('roomGuideMenu', lang))}</span><span>›</span></button>
+          <button type="button" class="menu-row" id="btn-room-guide"><span class="menu-left">${getIcon('book')}<span>${escapeHtml(t('roomGuideMenu', lang))}</span></span><span>›</span></button>
           <div class="divider"></div>
-          <button type="button" class="menu-row" id="btn-export-text"><span class="menu-left">${getIcon('download')} ${escapeHtml(t('exportText', lang))}</span><span>›</span></button>
+          <button type="button" class="menu-row" id="btn-export-text"><span class="menu-left">${getIcon('download')}<span>${escapeHtml(t('exportText', lang))}</span></span><span>›</span></button>
           <div class="divider"></div>
-          <button type="button" class="menu-row" id="btn-export-full"><span class="menu-left">${getIcon('photo')} ${escapeHtml(t('exportFull', lang))}</span><span>›</span></button>
+          <button type="button" class="menu-row" id="btn-export-full"><span class="menu-left">${getIcon('photo')}<span>${escapeHtml(t('exportFull', lang))}</span></span><span>›</span></button>
           <div class="divider"></div>
           <input type="file" id="import-json-input" accept=".json,application/json" hidden />
-          <button type="button" class="menu-row" id="btn-import-json"><span class="menu-left">${getIcon('upload')} ${escapeHtml(t('importJson', lang))}</span><span>›</span></button>
+          <button type="button" class="menu-row" id="btn-import-json"><span class="menu-left">${getIcon('upload')}<span>${escapeHtml(t('importJson', lang))}</span></span><span>›</span></button>
           <div class="divider"></div>
-          <button type="button" class="menu-row" id="btn-clear-learned"><span class="menu-left">${getIcon('spark')} ${escapeHtml(t('clearLearned', lang))}</span><span>›</span></button>
+          <button type="button" class="menu-row" id="btn-clear-learned"><span class="menu-left">${getIcon('spark')}<span>${escapeHtml(t('clearLearned', lang))}</span></span><span>›</span></button>
           <div class="divider"></div>
-          <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')} ${escapeHtml(t('resetAll', lang))}</span><span>›</span></button>
+          <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')}<span>${escapeHtml(t('resetAll', lang))}</span></span><span>›</span></button>
         </div>
 
-        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v5.4</div>
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v5.5</div>
       </div>
     </div>`,
     {
