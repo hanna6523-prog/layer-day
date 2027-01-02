@@ -14,7 +14,7 @@ import {
 
 const DAILY_CHECK_KEY = 'layer_day_daily_checks_v1';
 
-const GOAL_FLAG_ICON = `<svg class="svg-ico goal-ico" viewBox="0 0 24 24" fill="none" stroke="#6B4E3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V3"/><path d="M5.5 4.2c3.2-1.5 6.1 1.1 9.8-.2 1.7-.6 3.1-.2 3.7.3v8.4c-1 .9-2.8 1.3-4.6.6-3-1-5.8 1-8.9.3V4.2Z" fill="#E79A74"/><path d="M2.8 21c2-1.7 5.4-1.7 7.4 0" fill="#9EC2A8"/></svg>`;
+const GOAL_FLAG_ICON = `<svg class="svg-ico goal-ico" viewBox="0 0 24 24" fill="none" stroke="#6B4E3D" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V3"/><path d="M5.5 4.2c3.2-1.5 6.1 1.1 9.8-.2 1.7-.6 3.1-.2 3.7.3v8.4c-1 .9-2.8 1.3-4.6.6-3-1-5.8 1-8.9.3V4.2Z" fill="#E79A74"/><path d="M2.8 21c2-1.7 5.4-1.7 7.4 0" fill="#9EC2A8"/></svg>`;
 
 const draft = {
   text: draftStorage.load(),
@@ -80,7 +80,7 @@ function openTodaySheet() {
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body" id="today-sheet-body">
-        ${plans.length ? `<div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); display:flex; align-items:center; gap:7px;">${getIcon('schedule')}<span>${escapeHtml(t('upcomingSection', lang))}</span></div>${plans.map((n) => renderNoteCard(n, lang)).join('')}<div class="divider"></div>` : ''}
+        ${plans.length ? `<div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); display:flex; align-items:center; gap:6px;">${getIcon('schedule')}<span>${escapeHtml(t('upcomingSection', lang))}</span></div>${plans.map((n) => renderNoteCard(n, lang)).join('')}<div class="divider"></div>` : ''}
         ${!todayOnly.length && !plans.length ? `<div class="empty-card">${renderMascot('lobby')}${escapeHtml(t('todayEmpty', lang)).replace(/\n/g, '<br/>')}</div>` : todayOnly.map((n) => renderNoteCard(n, lang)).join('')}
       </div>
     </div>`,
@@ -97,14 +97,14 @@ function openGoalSheet() {
   const checkedToday = loadDailyChecks();
 
   const quickCheckHtml = `
-    <div class="card" style="display:flex; flex-direction:column; gap:11px;">
+    <div class="card" style="display:flex; flex-direction:column; gap:9px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong style="font-size:var(--fs-sm); display:inline-flex; align-items:center; gap:7px;">
+        <strong style="font-size:var(--fs-sm); display:inline-flex; align-items:center; gap:6px;">
           ${getIcon('habit')}<span>${lang === 'en' ? "Today's Quick Check" : '오늘의 작은 체크'}</span>
         </strong>
         <span style="font-size:var(--fs-xs); font-weight:800; color:var(--sage);">${checkedToday.length} / ${habits.length}</span>
       </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">
         ${habits.map((h) => {
           const on = checkedToday.includes(h);
           return `<button type="button" class="habit-chip ${on ? 'active' : ''}" data-daily-check="${escapeHtml(h)}">${on ? '✓ ' : ''}${escapeHtml(h)}</button>`;
@@ -121,12 +121,12 @@ function openGoalSheet() {
         const goalTitle = lang === 'en' && g.titleEn ? g.titleEn : g.title;
         return `
           <div class="card">
-            <div class="note-top" style="margin-bottom:8px;">
+            <div class="note-top" style="margin-bottom:6px;">
               <span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(t('goalLinked', lang, { room: rt.full }))}</span>
               <button type="button" class="close-btn" style="font-size:var(--fs-xs);" data-del-goal="${escapeHtml(g.id)}">${escapeHtml(t('delete', lang))}</button>
             </div>
             <strong style="font-size:var(--fs-body);">${escapeHtml(goalTitle)}</strong>
-            <div style="font-size:var(--fs-xs); color:var(--muted); margin-top:5px;">${escapeHtml(t('goalProgress', lang, { c: monthlyCount, m: g.targetPerMonth, p: pct }))}</div>
+            <div style="font-size:var(--fs-xs); color:var(--muted); margin-top:4px;">${escapeHtml(t('goalProgress', lang, { c: monthlyCount, m: g.targetPerMonth, p: pct }))}</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${rt.color};"></div></div>
           </div>`;
       }).join('');
@@ -140,14 +140,14 @@ function openGoalSheet() {
       <div class="sheet-body">
         ${quickCheckHtml}
         ${goalsHtml}
-        <div class="card" style="display:flex; flex-direction:column; gap:10px; background:#FAF5EE;">
+        <div class="card" style="display:flex; flex-direction:column; gap:9px; background:#FAF5EE;">
           <strong style="font-size:var(--fs-sm);">${escapeHtml(t('goalAddTitle', lang))}</strong>
           <input type="text" id="new-goal-title" class="text-input" placeholder="${escapeHtml(t('goalPlaceholder', lang))}" />
           <select id="new-goal-room" class="text-input">
             ${ROOMS.map((r) => `<option value="${r.id}">${escapeHtml(getRoomText(r.id, lang).full)}</option>`).join('')}
           </select>
           <div style="font-size:var(--fs-xs); font-weight:700; color:var(--muted);">${escapeHtml(t('goalFreqLabel', lang))}</div>
-          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="chip-btn" data-goal-preset="4">${escapeHtml(t('goalPreset1', lang))}</button>
             <button type="button" class="chip-btn" data-goal-preset="8">${escapeHtml(t('goalPreset2', lang))}</button>
             <button type="button" class="chip-btn" data-goal-preset="20">${escapeHtml(t('goalPreset3', lang))}</button>
@@ -157,7 +157,7 @@ function openGoalSheet() {
             <input type="number" id="new-goal-target" value="8" min="1" max="100" />
             <span>${escapeHtml(t('goalUnitSuffix', lang))}</span>
           </div>
-          <button type="button" class="primary-btn" id="btn-add-goal" style="height:50px;">${escapeHtml(t('goalAddBtn', lang))}</button>
+          <button type="button" class="primary-btn" id="btn-add-goal" style="height:46px;">${escapeHtml(t('goalAddBtn', lang))}</button>
         </div>
       </div>
     </div>`,
@@ -317,7 +317,7 @@ function openWrapUpModal() {
       ? buildKeywordSummary(item.content)
       : item.content;
     return `
-      <div class="card note-card" style="padding:16px;">
+      <div class="card note-card" style="padding:14px;">
         <div class="note-top">
           <span class="note-date">${formatDate(item.createdAt, lang)}</span>
           ${longItem ? `
@@ -343,7 +343,7 @@ function openWrapUpModal() {
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
-        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.68;">
+        <p style="margin:0; font-size:var(--fs-sm); color:var(--ink-2); line-height:1.62;">
           ${escapeHtml(t('wrapModalDesc', lang, { n: deskNotes.length }))}
         </p>
         ${rowsHtml}
@@ -386,7 +386,7 @@ function openWrapUpModal() {
   );
 }
 
-function renderDeskSummary(deskNotes, lang) {
+function renderDeskSummaryInline(deskNotes, lang) {
   if (!deskNotes.length) return '';
   const counts = {};
   deskNotes.forEach((n) => { counts[n.roomId] = (counts[n.roomId] || 0) + 1; });
@@ -396,7 +396,7 @@ function renderDeskSummary(deskNotes, lang) {
       const rt = getRoomText(r.id, lang);
       return `<span class="desk-summary-pill" style="background:${r.bg}; color:${r.color};">${escapeHtml(rt.short)} ${counts[r.id]}</span>`;
     });
-  return pills.length ? `<div class="desk-summary-row">${pills.join('')}</div>` : '';
+  return pills.length ? `<div class="desk-summary-inline">${pills.join('')}</div>` : '';
 }
 
 function renderDeskCard(item, lang) {
@@ -455,7 +455,7 @@ function renderDeskCard(item, lang) {
         <div class="pill-group">
           <button type="button" class="desk-room-btn" data-desk-room-toggle="${escapeHtml(item.id)}" style="background:${rt.bg}; color:${rt.color};">
             <span>${escapeHtml(rt.full)}</span>
-            <span style="font-size:11px; opacity:0.75;">▾</span>
+            <span style="font-size:10px; opacity:0.75;">▾</span>
           </button>
           ${renderTypePill(item, lang, { isDesk: true })}
         </div>
@@ -478,6 +478,12 @@ export function renderMemoTab(container, { openSettings }) {
   const todayLabel = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', {
     month: 'long', day: 'numeric', weekday: 'long',
   });
+
+  const placeholderText = lang === 'en'
+    ? 'Drop a quick line for today.\nAuto-sorted into rooms tonight.'
+    : '지금 떠오른 한 줄을 가볍게 남겨요.\n밤에 각 방으로 정리해 드려요.';
+
+  const deskLabel = lang === 'en' ? "Today's Desk" : '오늘의 책상';
 
   const rerenderKeepScroll = () => {
     const prev = container.scrollTop;
@@ -510,11 +516,11 @@ export function renderMemoTab(container, { openSettings }) {
       ${schedCount || todoCount ? `
         <button type="button" class="status-strip" id="btn-open-upcoming">
           <span class="strip-main">${getIcon('schedule')}<span>${escapeHtml(t('upcomingBar', lang, { s: schedCount, t: todoCount }))}</span></span>
-          <span style="font-size:20px; color:var(--muted);">›</span>
+          <span style="font-size:18px; color:var(--muted);">›</span>
         </button>` : ''}
 
       <section class="canvas-card">
-        <textarea id="lobby-textarea" class="memo-textarea" placeholder="${escapeHtml(t('lobbyPlaceholder', lang))}">${escapeHtml(draft.text)}</textarea>
+        <textarea id="lobby-textarea" class="memo-textarea" placeholder="${escapeHtml(placeholderText)}">${escapeHtml(draft.text)}</textarea>
 
         ${draft.photoIds.length ? `
           <div class="attach-preview">
@@ -537,10 +543,12 @@ export function renderMemoTab(container, { openSettings }) {
 
       <section class="desk-section" id="desk-section">
         <div class="desk-head">
-          <span class="desk-title">${getIcon('note')}<span>${escapeHtml(t('deskTitle', lang, { n: deskNotes.length }))}</span></span>
-          <span class="desk-sub">${escapeHtml(t('deskSub', lang))}</span>
+          <span class="desk-title">
+            <span>${escapeHtml(deskLabel)}</span>
+            <span class="desk-count-num">${deskNotes.length}</span>
+          </span>
+          ${renderDeskSummaryInline(deskNotes, lang)}
         </div>
-        ${renderDeskSummary(deskNotes, lang)}
 
         ${!deskNotes.length
           ? `<div class="desk-empty">${renderMascot('lobby')}${escapeHtml(t('deskEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
@@ -555,7 +563,7 @@ export function renderMemoTab(container, { openSettings }) {
       ${todayRoomNotes.length ? `
         <button type="button" class="today-bar" id="btn-open-today">
           <span>${escapeHtml(t('todayRoomBar', lang, { n: todayRoomNotes.length }))}</span>
-          <span style="font-size:20px; color:var(--muted);">›</span>
+          <span style="font-size:18px; color:var(--muted);">›</span>
         </button>` : ''}
     </div>
 
@@ -567,13 +575,12 @@ export function renderMemoTab(container, { openSettings }) {
   const textarea = container.querySelector('#lobby-textarea');
   const fabBtn = container.querySelector('#btn-fab-top');
 
-  // 스크롤 시 '↑ 새 메모' 빠른 복귀 버튼 제어
   if (container._memoScrollHandler) {
     container.removeEventListener('scroll', container._memoScrollHandler);
   }
   const syncFab = () => {
     if (!fabBtn || !fabBtn.isConnected) return;
-    fabBtn.classList.toggle('show', container.scrollTop > 180);
+    fabBtn.classList.toggle('show', container.scrollTop > 160);
   };
   container._memoScrollHandler = syncFab;
   container.addEventListener('scroll', syncFab, { passive: true });
@@ -581,7 +588,7 @@ export function renderMemoTab(container, { openSettings }) {
 
   fabBtn?.addEventListener('click', () => {
     container.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => textarea?.focus(), 260);
+    setTimeout(() => textarea?.focus(), 240);
   });
 
   container.querySelector('#brand-avatar-img')?.addEventListener('error', (e) => { e.target.parentElement.style.display = 'none'; });
@@ -671,42 +678,4 @@ export function renderMemoTab(container, { openSettings }) {
 
   const deskSlot = container.querySelector('#desk-section');
   deskSlot?.querySelectorAll('[data-desk-lightbox]').forEach((b) =>
-    b.addEventListener('click', () => openLightbox(b.dataset.deskLightbox))
-  );
-  deskSlot?.querySelectorAll('[data-desk-room-toggle]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const id = b.dataset.deskRoomToggle;
-      openDeskRoomPickerId = openDeskRoomPickerId === id ? null : id;
-      rerenderKeepScroll();
-    })
-  );
-  deskSlot?.querySelectorAll('[data-desk-set-room]').forEach((b) =>
-    b.addEventListener('click', () => {
-      textarea?.blur();
-      openDeskRoomPickerId = null;
-      store.updateDeskNote(b.dataset.deskSetRoom, { roomId: b.dataset.room });
-    })
-  );
-  deskSlot?.querySelectorAll('[data-desk-todo]').forEach((b) =>
-    b.addEventListener('click', () => {
-      textarea?.blur();
-      store.toggleDeskTodo(b.dataset.deskTodo);
-    })
-  );
-  deskSlot?.querySelectorAll('[data-desk-expand]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const id = b.dataset.deskExpand;
-      if (expandedDeskIds.has(id)) expandedDeskIds.delete(id);
-      else expandedDeskIds.add(id);
-      rerenderKeepScroll();
-    })
-  );
-  deskSlot?.querySelectorAll('[data-desk-edit]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (window.getSelection && window.getSelection().toString()) return;
-      textarea?.blur();
-      const target = store.getState().deskNotes.find((n) => n.id === b.dataset.deskEdit);
-      if (target) openEditNoteModal(target, null, { isDesk: true });
-    })
-  );
-}
+    b.addEventListener('click', () => openLightbox(
