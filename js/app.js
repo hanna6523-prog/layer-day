@@ -2,11 +2,11 @@ import {
   APP_VERSION, ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
   preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
   t, escapeHtml, openModal, showToast,
-} from './config.js?v=52';
-import { store, mediaStore } from './storage.js?v=52';
-import { renderMemoTab } from './tabMemo.js?v=52';
-import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=52';
-import { renderObservatoryTab } from './tabShelf.js?v=52';
+} from './config.js?v=53';
+import { store, mediaStore } from './storage.js?v=53';
+import { renderMemoTab } from './tabMemo.js?v=53';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=53';
+import { renderObservatoryTab } from './tabShelf.js?v=53';
 
 let currentTab = 'memo';
 let navDepth = 0;
@@ -57,6 +57,14 @@ function renderCurrentTab({ preserveScroll = false } = {}) {
   if (preserveScroll) viewport.scrollTop = prevScroll;
 }
 
+function runAutoCommitCheck() {
+  const moved = store.autoCommitPastDeskNotes();
+  if (moved.length) {
+    const { lang } = store.getState();
+    showToast(t('autoMovedToast', lang, { n: moved.length }), { iconKey: 'lamp', duration: 4200 });
+  }
+}
+
 setModalHooks({
   onOpen: () => pushNavState(),
   onClose: () => {
@@ -89,6 +97,13 @@ if (window.visualViewport) {
   });
 }
 
+// 탭을 열어둔 채 자정이 지나고 다음 날 돌아왔을 때도 자동 정리 실행
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    runAutoCommitCheck();
+  }
+});
+
 function openRoomGuideModal() {
   const { lang } = store.getState();
   openModal(
@@ -114,7 +129,7 @@ function openRoomGuideModal() {
 }
 
 async function openSettingsModal() {
-  const { fontKey, fontSize, lang, notes } = store.getState();
+  const { fontKey, fontSize, lang, notes, deskNotes } = store.getState();
   const samplePx = { normal: '16px', large: '20px', xlarge: '24px' };
   const stats = await mediaStore.getStats();
   const mb = (stats.bytes / (1024 * 1024)).toFixed(2);
@@ -164,7 +179,9 @@ async function openSettingsModal() {
         <div class="card">
           <strong style="font-size:var(--fs-sm); display:block; margin-bottom:6px;">${escapeHtml(t('storageSection', lang))}</strong>
           <div style="font-size:var(--fs-xs); color:var(--muted);">
-            ${lang === 'en' ? `${notes.length} stories · ${stats.count} photos (~${mb} MB in IndexedDB)` : `이야기 ${notes.length}편 · 사진 ${stats.count}장 (약 ${mb} MB 보관 중)`}
+            ${lang === 'en'
+              ? `${notes.length} room stories · ${deskNotes.length} on desk · ${stats.count} photos (~${mb} MB)`
+              : `방 이야기 ${notes.length}편 · 책상 ${deskNotes.length}건 · 사진 ${stats.count}장 (약 ${mb} MB)`}
           </div>
         </div>
 
@@ -264,6 +281,7 @@ function init() {
     }
   });
 
+  runAutoCommitCheck();
   renderCurrentTab();
   window.__LAYER_DAY_BOOTED__ = true;
 }
