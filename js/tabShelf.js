@@ -3,7 +3,7 @@ import {
   getRoomText, t, escapeHtml, formatDate, openModal, showToast,
 } from './config.js?v=53';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=58';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=60';
 
 function getMonthKey(ts) {
   const d = new Date(ts);
@@ -99,25 +99,25 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
       return `
         <div class="book-page" style="justify-content:flex-start;">
           <div class="book-tag" style="margin-bottom:8px;">PROLOGUE</div>
-          <h3 style="margin:0 0 14px; font-size:20px;">${escapeHtml(t('bookPrologueTitle', lang))}</h3>
-          <p style="margin:0; font-size:var(--fs-body); line-height:1.85; color:var(--ink-2);">${body}</p>
+          <h3 style="margin:0 0 14px; font-size:19px;">${escapeHtml(t('bookPrologueTitle', lang))}</h3>
+          <p style="margin:0; font-size:var(--fs-body); line-height:1.8; color:var(--ink-2);">${body}</p>
         </div>`;
     }
     if (idx === 2) {
       return `
         <div class="book-page" style="justify-content:flex-start;">
           <div class="book-tag" style="margin-bottom:8px;">CHAPTER 1 · ${escapeHtml(essayMode === 'story' ? t('styleStory', lang) : t('styleRaw', lang))}</div>
-          <h3 style="margin:0 0 14px; font-size:20px;">${escapeHtml(t('bookChapterTitle', lang))}</h3>
-          <div style="font-size:var(--fs-body); line-height:1.85; color:var(--ink-2); white-space:pre-wrap;">${escapeHtml(chapterText)}</div>
+          <h3 style="margin:0 0 14px; font-size:19px;">${escapeHtml(t('bookChapterTitle', lang))}</h3>
+          <div style="font-size:var(--fs-body); line-height:1.8; color:var(--ink-2); white-space:pre-wrap;">${escapeHtml(chapterText)}</div>
         </div>`;
     }
     return `
       <div class="book-page" style="justify-content:flex-start;">
         <div class="book-tag" style="margin-bottom:12px;">PHOTO SPREAD</div>
         ${coverPhotoId
-          ? `<img data-media-id="${escapeHtml(coverPhotoId)}" alt="대표 사진" style="width:100%; height:210px; object-fit:cover; border-radius:14px; margin-bottom:14px;" />
-             <p style="margin:0; font-size:var(--fs-body); line-height:1.75;">"${escapeHtml(photoNotes[0].content)}"</p>`
-          : `<div class="empty-card" style="background:#F5F0E9; display:flex; flex-direction:column; align-items:center; gap:12px;">${getIcon('photo')}<div>${escapeHtml(t('bookPhotoEmpty', lang)).replace(/\n/g, '<br/>')}</div></div>`}
+          ? `<img data-media-id="${escapeHtml(coverPhotoId)}" alt="대표 사진" style="width:100%; height:200px; object-fit:cover; border-radius:14px; margin-bottom:12px;" />
+             <p style="margin:0; font-size:var(--fs-body); line-height:1.7;">"${escapeHtml(photoNotes[0].content)}"</p>`
+          : `<div class="empty-card" style="background:#F5F0E9; display:flex; flex-direction:column; align-items:center; gap:10px;">${getIcon('photo')}<div>${escapeHtml(t('bookPhotoEmpty', lang)).replace(/\n/g, '<br/>')}</div></div>`}
       </div>`;
   };
 
@@ -130,12 +130,12 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
         </div>
         <div id="book-page-slot" style="overflow-y:auto;">${buildPage(page)}</div>
         <div class="book-controls">
-          <button type="button" class="chip-btn" id="btn-book-prev" style="height:46px; padding:0 18px; ${page === 0 ? 'opacity:0.35;' : ''}" ${page === 0 ? 'disabled' : ''}>${escapeHtml(t('bookPrev', lang))}</button>
+          <button type="button" class="chip-btn" id="btn-book-prev" style="height:42px; padding:0 16px; ${page === 0 ? 'opacity:0.35;' : ''}" ${page === 0 ? 'disabled' : ''}>${escapeHtml(t('bookPrev', lang))}</button>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="chip-btn" id="btn-book-copy" style="height:46px; padding:0 15px;">${escapeHtml(t('bookCopy', lang))}</button>
+            <button type="button" class="chip-btn" id="btn-book-copy" style="height:42px; padding:0 14px;">${escapeHtml(t('bookCopy', lang))}</button>
             ${page < 3
-              ? `<button type="button" class="save-btn" id="btn-book-next" style="height:46px; padding:0 22px; background:var(--accent); box-shadow:none;">${escapeHtml(t('bookNext', lang))}</button>`
-              : `<button type="button" class="save-btn" id="btn-book-print" style="height:46px; padding:0 20px;">${escapeHtml(t('bookPrint', lang))}</button>`}
+              ? `<button type="button" class="save-btn" id="btn-book-next" style="height:42px; padding:0 20px; background:var(--accent); box-shadow:none;">${escapeHtml(t('bookNext', lang))}</button>`
+              : `<button type="button" class="save-btn" id="btn-book-print" style="height:42px; padding:0 18px;">${escapeHtml(t('bookPrint', lang))}</button>`}
           </div>
         </div>
       </div>`,
@@ -173,10 +173,11 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
 
 export function renderObservatoryTab(container) {
   const { notes, lang } = store.getState();
-  const months = getAvailableMonths(notes);
+  const sortedNotes = [...notes].sort((a, b) => b.createdAt - a.createdAt);
+  const months = getAvailableMonths(sortedNotes);
   if (monthKey !== 'all' && !months.includes(monthKey)) monthKey = months[0];
 
-  const monthNotes = monthKey === 'all' ? notes : notes.filter((n) => getMonthKey(n.createdAt) === monthKey);
+  const monthNotes = monthKey === 'all' ? sortedNotes : sortedNotes.filter((n) => getMonthKey(n.createdAt) === monthKey);
   const photoNotes = monthNotes.filter((n) => (n.photoIds?.length || 0) > 0);
   const highlightNotes = monthNotes.filter((n) => n.isHighlight).slice(0, 3);
   const gratitudeCount = monthNotes.filter((n) => n.entryType === 'gratitude').length;
@@ -201,36 +202,41 @@ export function renderObservatoryTab(container) {
       <p style="margin:0; font-size:var(--fs-sm); color:var(--muted);">${escapeHtml(t('albumHint', lang))}</p>
       ${!photoNotes.length
         ? `<div class="empty-card"><div class="mascot-spot" style="background-position:${MASCOT_POS.daily};"></div>${escapeHtml(t('albumEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
-        : photoNotes.map((item) => `
-            <figure class="polaroid" style="margin:0;">
-              <button type="button" class="note-photo-btn" data-lightbox="${escapeHtml(item.photoIds[0])}">
-                <img data-media-id="${escapeHtml(item.photoIds[0])}" alt="앨범 사진" loading="lazy" />
-              </button>
-              <figcaption class="polaroid-cap">"${escapeHtml(item.content)}"</figcaption>
-              <div class="polaroid-meta">${formatDate(item.createdAt, lang, false)} · ${escapeHtml(getRoomText(item.roomId, lang).full)}</div>
-            </figure>`).join('')}`;
+        : photoNotes.map((item) => {
+            const encodedList = encodeURIComponent(JSON.stringify(item.photoIds || []));
+            const extra = (item.photoIds?.length || 0) - 1;
+            return `
+              <figure class="polaroid" style="margin:0;" data-lightbox-group="${encodedList}">
+                <button type="button" class="note-photo-btn" data-lightbox-idx="0">
+                  <img data-media-id="${escapeHtml(item.photoIds[0])}" alt="앨범 사진" loading="lazy" />
+                  ${extra > 0 ? `<span class="photo-more-overlay">+${extra}</span>` : ''}
+                </button>
+                <figcaption class="polaroid-cap">"${escapeHtml(item.content)}"</figcaption>
+                <div class="polaroid-meta">${formatDate(item.createdAt, lang, false)} · ${escapeHtml(getRoomText(item.roomId, lang).full)}</div>
+              </figure>`;
+          }).join('')}`;
   } else if (subTab === 'essay') {
     bodyHtml = `
-      <section class="card" style="display:flex; flex-direction:column; gap:16px;">
+      <section class="card" style="display:flex; flex-direction:column; gap:14px;">
         <div>
-          <strong style="font-size:20px; display:inline-flex; align-items:center; gap:8px;">${getIcon('book')}<span>${escapeHtml(t('essayTitle', lang, { month: monthLabel }))}</span></strong>
-          <p style="margin:6px 0 0; font-size:var(--fs-sm); color:var(--muted); line-height:1.6;">${escapeHtml(t('essayDesc', lang))}</p>
+          <strong style="font-size:18px; display:inline-flex; align-items:center; gap:7px;">${getIcon('book')}<span>${escapeHtml(t('essayTitle', lang, { month: monthLabel }))}</span></strong>
+          <p style="margin:5px 0 0; font-size:var(--fs-sm); color:var(--muted); line-height:1.58;">${escapeHtml(t('essayDesc', lang))}</p>
         </div>
         <div>
-          <div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); margin-bottom:9px;">${escapeHtml(t('essayScope', lang))}</div>
+          <div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); margin-bottom:7px;">${escapeHtml(t('essayScope', lang))}</div>
           <div class="scope-row">
             <button type="button" class="chip-btn ${essayScope === 'all' ? 'active' : ''}" data-scope="all">${escapeHtml(t('essayAll', lang, { n: monthNotes.length }))}</button>
             ${ROOMS.map((r) => `<button type="button" class="chip-btn ${essayScope === r.id ? 'active' : ''}" data-scope="${r.id}">${escapeHtml(getRoomText(r.id, lang).name)}</button>`).join('')}
           </div>
         </div>
         <div>
-          <div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); margin-bottom:9px;">${escapeHtml(t('essayStyle', lang))}</div>
+          <div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); margin-bottom:7px;">${escapeHtml(t('essayStyle', lang))}</div>
           <div class="mode-grid">
             <button type="button" class="mode-box ${essayMode === 'raw' ? 'active' : ''}" data-mode="raw">
               <strong>${escapeHtml(t('styleRaw', lang))}</strong><span>${escapeHtml(t('styleRawDesc', lang))}</span>
             </button>
             <button type="button" class="mode-box ${essayMode === 'story' ? 'active' : ''}" data-mode="story">
-              <strong style="display:inline-flex; align-items:center; gap:6px;">${getIcon('spark')}<span>${escapeHtml(t('styleStory', lang))}</span></strong><span>${escapeHtml(t('styleStoryDesc', lang))}</span>
+              <strong style="display:inline-flex; align-items:center; gap:5px;">${getIcon('spark')}<span>${escapeHtml(t('styleStory', lang))}</span></strong><span>${escapeHtml(t('styleStoryDesc', lang))}</span>
             </button>
           </div>
         </div>
@@ -247,16 +253,16 @@ export function renderObservatoryTab(container) {
                <div style="font-size:var(--fs-body); color:var(--muted);">${escapeHtml(t('reviewEmptyMonth', lang))}</div>
              </div>`
           : `
-            <div style="font-size:21px; font-weight:800; margin-top:6px;">${escapeHtml(t('reviewTotal', lang, { n: monthNotes.length }))}</div>
-            <div style="font-size:var(--fs-sm); color:var(--ink-2); margin-top:6px;">${escapeHtml(t('reviewTopRoom', lang, { room: topRt.full, c: topRoomInfo.count }))}</div>
-            <div style="font-size:var(--fs-sm); color:var(--warm); font-weight:700; margin-top:8px; display:inline-flex; align-items:center; gap:7px;">${getIcon('gratitude')}<span>${escapeHtml(t('reviewGratitude', lang, { n: gratitudeCount, d: doneTodosCount }))}</span></div>
-            <div style="display:flex; flex-direction:column; gap:10px; margin-top:16px;">
+            <div style="font-size:19px; font-weight:800; margin-top:5px;">${escapeHtml(t('reviewTotal', lang, { n: monthNotes.length }))}</div>
+            <div style="font-size:var(--fs-sm); color:var(--ink-2); margin-top:5px;">${escapeHtml(t('reviewTopRoom', lang, { room: topRt.full, c: topRoomInfo.count }))}</div>
+            <div style="font-size:var(--fs-sm); color:var(--warm); font-weight:700; margin-top:7px; display:inline-flex; align-items:center; gap:6px;">${getIcon('gratitude')}<span>${escapeHtml(t('reviewGratitude', lang, { n: gratitudeCount, d: doneTodosCount }))}</span></div>
+            <div style="display:flex; flex-direction:column; gap:9px; margin-top:14px;">
               ${ROOMS.map((r) => {
                 const rt = getRoomText(r.id, lang);
                 const cnt = topRoomInfo.counts[r.id] || 0;
                 const pct = Math.round((cnt / maxCount) * 100);
                 return `
-                  <div style="display:grid; grid-template-columns:80px 1fr 30px; align-items:center; gap:8px; font-size:var(--fs-xs);">
+                  <div style="display:grid; grid-template-columns:76px 1fr 28px; align-items:center; gap:8px; font-size:var(--fs-xs);">
                     <span style="font-weight:800; color:${r.color};">${r.floor}F ${escapeHtml(rt.short)}</span>
                     <div class="progress-track" style="margin:0;"><div class="progress-fill" style="width:${cnt ? Math.max(8, pct) : 0}%; background:${r.color};"></div></div>
                     <span style="text-align:right; color:var(--muted); font-weight:700;">${cnt}</span>
@@ -264,14 +270,14 @@ export function renderObservatoryTab(container) {
               }).join('')}
             </div>`}
       </section>
-      <strong style="font-size:var(--fs-body); margin-top:4px; display:inline-flex; align-items:center; gap:7px;">${getIcon('highlight')}<span>${escapeHtml(t('reviewHighlights', lang))}</span></strong>
+      <strong style="font-size:var(--fs-body); margin-top:2px; display:inline-flex; align-items:center; gap:6px;">${getIcon('highlight')}<span>${escapeHtml(t('reviewHighlights', lang))}</span></strong>
       ${!highlightNotes.length
         ? `<div class="empty-card">${escapeHtml(t('reviewHighlightsEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
         : highlightNotes.map((item, idx) => `<div class="quote-card"><div class="quote-num">0${idx + 1}</div><div class="quote-txt">"${escapeHtml(item.content)}"</div></div>`).join('')}`;
   }
 
   container.innerHTML = `
-    <div class="page-pad" style="padding-top:14px;">
+    <div class="page-pad" style="padding-top:12px;">
       <section class="banner-card">
         <div class="banner-art-box">
           <img src="${ASSETS.rooftop}" alt="루프탑 전망대" class="banner-img" id="rooftop-banner-img" decoding="async" />
@@ -300,7 +306,7 @@ export function renderObservatoryTab(container) {
         ].map((tb) => `<button type="button" class="subtab-btn ${subTab === tb.key ? 'active' : ''}" data-subtab="${tb.key}">${escapeHtml(tb.label)}</button>`).join('')}
       </div>
 
-      <div id="obs-body-slot" style="display:flex; flex-direction:column; gap:13px;">${bodyHtml}</div>
+      <div id="obs-body-slot" style="display:flex; flex-direction:column; gap:10px;">${bodyHtml}</div>
     </div>`;
 
   const bodySlot = container.querySelector('#obs-body-slot');
