@@ -1,10 +1,11 @@
 import { DEFAULT_GOALS, showToast } from './config.js?v=53';
-import { extractKeyword, isLongText, buildKeywordSummary } from './classifier.js?v=53';
+import { extractKeyword, isLongText, buildKeywordSummary } from './classifier.js?v=60';
 
 const STORAGE_KEY = 'layer_day_web_v2';
 const DRAFT_KEY = 'layer_day_draft_v5';
 const IDB_NAME = 'layer_day_media_v1';
 const IDB_STORE = 'photos';
+const MAX_PHOTOS = 20;
 
 let dbPromise = null;
 const objectUrlCache = new Map();
@@ -181,10 +182,11 @@ function normalizeNote(n) {
     id: n.id || `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     roomId: n.roomId || 'daily',
     content: String(n.content || ''),
-    photoIds: Array.isArray(n.photoIds) ? n.photoIds.slice(0, 4) : [],
+    photoIds: Array.isArray(n.photoIds) ? n.photoIds.slice(0, MAX_PHOTOS) : [],
     habitLabel: n.habitLabel || '',
     entryType: n.entryType || 'note',
     scheduledText: n.scheduledText || '',
+    scheduledDate: n.scheduledDate || '',
     isDone: Boolean(n.isDone),
     isPinned: Boolean(n.isPinned),
     isHighlight: Boolean(n.isHighlight),
@@ -286,7 +288,7 @@ async function migrateLegacyPhotos() {
             const id = await mediaStore.putDataUrl(p);
             if (id) ids.push(id);
           }
-          migratedMap.set(n.id, ids.slice(0, 4));
+          migratedMap.set(n.id, ids.slice(0, MAX_PHOTOS));
           changed = true;
         }
       }
@@ -349,7 +351,6 @@ export const store = {
   getState: () => state,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
-  // --- 오늘의 책상 (임시 보관함) ---
   addDeskNotesBatch(payloads = []) {
     if (!payloads.length) return [];
     const now = Date.now();
@@ -363,6 +364,7 @@ export const store = {
         habitLabel: p.habitLabel || '',
         entryType: p.entryType || 'note',
         scheduledText: p.scheduledText || '',
+        scheduledDate: p.scheduledDate || '',
         isDone: Boolean(p.isDone),
         compactOnMove: false,
         createdAt: now + idx,
@@ -394,7 +396,7 @@ export const store = {
     }
 
     const prevIds = target.photoIds || [];
-    const nextIds = Array.isArray(patch.photoIds) ? patch.photoIds.slice(0, 4) : prevIds;
+    const nextIds = Array.isArray(patch.photoIds) ? patch.photoIds.slice(0, MAX_PHOTOS) : prevIds;
     const removedIds = prevIds.filter((pid) => !nextIds.includes(pid));
 
     const nextState = {
@@ -452,6 +454,7 @@ export const store = {
         habitLabel: d.habitLabel,
         entryType: d.entryType,
         scheduledText: d.scheduledText,
+        scheduledDate: d.scheduledDate || '',
         isDone: d.isDone,
         isPinned: false,
         isHighlight: false,
@@ -465,7 +468,6 @@ export const store = {
     return ok ? movedNotes : [];
   },
 
-  // 날짜가 바뀐 어제 이전 책상 메모를 자동으로 각 방으로 이동
   autoCommitPastDeskNotes() {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -476,7 +478,6 @@ export const store = {
     return this.commitDeskToRooms(pastIds);
   },
 
-  // --- 방 보관함 ---
   addNote(payload) { return this.addNotesBatch([payload])[0]; },
 
   addNotesBatch(payloads = []) {
@@ -492,6 +493,7 @@ export const store = {
         habitLabel: p.habitLabel || '',
         entryType: p.entryType || 'note',
         scheduledText: p.scheduledText || '',
+        scheduledDate: p.scheduledDate || '',
         isDone: Boolean(p.isDone),
         createdAt: now + idx,
         updatedAt: now + idx,
@@ -522,7 +524,7 @@ export const store = {
     }
 
     const prevIds = target.photoIds || [];
-    const nextIds = Array.isArray(patch.photoIds) ? patch.photoIds.slice(0, 4) : prevIds;
+    const nextIds = Array.isArray(patch.photoIds) ? patch.photoIds.slice(0, MAX_PHOTOS) : prevIds;
     const removedIds = prevIds.filter((pid) => !nextIds.includes(pid));
 
     const nextState = {
@@ -611,7 +613,7 @@ export const store = {
   toggleLang() { this.setLang(state.lang === 'en' ? 'ko' : 'en'); },
 
   exportTextJson() {
-    return JSON.stringify({ version: 5, type: 'text', exportedAt: Date.now(), ...state }, null, 2);
+    return JSON.stringify({ version: 6, type: 'text', exportedAt: Date.now(), ...state }, null, 2);
   },
 
   async exportFullJson() {
@@ -623,7 +625,7 @@ export const store = {
       const blob = await mediaStore.getBlob(id);
       if (blob) photos[id] = await blobToDataUrl(blob);
     }
-    return JSON.stringify({ version: 5, type: 'full', exportedAt: Date.now(), ...state, photos }, null, 2);
+    return JSON.stringify({ version: 6, type: 'full', exportedAt: Date.now(), ...state, photos }, null, 2);
   },
 
   async importJson(jsonText) {
