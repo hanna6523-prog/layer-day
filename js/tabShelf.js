@@ -2,8 +2,9 @@ import {
   ROOMS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, formatDate, openModal, showToast,
 } from './config.js?v=53';
+import { toIsoDate } from './classifier.js?v=60';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=60';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=61';
 
 function getMonthKey(ts) {
   const d = new Date(ts);
@@ -26,6 +27,14 @@ function formatMonthLabel(key, lang) {
   const [y, m] = key.split('-').map(Number);
   const d = new Date(y, (m || 1) - 1, 1);
   return lang === 'en' ? d.toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) : `${y}년 ${m}월`;
+}
+
+function formatAlbumDateHead(isoStr, lang) {
+  const [y, m, d] = isoStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', {
+    month: 'long', day: 'numeric', weekday: 'short',
+  });
 }
 
 function getTopRoom(notes) {
@@ -171,6 +180,36 @@ function openSampleBookModal(monthLabel, scopedNotes, photoNotes, topRoomInfo, l
   renderBook();
 }
 
+function buildDateGroupedAlbumHtml(photoNotes, lang) {
+  if (!photoNotes.length) {
+    return `<div class="empty-card"><div class="mascot-spot" style="background-position:${MASCOT_POS.daily};"></div>${escapeHtml(t('albumEmpty', lang)).replace(/\n/g, '<br/>')}</div>`;
+  }
+
+  const byDate = new Map();
+  photoNotes.forEach((item) => {
+    const iso = toIsoDate(item.createdAt);
+    if (!iso) return;
+    if (!byDate.has(iso)) byDate.set(iso, []);
+    (item.photoIds || []).forEach((pid) => byDate.get(iso).push(pid));
+  });
+
+  const sortedDates = [...byDate.keys()].sort().reverse();
+  return sortedDates.map((iso) => {
+    const pids = byDate.get(iso);
+    const encoded = encodeURIComponent(JSON.stringify(pids));
+    return `
+      <section class="album-date-group">
+        <div class="album-date-head">${escapeHtml(formatAlbumDateHead(iso, lang))} · ${pids.length}${lang === 'en' ? '' : '장'}</div>
+        <div class="album-photo-grid" data-lightbox-group="${encoded}">
+          ${pids.map((pid, idx) => `
+            <button type="button" class="album-photo-tile" data-lightbox-idx="${idx}">
+              <img data-media-id="${escapeHtml(pid)}" alt="앨범 사진 ${idx + 1}" loading="lazy" />
+            </button>`).join('')}
+        </div>
+      </section>`;
+  }).join('');
+}
+
 export function renderObservatoryTab(container) {
   const { notes, lang } = store.getState();
   const sortedNotes = [...notes].sort((a, b) => b.createdAt - a.createdAt);
@@ -199,22 +238,8 @@ export function renderObservatoryTab(container) {
       : monthNotes.map((n) => renderNoteCard(n, lang)).join('');
   } else if (subTab === 'album') {
     bodyHtml = `
-      <p style="margin:0; font-size:var(--fs-sm); color:var(--muted);">${escapeHtml(t('albumHint', lang))}</p>
-      ${!photoNotes.length
-        ? `<div class="empty-card"><div class="mascot-spot" style="background-position:${MASCOT_POS.daily};"></div>${escapeHtml(t('albumEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
-        : photoNotes.map((item) => {
-            const encodedList = encodeURIComponent(JSON.stringify(item.photoIds || []));
-            const extra = (item.photoIds?.length || 0) - 1;
-            return `
-              <figure class="polaroid" style="margin:0;" data-lightbox-group="${encodedList}">
-                <button type="button" class="note-photo-btn" data-lightbox-idx="0">
-                  <img data-media-id="${escapeHtml(item.photoIds[0])}" alt="앨범 사진" loading="lazy" />
-                  ${extra > 0 ? `<span class="photo-more-overlay">+${extra}</span>` : ''}
-                </button>
-                <figcaption class="polaroid-cap">"${escapeHtml(item.content)}"</figcaption>
-                <div class="polaroid-meta">${formatDate(item.createdAt, lang, false)} · ${escapeHtml(getRoomText(item.roomId, lang).full)}</div>
-              </figure>`;
-          }).join('')}`;
+      <p style="margin:0; font-size:var(--fs-xs); color:var(--muted);">${lang === 'en' ? 'Photos are grouped by date. Tap any photo to swipe.' : '흩어진 사진도 날짜별로 자동 묶여요. 눌러서 넘겨보세요.'}</p>
+      ${buildDateGroupedAlbumHtml(photoNotes, lang)}`;
   } else if (subTab === 'essay') {
     bodyHtml = `
       <section class="card" style="display:flex; flex-direction:column; gap:14px;">
