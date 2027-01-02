@@ -4,9 +4,9 @@ import {
   t, escapeHtml, openModal, showToast,
 } from './config.js?v=53';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderMemoTab } from './tabMemo.js?v=57';
-import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=57';
-import { renderObservatoryTab } from './tabShelf.js?v=55';
+import { renderMemoTab } from './tabMemo.js?v=58';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=58';
+import { renderObservatoryTab } from './tabShelf.js?v=58';
 
 let currentTab = 'memo';
 let navDepth = 0;
@@ -200,7 +200,7 @@ async function openSettingsModal() {
           <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')}<span>${escapeHtml(t('resetAll', lang))}</span></span><span>›</span></button>
         </div>
 
-        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v5.7</div>
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v5.8</div>
       </div>
     </div>`,
     {
