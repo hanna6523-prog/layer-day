@@ -1,8 +1,8 @@
 import {
   ROOMS, ENTRY_TYPES, getIcon, getRoomText,
   t, escapeHtml, formatDate, openModal, closeModal, showToast,
-} from './config.js?v=51';
-import { store, mediaStore, compressImageToBlob } from './storage.js?v=51';
+} from './config.js?v=52';
+import { store, mediaStore, compressImageToBlob } from './storage.js?v=52';
 
 export function openLightbox(photoId) {
   if (!photoId) return;
