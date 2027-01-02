@@ -2,11 +2,11 @@ import {
   APP_VERSION, ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
   preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
   t, escapeHtml, openModal, showToast,
-} from './config.js?v=51';
-import { store, mediaStore } from './storage.js?v=51';
-import { renderMemoTab } from './tabMemo.js?v=51';
-import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=51';
-import { renderObservatoryTab } from './tabShelf.js?v=51';
+} from './config.js?v=52';
+import { store, mediaStore } from './storage.js?v=52';
+import { renderMemoTab } from './tabMemo.js?v=52';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=52';
+import { renderObservatoryTab } from './tabShelf.js?v=52';
 
 let currentTab = 'memo';
 let navDepth = 0;
@@ -81,9 +81,10 @@ window.addEventListener('popstate', () => {
 });
 
 if (window.visualViewport) {
-  const fullHeight = window.innerHeight;
+  let maxHeight = window.innerHeight;
   window.visualViewport.addEventListener('resize', () => {
-    const kbdOpen = window.visualViewport.height < fullHeight * 0.76;
+    if (window.visualViewport.height > maxHeight) maxHeight = window.visualViewport.height;
+    const kbdOpen = window.visualViewport.height < maxHeight * 0.76;
     document.body.classList.toggle('kbd-open', kbdOpen);
   });
 }
