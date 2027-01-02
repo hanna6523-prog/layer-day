@@ -40,9 +40,22 @@ export function hydrateMediaIn(container) {
   });
 }
 
+export function renderTypePill(item, lang) {
+  if (item.entryType === 'note') return '';
+  const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
+  if (item.entryType === 'schedule') {
+    const label = et[lang] || et.ko;
+    const suffix = item.scheduledText ? ` · ${item.scheduledText}` : '';
+    const doneMark = item.isDone ? ' ✓' : '';
+    const bg = item.isDone ? '#EDF5EF' : et.bg;
+    const color = item.isDone ? '#3D624E' : et.color;
+    return `<span class="type-pill" style="background:${bg}; color:${color};">${getIcon('schedule')}<span>${escapeHtml(label + suffix + doneMark)}</span></span>`;
+  }
+  return `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)}<span>${escapeHtml(et[lang] || et.ko)}</span></span>`;
+}
+
 export function renderNoteCard(item, lang, { showRoomPill = true } = {}) {
   const rt = getRoomText(item.roomId, lang);
-  const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
   const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
   const pids = (item.photoIds || []).slice(0, 4);
 
@@ -59,12 +72,8 @@ export function renderNoteCard(item, lang, { showRoomPill = true } = {}) {
        </button>`
     : `<div class="note-body ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''}">${item.entryType === 'quote' ? `"${escapeHtml(item.content.replace(/^["“”'‘’]|["“”'‘’]$/g, ''))}"` : escapeHtml(item.content)}</div>`;
 
-  const schedBadge = item.scheduledText
-    ? `<span class="type-pill" style="background:${item.isDone ? '#EDF5EF' : '#EBF2FA'}; color:${item.isDone ? '#3D624E' : '#3F658B'};">${getIcon('schedule')} ${escapeHtml(item.scheduledText)}${item.isDone ? ' · ✓' : ''}</span>`
-    : '';
-
   const schedDoneBtn = item.entryType === 'schedule'
-    ? `<button type="button" class="act-chip ${item.isDone ? 'done-on' : ''}" data-toggle-todo="${escapeHtml(item.id)}">${getIcon('check')} ${escapeHtml(item.isDone ? t('actDoneOn', lang) : t('actDone', lang))}</button>`
+    ? `<button type="button" class="act-chip ${item.isDone ? 'done-on' : ''}" data-toggle-todo="${escapeHtml(item.id)}">${getIcon('check')}<span>${escapeHtml(item.isDone ? t('actDoneOn', lang) : t('actDone', lang))}</span></button>`
     : '';
 
   return `
@@ -72,21 +81,20 @@ export function renderNoteCard(item, lang, { showRoomPill = true } = {}) {
       <div class="note-top">
         <div class="pill-group">
           ${showRoomPill ? `<span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(rt.full)}</span>` : ''}
-          ${item.entryType !== 'note' ? `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)} ${escapeHtml(et[lang] || et.ko)}</span>` : ''}
-          ${schedBadge}
+          ${renderTypePill(item, lang)}
         </div>
         <span class="note-date">${formatDate(item.createdAt, lang)}</span>
       </div>
       ${photosHtml}
       ${bodyHtml}
       <div class="note-footer">
-        <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel || '')}</span>
+        ${item.habitLabel ? `<span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel)}</span>` : ''}
         <div class="note-actions">
           ${schedDoneBtn}
-          <button type="button" class="act-chip ${item.isPinned ? 'on' : ''}" data-pin="${escapeHtml(item.id)}">${getIcon('pin')} ${escapeHtml(item.isPinned ? t('actUnpin', lang) : t('actPin', lang))}</button>
-          <button type="button" class="act-chip ${item.isHighlight ? 'star-on' : ''}" data-star="${escapeHtml(item.id)}">${getIcon('highlight')} ${escapeHtml(item.isHighlight ? t('actStarOn', lang) : t('actStar', lang))}</button>
-          <button type="button" class="act-chip" data-edit="${escapeHtml(item.id)}">${getIcon('edit')} ${escapeHtml(t('actEdit', lang))}</button>
-          <button type="button" class="act-chip del" data-del="${escapeHtml(item.id)}">${getIcon('trash')}</button>
+          <button type="button" class="act-chip ${item.isPinned ? 'on' : ''}" data-pin="${escapeHtml(item.id)}">${getIcon('pin')}<span>${escapeHtml(item.isPinned ? t('actUnpin', lang) : t('actPin', lang))}</span></button>
+          <button type="button" class="act-chip ${item.isHighlight ? 'star-on' : ''}" data-star="${escapeHtml(item.id)}">${getIcon('highlight')}<span>${escapeHtml(item.isHighlight ? t('actStarOn', lang) : t('actStar', lang))}</span></button>
+          <button type="button" class="act-chip" data-edit="${escapeHtml(item.id)}">${getIcon('edit')}<span>${escapeHtml(t('actEdit', lang))}</span></button>
+          <button type="button" class="act-chip del" data-del="${escapeHtml(item.id)}" aria-label="삭제">${getIcon('trash')}</button>
         </div>
       </div>
     </article>`;
@@ -132,15 +140,16 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
   };
 
   function renderModal() {
+    const isSched = editState.entryType === 'schedule';
     openModal(
       `<div class="sheet">
         <div class="sheet-head">
-          <h3>${getIcon('edit')} ${escapeHtml(t('editTitle', lang))}</h3>
+          <h3>${getIcon('edit')}<span>${escapeHtml(t('editTitle', lang))}</span></h3>
           <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
         <div class="sheet-body">
-          <textarea id="edit-note-content" class="text-input" rows="5" style="line-height:1.7;">${escapeHtml(editState.content)}</textarea>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <textarea id="edit-note-content" class="text-input" rows="4" style="line-height:1.68; min-height:104px;">${escapeHtml(editState.content)}</textarea>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
             <select id="edit-note-room" class="text-input">
               ${ROOMS.map((r) => `<option value="${r.id}" ${editState.roomId === r.id ? 'selected' : ''}>${escapeHtml(getRoomText(r.id, lang).full)}</option>`).join('')}
             </select>
@@ -148,7 +157,10 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
               ${Object.entries(ENTRY_TYPES).map(([k, v]) => `<option value="${k}" ${editState.entryType === k ? 'selected' : ''}>${escapeHtml(v[lang] || v.ko)}</option>`).join('')}
             </select>
           </div>
-          <input type="text" id="edit-note-schedule" class="text-input" value="${escapeHtml(editState.scheduledText)}" placeholder="${lang === 'en' ? 'Schedule time (optional)' : '일정 날짜·시간 (선택)'}" />
+
+          <div id="edit-schedule-wrap" style="display:${isSched ? 'block' : 'none'};">
+            <input type="text" id="edit-note-schedule" class="text-input" value="${escapeHtml(editState.scheduledText)}" placeholder="${lang === 'en' ? 'Date & time badge (e.g. Jan 6 10am)' : '일정 배지 날짜·시간 (예: 1/6 오전 10시)'}" />
+          </div>
 
           ${editState.photoIds.length ? `
             <div class="attach-preview">
@@ -159,7 +171,7 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
                 </div>`).join('')}
             </div>` : ''}
 
-          <div class="action-row" style="border-top:none; padding-top:0;">
+          <div class="action-row" style="border-top:none; padding-top:2px;">
             <input type="file" id="edit-photo-input" accept="image/*" multiple hidden />
             <button type="button" class="soft-tool-btn" id="btn-edit-add-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))} (${editState.photoIds.length}/4)</span></button>
             <button type="button" class="save-btn" id="btn-save-edit">${escapeHtml(t('saveSimple', lang))}</button>
@@ -169,9 +181,13 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
       {
         onMount(root) {
           hydrateMediaIn(root);
+          const schedWrap = root.querySelector('#edit-schedule-wrap');
           root.querySelector('#edit-note-content')?.addEventListener('input', (e) => { editState.content = e.target.value; });
           root.querySelector('#edit-note-room')?.addEventListener('change', (e) => { editState.roomId = e.target.value; });
-          root.querySelector('#edit-note-type')?.addEventListener('change', (e) => { editState.entryType = e.target.value; });
+          root.querySelector('#edit-note-type')?.addEventListener('change', (e) => {
+            editState.entryType = e.target.value;
+            if (schedWrap) schedWrap.style.display = e.target.value === 'schedule' ? 'block' : 'none';
+          });
           root.querySelector('#edit-note-schedule')?.addEventListener('input', (e) => { editState.scheduledText = e.target.value; });
 
           const fileInput = root.querySelector('#edit-photo-input');
