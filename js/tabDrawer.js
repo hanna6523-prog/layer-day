@@ -2,9 +2,9 @@ import {
   ROOMS, ROOM_FILTERS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, openModal, closeModal, showToast,
 } from './config.js?v=53';
-import { parseLine } from './classifier.js?v=53';
+import { parseLine } from './classifier.js?v=54';
 import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=53';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=55';
 
 let activeRoomId = null;
 let activeFilter = 'all';
@@ -31,22 +31,24 @@ function openRoomWriteModal(roomId, presetText = '') {
     openModal(
       `<div class="sheet">
         <div class="sheet-head">
-          <h3>${escapeHtml(t('roomWriteTitle', lang, { room: rt.full }))}</h3>
+          <h3><span>${escapeHtml(t('roomWriteTitle', lang, { room: rt.full }))}</span></h3>
           <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
-        <textarea id="room-quick-input" class="text-input" rows="5" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.7;">${escapeHtml(textVal)}</textarea>
-        ${photoIds.length ? `
-          <div class="attach-preview">
-            ${photoIds.map((pid, i) => `
-              <div class="attach-thumb-wrap">
-                <img data-media-id="${escapeHtml(pid)}" class="attach-thumb" alt="첨부 ${i + 1}" />
-                <button type="button" class="attach-remove" data-rm-room-photo="${i}">✕</button>
-              </div>`).join('')}
-          </div>` : ''}
-        <div class="action-row" style="border-top:none; padding-top:0;">
-          <input type="file" id="room-photo-input" accept="image/*" multiple hidden />
-          <button type="button" class="soft-tool-btn" id="btn-room-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))} (${photoIds.length}/4)</span></button>
-          <button type="button" class="save-btn" id="btn-room-quick-save">${escapeHtml(t('saveSimple', lang))}</button>
+        <div class="sheet-body">
+          <textarea id="room-quick-input" class="text-input" rows="4" placeholder="${escapeHtml(rt.sub)}..." style="line-height:1.68; min-height:104px;">${escapeHtml(textVal)}</textarea>
+          ${photoIds.length ? `
+            <div class="attach-preview">
+              ${photoIds.map((pid, i) => `
+                <div class="attach-thumb-wrap">
+                  <img data-media-id="${escapeHtml(pid)}" class="attach-thumb" alt="첨부 ${i + 1}" />
+                  <button type="button" class="attach-remove" data-rm-room-photo="${i}">✕</button>
+                </div>`).join('')}
+            </div>` : ''}
+          <div class="action-row" style="border-top:none; padding-top:2px;">
+            <input type="file" id="room-photo-input" accept="image/*" multiple hidden />
+            <button type="button" class="soft-tool-btn" id="btn-room-photo">${getIcon('photo')}<span>${escapeHtml(t('toolPhoto', lang))} (${photoIds.length}/4)</span></button>
+            <button type="button" class="save-btn" id="btn-room-quick-save">${escapeHtml(t('saveSimple', lang))}</button>
+          </div>
         </div>
       </div>`,
       {
@@ -130,7 +132,7 @@ function renderHouseOverview(container, navigate) {
           return `
             <button type="button" class="floor-zone" data-floor="${z.id}" style="top:${z.top}; height:${z.height};">
               <span class="floor-badge ${stat?.litToday ? 'lit' : ''}">
-                ${stat?.litToday ? `<span>${getIcon('lamp')}</span>` : ''}
+                ${stat?.litToday ? getIcon('lamp') : ''}
                 <span>${escapeHtml(label)}</span>
                 ${stat ? `<span class="floor-count">${stat.total}</span>` : ''}
               </span>
@@ -186,20 +188,20 @@ function renderRoomDetail(container, navigate) {
     listContent = `
       ${pinnedNotes.length ? `
         <section class="pinned-section">
-          <div class="pinned-label">${getIcon('pin')} ${escapeHtml(t('pinnedZoneLabel', lang))}</div>
+          <div class="pinned-label">${getIcon('pin')}<span>${escapeHtml(t('pinnedZoneLabel', lang))}</span></div>
           ${pinnedNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}
         </section>` : ''}
       ${regularNotes.map((n) => renderNoteCard(n, lang, { showRoomPill: false })).join('')}`;
   }
 
   container.innerHTML = `
-    <header class="topbar" style="border-bottom:1px solid var(--border-soft);">
-      <button type="button" id="btn-back-house" style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); padding:6px 8px 6px 0;">${escapeHtml(t('backHouse', lang))}</button>
-      <strong style="font-size:var(--fs-body);">${escapeHtml(rt.full)}</strong>
-      <button type="button" id="btn-room-add" style="background:var(--warm); color:#FFF; padding:8px 15px; border-radius:14px; font-size:var(--fs-sm); font-weight:800;">${escapeHtml(t('addMemo', lang))}</button>
+    <header class="topbar" style="border-bottom:1px solid var(--border-soft); min-height:70px;">
+      <button type="button" id="btn-back-house" style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); padding:8px 10px 8px 0;">${escapeHtml(t('backHouse', lang))}</button>
+      <strong style="font-size:var(--fs-body); letter-spacing:0.2px;">${escapeHtml(rt.full)}</strong>
+      <button type="button" id="btn-room-add" style="background:var(--warm); color:#FFF; padding:9px 16px; border-radius:15px; font-size:var(--fs-sm); font-weight:800;">${escapeHtml(t('addMemo', lang))}</button>
     </header>
 
-    <div class="page-pad" style="padding-top:12px;">
+    <div class="page-pad" style="padding-top:14px;">
       <section class="banner-card">
         <div class="banner-art-box" style="background:${rt.bg};">
           <img src="${ASSETS.rooms[rt.id]}" alt="${escapeHtml(rt.name)}" class="banner-img" id="room-banner-img" decoding="async" />
@@ -218,7 +220,7 @@ function renderRoomDetail(container, navigate) {
           </div>
         </div>` : ''}
 
-      <div id="room-notes-slot" style="display:flex; flex-direction:column; gap:12px;">${listContent}</div>
+      <div id="room-notes-slot" style="display:flex; flex-direction:column; gap:13px;">${listContent}</div>
     </div>`;
 
   container.querySelector('#room-banner-img')?.addEventListener('error', (e) => e.target.classList.add('is-broken'));
