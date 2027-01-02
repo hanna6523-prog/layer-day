@@ -3,7 +3,7 @@ import {
   getRoomText, t, escapeHtml, formatDate, openModal, showToast,
 } from './config.js?v=53';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=55';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=58';
 
 function getMonthKey(ts) {
   const d = new Date(ts);
