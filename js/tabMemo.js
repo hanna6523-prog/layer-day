@@ -9,8 +9,8 @@ import { matchHangul } from './hangul.js?v=51';
 import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=53';
 import { openPhotoCuratorModal } from './photoCurator.js?v=53';
 import {
-  renderNoteCard, bindNoteCardActions, openEditNoteModal, openLightbox, hydrateMediaIn,
-} from './noteUi.js?v=53';
+  renderTypePill, renderNoteCard, bindNoteCardActions, openEditNoteModal, openLightbox, hydrateMediaIn,
+} from './noteUi.js?v=55';
 
 const DAILY_CHECK_KEY = 'layer_day_daily_checks_v1';
 
@@ -74,11 +74,11 @@ function openTodaySheet() {
   openModal(
     `<div class="sheet">
       <div class="sheet-head">
-        <h3>${escapeHtml(t('todayTitle', lang, { n: todayNotes.length }))}</h3>
+        <h3><span>${escapeHtml(t('todayTitle', lang, { n: todayNotes.length }))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body" id="today-sheet-body">
-        ${plans.length ? `<div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); display:flex; align-items:center; gap:6px;">${getIcon('schedule')} ${escapeHtml(t('upcomingSection', lang))}</div>${plans.map((n) => renderNoteCard(n, lang)).join('')}<div class="divider"></div>` : ''}
+        ${plans.length ? `<div style="font-size:var(--fs-sm); font-weight:800; color:var(--ink-2); display:flex; align-items:center; gap:7px;">${getIcon('schedule')}<span>${escapeHtml(t('upcomingSection', lang))}</span></div>${plans.map((n) => renderNoteCard(n, lang)).join('')}<div class="divider"></div>` : ''}
         ${!todayOnly.length && !plans.length ? `<div class="empty-card">${renderMascot('lobby')}${escapeHtml(t('todayEmpty', lang)).replace(/\n/g, '<br/>')}</div>` : todayOnly.map((n) => renderNoteCard(n, lang)).join('')}
       </div>
     </div>`,
@@ -94,14 +94,14 @@ function openGoalSheet() {
   const checkedToday = loadDailyChecks();
 
   const quickCheckHtml = `
-    <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+    <div class="card" style="display:flex; flex-direction:column; gap:11px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong style="font-size:var(--fs-sm); display:inline-flex; align-items:center; gap:6px;">
-          ${getIcon('habit')} ${lang === 'en' ? "Today's Quick Check" : '오늘의 작은 체크'}
+        <strong style="font-size:var(--fs-sm); display:inline-flex; align-items:center; gap:7px;">
+          ${getIcon('habit')}<span>${lang === 'en' ? "Today's Quick Check" : '오늘의 작은 체크'}</span>
         </strong>
         <span style="font-size:var(--fs-xs); font-weight:800; color:var(--sage);">${checkedToday.length} / ${habits.length}</span>
       </div>
-      <div style="display:flex; flex-wrap:wrap; gap:7px;">
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
         ${habits.map((h) => {
           const on = checkedToday.includes(h);
           return `<button type="button" class="habit-chip ${on ? 'active' : ''}" data-daily-check="${escapeHtml(h)}">${on ? '✓ ' : ''}${escapeHtml(h)}</button>`;
@@ -118,7 +118,7 @@ function openGoalSheet() {
         const goalTitle = lang === 'en' && g.titleEn ? g.titleEn : g.title;
         return `
           <div class="card">
-            <div class="note-top" style="margin-bottom:6px;">
+            <div class="note-top" style="margin-bottom:8px;">
               <span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(t('goalLinked', lang, { room: rt.full }))}</span>
               <button type="button" class="close-btn" style="font-size:var(--fs-xs);" data-del-goal="${escapeHtml(g.id)}">${escapeHtml(t('delete', lang))}</button>
             </div>
@@ -131,7 +131,7 @@ function openGoalSheet() {
   openModal(
     `<div class="sheet">
       <div class="sheet-head">
-        <h3>${ICONS.target} ${escapeHtml(t('goalTitle', lang))}</h3>
+        <h3>${ICONS.target}<span>${escapeHtml(t('goalTitle', lang))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
@@ -144,7 +144,7 @@ function openGoalSheet() {
             ${ROOMS.map((r) => `<option value="${r.id}">${escapeHtml(getRoomText(r.id, lang).full)}</option>`).join('')}
           </select>
           <div style="font-size:var(--fs-xs); font-weight:700; color:var(--muted);">${escapeHtml(t('goalFreqLabel', lang))}</div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
             <button type="button" class="chip-btn" data-goal-preset="4">${escapeHtml(t('goalPreset1', lang))}</button>
             <button type="button" class="chip-btn" data-goal-preset="8">${escapeHtml(t('goalPreset2', lang))}</button>
             <button type="button" class="chip-btn" data-goal-preset="20">${escapeHtml(t('goalPreset3', lang))}</button>
@@ -204,7 +204,7 @@ function openSearchSheet() {
   openModal(
     `<div class="sheet" style="height:82dvh;">
       <div class="sheet-head">
-        <h3>${ICONS.search} ${escapeHtml(t('searchTitle', lang))}</h3>
+        <h3>${ICONS.search}<span>${escapeHtml(t('searchTitle', lang))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <input type="search" id="search-modal-input" class="text-input" placeholder="${escapeHtml(t('searchPlaceholder', lang))}" />
@@ -240,12 +240,12 @@ function openWrapUpModal() {
       ? buildKeywordSummary(item.content)
       : item.content;
     return `
-      <div class="card note-card" style="padding:15px;">
+      <div class="card note-card" style="padding:16px;">
         <div class="note-top">
           <span class="note-date">${formatDate(item.createdAt, lang)}</span>
           ${longItem ? `
             <button type="button" class="act-chip ${item.compactOnMove ? 'on' : ''}" data-wrap-compact="${escapeHtml(item.id)}">
-              ${getIcon('spark')} ${escapeHtml(item.compactOnMove ? t('deskCompactOn', lang) : t('deskCompactOff', lang))}
+              ${getIcon('spark')}<span>${escapeHtml(item.compactOnMove ? t('deskCompactOn', lang) : t('deskCompactOff', lang))}</span>
             </button>` : ''}
         </div>
         <div class="note-body ${longItem && !item.compactOnMove ? 'desk-clamp' : ''}" style="font-size:var(--fs-sm);">${escapeHtml(previewText)}</div>
@@ -262,7 +262,7 @@ function openWrapUpModal() {
   openModal(
     `<div class="sheet">
       <div class="sheet-head">
-        <h3>${ICONS.telescope} ${escapeHtml(t('wrapModalTitle', lang))}</h3>
+        <h3>${ICONS.telescope}<span>${escapeHtml(t('wrapModalTitle', lang))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
       <div class="sheet-body">
@@ -272,7 +272,7 @@ function openWrapUpModal() {
         ${rowsHtml}
       </div>
       <button type="button" class="primary-btn" id="btn-confirm-wrap">
-        ${getIcon('lamp')} ${escapeHtml(t('wrapConfirmBtn', lang, { n: deskNotes.length }))}
+        ${getIcon('lamp')}<span>${escapeHtml(t('wrapConfirmBtn', lang, { n: deskNotes.length }))}</span>
       </button>
     </div>`,
     {
@@ -303,9 +303,21 @@ function openWrapUpModal() {
   );
 }
 
+function renderDeskSummary(deskNotes, lang) {
+  if (!deskNotes.length) return '';
+  const counts = {};
+  deskNotes.forEach((n) => { counts[n.roomId] = (counts[n.roomId] || 0) + 1; });
+  const pills = ROOMS
+    .filter((r) => counts[r.id])
+    .map((r) => {
+      const rt = getRoomText(r.id, lang);
+      return `<span class="desk-summary-pill" style="background:${r.bg}; color:${r.color};">${escapeHtml(rt.short)} ${counts[r.id]}</span>`;
+    });
+  return pills.length ? `<div class="desk-summary-row">${pills.join('')}</div>` : '';
+}
+
 function renderDeskCard(item, lang) {
   const rt = getRoomText(item.roomId, lang);
-  const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
   const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
   const pids = (item.photoIds || []).slice(0, 4);
   const longItem = isLongText(item.content);
@@ -348,10 +360,6 @@ function renderDeskCard(item, lang) {
        </div>`
     : '';
 
-  const schedBadge = item.scheduledText
-    ? `<span class="type-pill" style="background:${item.isDone ? '#EDF5EF' : '#EBF2FA'}; color:${item.isDone ? '#3D624E' : '#3F658B'};">${getIcon('schedule')} ${escapeHtml(item.scheduledText)}${item.isDone ? ' · ✓' : ''}</span>`
-    : '';
-
   const pickerHtml = pickerOpen
     ? `<div class="room-row" style="margin-top:2px;">
          ${ROOMS.map((r) => {
@@ -370,8 +378,7 @@ function renderDeskCard(item, lang) {
             <span>${escapeHtml(rt.full)}</span>
             <span style="font-size:11px; opacity:0.75;">▾</span>
           </button>
-          ${item.entryType !== 'note' ? `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)} ${escapeHtml(et[lang] || et.ko)}</span>` : ''}
-          ${schedBadge}
+          ${renderTypePill(item, lang)}
         </div>
         <span class="note-date">${formatDate(item.createdAt, lang)}</span>
       </div>
@@ -381,12 +388,12 @@ function renderDeskCard(item, lang) {
       ${kwRowHtml}
       ${compactPreviewHtml}
       <div class="note-footer">
-        <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel || '')}</span>
+        ${item.habitLabel ? `<span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel)}</span>` : ''}
         <div class="note-actions">
-          ${item.entryType === 'schedule' ? `<button type="button" class="act-chip ${item.isDone ? 'done-on' : ''}" data-desk-todo="${escapeHtml(item.id)}">${getIcon('check')} ${escapeHtml(item.isDone ? t('actDoneOn', lang) : t('actDone', lang))}</button>` : ''}
-          ${longItem ? `<button type="button" class="act-chip ${item.compactOnMove ? 'on' : ''}" data-desk-compact="${escapeHtml(item.id)}">${getIcon('spark')} ${escapeHtml(item.compactOnMove ? t('deskCompactOn', lang) : t('deskCompactOff', lang))}</button>` : ''}
-          <button type="button" class="act-chip" data-desk-edit="${escapeHtml(item.id)}">${getIcon('edit')} ${escapeHtml(t('actEdit', lang))}</button>
-          <button type="button" class="act-chip del" data-desk-del="${escapeHtml(item.id)}">${getIcon('trash')}</button>
+          ${item.entryType === 'schedule' ? `<button type="button" class="act-chip ${item.isDone ? 'done-on' : ''}" data-desk-todo="${escapeHtml(item.id)}">${getIcon('check')}<span>${escapeHtml(item.isDone ? t('actDoneOn', lang) : t('actDone', lang))}</span></button>` : ''}
+          ${longItem ? `<button type="button" class="act-chip ${item.compactOnMove ? 'on' : ''}" data-desk-compact="${escapeHtml(item.id)}">${getIcon('spark')}<span>${escapeHtml(item.compactOnMove ? t('deskCompactOn', lang) : t('deskCompactOff', lang))}</span></button>` : ''}
+          <button type="button" class="act-chip" data-desk-edit="${escapeHtml(item.id)}">${getIcon('edit')}<span>${escapeHtml(t('actEdit', lang))}</span></button>
+          <button type="button" class="act-chip del" data-desk-del="${escapeHtml(item.id)}" aria-label="삭제">${getIcon('trash')}</button>
         </div>
       </div>
     </article>`;
@@ -433,7 +440,7 @@ export function renderMemoTab(container, { openSettings }) {
 
       ${schedCount || todoCount ? `
         <button type="button" class="status-strip" id="btn-open-upcoming">
-          <span class="strip-main">${getIcon('schedule')} ${escapeHtml(t('upcomingBar', lang, { s: schedCount, t: todoCount }))}</span>
+          <span class="strip-main">${getIcon('schedule')}<span>${escapeHtml(t('upcomingBar', lang, { s: schedCount, t: todoCount }))}</span></span>
           <span style="font-size:20px; color:var(--muted);">›</span>
         </button>` : ''}
 
@@ -461,9 +468,10 @@ export function renderMemoTab(container, { openSettings }) {
 
       <section class="desk-section" id="desk-section">
         <div class="desk-head">
-          <span class="desk-title">${getIcon('note')} ${escapeHtml(t('deskTitle', lang, { n: deskNotes.length }))}</span>
+          <span class="desk-title">${getIcon('note')}<span>${escapeHtml(t('deskTitle', lang, { n: deskNotes.length }))}</span></span>
           <span class="desk-sub">${escapeHtml(t('deskSub', lang))}</span>
         </div>
+        ${renderDeskSummary(deskNotes, lang)}
 
         ${!deskNotes.length
           ? `<div class="desk-empty">${renderMascot('lobby')}${escapeHtml(t('deskEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
