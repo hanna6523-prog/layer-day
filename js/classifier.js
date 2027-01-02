@@ -5,6 +5,11 @@ const STOP_WORDS = new Set([
   'today','tomorrow','yesterday','just','very','really','this','that','with','from','about','have','been',
 ]);
 
+// 키워드 태그(#)에서 제외할 일반 동작·진행어
+const KW_STOP_WORDS = new Set([
+  '도착','입장','퇴장','출발','귀가','탑승','하차','이동','시작','완료','끝남','예약','방문','진행','확인','정리','준비','기록','메모',
+]);
+
 const KO_HOURS = {
   한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 열한: 11, 열두: 12,
 };
@@ -45,7 +50,8 @@ const ROOM_WEIGHTS = {
     [/생각|질문|왜\s|wonder|thought|\?$/i, 1.5],
   ],
   daily: [
-    [/산책|카페|점심|저녁|날씨|외식|기분|운동|차\s?한\s?잔|노을|커피|간식|롯데월드|에버랜드|나들이|놀이공원|여행|소풍|공원|맛집|도착|입장|퇴장|귀가|탑승|🙏|walk|coffee|sunset/i, 2],
+    [/산책|카페|점심|저녁|날씨|외식|기분|운동|차\s?한\s?잔|노을|커피|간식|짜장면|브런치|디저트|맛집|🙏|walk|coffee|sunset/i, 2],
+    [/롯데월드|에버랜드|나들이|놀이공원|퍼레이드|동화극장|키즈토리아|신밧드|어트랙션|놀이기구|키즈카페|아쿠아리움|동물원|식물원|여행|소풍|공원|캠핑|도착|입장|퇴장|귀가|탑승/i, 2.5],
   ],
 };
 
@@ -61,7 +67,9 @@ const DATE_PATTERNS = [
 
 const FUTURE_DATE_RX = /(내일|모레|글피|다음\s*주|이번\s*주|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\/\d{1,2}|[월화수목금토일]요일|tomorrow|next week)/i;
 const PAST_OR_LOG_RX = /(어제|그제|지난\s?주|다녀옴|다녀왔|갔다옴|갔다왔|끝남|끝났|완료함|마쳤|했음|했어|였다|이었|도착|입장|퇴장|귀가|탑승|하차|완성|가동|성공|먹음|먹었|마심|마셨|갔음|왔음|went|finished|arrived|done)/i;
-const SCHEDULE_INTENT_RX = /(약속|예약|치과|병원|회의|모임|상담|마감|수업|레슨|방문|만나|출발\s?예정|미팅|면접|meeting|appt|dentist|call|booking)/i;
+const SCHEDULE_INTENT_RX = /(약속|예약|치과|병원|접종|검진|회의|모임|상담|마감|수업|레슨|예비소집일|소집일|입학식|졸업식|참관수업|학부모|방문|만나|출발\s?예정|미팅|면접|meeting|appt|dentist|call|booking)/i;
+const OUTING_LOG_RX = /(롯데월드|에버랜드|퍼레이드|동화극장|키즈토리아|신밧드|놀이공원|어트랙션|놀이기구|키즈카페|아쿠아리움|나들이|소풍|동물원|여행)/;
+const CLOCK_TIME_GLOBAL_RX = /(?:\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*시(?:\s*\d{1,2}\s*분|\s*반)?/g;
 const HOMONYM_AUDIT_RX = /(감사팀|감사원|감사실|세무\s?감사|회계\s?감사|내부\s?감사|외부\s?감사)/;
 const NEGATIVE_GRATITUDE_RX = /(안\s?고마|안\s?감사|감사하지\s?않|고맙지\s?않)/;
 const CANCEL_SCHEDULE_RX = /(취소됨|취소됐|취소함|미뤄짐|미뤄졌|cancelled|canceled)/i;
@@ -130,7 +138,7 @@ export function extractKeywords(text = '', max = 4) {
     const w = stripKoreanJosa(rawWord);
     const low = w.toLowerCase();
     if (w.length < 2 || w.length > 10) continue;
-    if (/^\d+$/.test(w) || STOP_WORDS.has(low)) continue;
+    if (/^\d+$/.test(w) || STOP_WORDS.has(low) || KW_STOP_WORDS.has(low)) continue;
     if (/(했다|한다|였다|이다|있다|없다|같다|됐다|해서|하고|인데|먹었다|갔다|왔다|봤다|보고|했다가)$/.test(w)) continue;
     if (!seen.has(low)) {
       seen.add(low);
@@ -208,6 +216,9 @@ export function parseLine(rawLine = '', learnedMap = {}) {
   const isElapsedToday = isElapsedClockTime(rawDateHit, clean);
   const hasFutureDate = FUTURE_DATE_RX.test(clean);
   const hasScheduleIntent = SCHEDULE_INTENT_RX.test(clean);
+  const clockMatches = clean.match(CLOCK_TIME_GLOBAL_RX) || [];
+  // 미래 날짜 없이 시각이 2개 이상 이어지거나 당일 나들이 동선인 경우: 일정이 아닌 일상 타임로그로 취급
+  const isIntraDayTimeline = !hasFutureDate && (clockMatches.length >= 2 || OUTING_LOG_RX.test(clean));
   const bodyNoPunct = clean.replace(/[.!?~]+$/g, '').trim();
 
   if (entryType === 'note') {
@@ -218,6 +229,7 @@ export function parseLine(rawLine = '', learnedMap = {}) {
       !isPastOrLog &&
       !isCancelled &&
       !isElapsedToday &&
+      !isIntraDayTimeline &&
       (hasFutureDate || hasScheduleIntent)
     ) {
       entryType = 'schedule';
@@ -241,7 +253,7 @@ export function parseLine(rawLine = '', learnedMap = {}) {
 
   if (!explicit) {
     for (const [kw, rId] of Object.entries(learnedMap || {})) {
-      if (kw.length >= 2 && !STOP_WORDS.has(kw) && (clean.includes(kw) || compact.includes(kw))) {
+      if (kw.length >= 2 && !STOP_WORDS.has(kw) && !KW_STOP_WORDS.has(kw) && (clean.includes(kw) || compact.includes(kw))) {
         scores[rId] = (scores[rId] || 0) + 4;
       }
     }
