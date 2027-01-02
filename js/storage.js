@@ -1,5 +1,5 @@
-import { DEFAULT_GOALS, showToast } from './config.js?v=51';
-import { extractKeyword } from './classifier.js?v=51';
+import { DEFAULT_GOALS, showToast } from './config.js?v=53';
+import { extractKeyword, isLongText, buildKeywordSummary } from './classifier.js?v=53';
 
 const STORAGE_KEY = 'layer_day_web_v2';
 const DRAFT_KEY = 'layer_day_draft_v5';
@@ -171,7 +171,7 @@ export const mediaStore = {
 
 function createDefaultState() {
   return {
-    notes: [], learnedMap: {}, inboxCandidates: [],
+    notes: [], deskNotes: [], learnedMap: {}, inboxCandidates: [],
     goals: DEFAULT_GOALS, fontKey: 'gothic', fontSize: 'large', lang: 'ko',
   };
 }
@@ -190,6 +190,14 @@ function normalizeNote(n) {
     isHighlight: Boolean(n.isHighlight),
     createdAt: Number(n.createdAt) || Date.now(),
     updatedAt: Number(n.updatedAt) || Number(n.createdAt) || Date.now(),
+  };
+}
+
+function normalizeDeskNote(n) {
+  return {
+    ...normalizeNote(n),
+    id: n.id || `desk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    compactOnMove: Boolean(n.compactOnMove),
   };
 }
 
@@ -214,7 +222,6 @@ function loadState() {
     const cleanedInbox = Array.isArray(parsed.inboxCandidates)
       ? parsed.inboxCandidates.filter((it) => it && it.id !== 'demo_photo_1' && it.id !== 'demo_shot_1')
       : [];
-    const notes = Array.isArray(parsed.notes) ? parsed.notes.map(normalizeNote) : [];
     return {
       ...createDefaultState(),
       ...parsed,
@@ -223,7 +230,8 @@ function loadState() {
       lang: parsed.lang === 'en' ? 'en' : 'ko',
       learnedMap: parsed.learnedMap && typeof parsed.learnedMap === 'object' ? parsed.learnedMap : {},
       goals: normalizeGoals(parsed.goals),
-      notes,
+      notes: Array.isArray(parsed.notes) ? parsed.notes.map(normalizeNote) : [],
+      deskNotes: Array.isArray(parsed.deskNotes) ? parsed.deskNotes.map(normalizeDeskNote) : [],
       inboxCandidates: cleanedInbox,
     };
   } catch {
@@ -233,6 +241,17 @@ function loadState() {
 
 let state = loadState();
 const listeners = new Set();
+
+function collectActiveMediaIds(st) {
+  const active = new Set();
+  (st.notes || []).forEach((n) => (n.photoIds || []).forEach((id) => active.add(id)));
+  (st.deskNotes || []).forEach((n) => (n.photoIds || []).forEach((id) => active.add(id)));
+  (st.inboxCandidates || []).forEach((it) => {
+    if (it.bestPhotoId) active.add(it.bestPhotoId);
+    (it.alternativePhotoIds || []).forEach((id) => active.add(id));
+  });
+  return active;
+}
 
 function commitState(nextState, { notify = true, allowRollback = true } = {}) {
   const prevState = state;
@@ -303,13 +322,7 @@ async function migrateLegacyPhotos() {
       }
     }
 
-    const activeIds = new Set();
-    (state.notes || []).forEach((n) => (n.photoIds || []).forEach((id) => activeIds.add(id)));
-    (state.inboxCandidates || []).forEach((it) => {
-      if (it.bestPhotoId) activeIds.add(it.bestPhotoId);
-      (it.alternativePhotoIds || []).forEach((id) => activeIds.add(id));
-    });
-    await mediaStore.gcOrphans(activeIds);
+    await mediaStore.gcOrphans(collectActiveMediaIds(state));
   } catch { /* ignore */ }
 }
 
@@ -336,6 +349,134 @@ export const store = {
   getState: () => state,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
+  // --- 오늘의 책상 (임시 보관함) ---
+  addDeskNotesBatch(payloads = []) {
+    if (!payloads.length) return [];
+    const now = Date.now();
+    const nextLearned = { ...state.learnedMap };
+    const created = payloads.map((p, idx) => {
+      const item = normalizeDeskNote({
+        id: `desk_${now + idx}_${Math.random().toString(36).slice(2, 6)}`,
+        roomId: p.roomId || 'daily',
+        content: String(p.content || '').trim(),
+        photoIds: p.photoIds || [],
+        habitLabel: p.habitLabel || '',
+        entryType: p.entryType || 'note',
+        scheduledText: p.scheduledText || '',
+        isDone: Boolean(p.isDone),
+        compactOnMove: false,
+        createdAt: now + idx,
+        updatedAt: now + idx,
+      });
+      if (p.manualChanged) {
+        const kw = extractKeyword(item.content);
+        if (kw) nextLearned[kw] = item.roomId;
+      }
+      return item;
+    });
+
+    const nextState = {
+      ...state,
+      deskNotes: [...[...created].reverse(), ...state.deskNotes],
+      learnedMap: nextLearned,
+    };
+    const ok = commitState(nextState, { notify: true });
+    return ok ? created : [];
+  },
+
+  updateDeskNote(id, patch) {
+    const target = state.deskNotes.find((n) => n.id === id);
+    if (!target) return;
+    const nextLearned = { ...state.learnedMap };
+    if (patch.roomId && target.roomId !== patch.roomId) {
+      const kw = extractKeyword(patch.content || target.content);
+      if (kw) nextLearned[kw] = patch.roomId;
+    }
+
+    const prevIds = target.photoIds || [];
+    const nextIds = Array.isArray(patch.photoIds) ? patch.photoIds.slice(0, 4) : prevIds;
+    const removedIds = prevIds.filter((pid) => !nextIds.includes(pid));
+
+    const nextState = {
+      ...state,
+      deskNotes: state.deskNotes.map((n) =>
+        n.id === id ? normalizeDeskNote({ ...n, ...patch, photoIds: nextIds, updatedAt: Date.now() }) : n
+      ),
+      learnedMap: nextLearned,
+    };
+    if (commitState(nextState, { notify: true }) && removedIds.length) {
+      const stillUsed = collectActiveMediaIds(nextState);
+      mediaStore.removeIds(removedIds.filter((pid) => !stillUsed.has(pid)));
+    }
+  },
+
+  deleteDeskNote(id) {
+    const target = state.deskNotes.find((n) => n.id === id);
+    const removedIds = target?.photoIds || [];
+    const nextState = { ...state, deskNotes: state.deskNotes.filter((n) => n.id !== id) };
+    if (commitState(nextState, { notify: true }) && removedIds.length) {
+      const stillUsed = collectActiveMediaIds(nextState);
+      mediaStore.removeIds(removedIds.filter((pid) => !stillUsed.has(pid)));
+    }
+  },
+
+  toggleDeskTodo(id) {
+    commitState({
+      ...state,
+      deskNotes: state.deskNotes.map((n) => (n.id === id ? { ...n, isDone: !n.isDone } : n)),
+    });
+  },
+
+  toggleDeskCompact(id) {
+    commitState({
+      ...state,
+      deskNotes: state.deskNotes.map((n) => (n.id === id ? { ...n, compactOnMove: !n.compactOnMove } : n)),
+    });
+  },
+
+  commitDeskToRooms(targetIds = null) {
+    const idSet = Array.isArray(targetIds) ? new Set(targetIds) : null;
+    const toMove = idSet ? state.deskNotes.filter((n) => idSet.has(n.id)) : [...state.deskNotes];
+    if (!toMove.length) return [];
+
+    const remain = idSet ? state.deskNotes.filter((n) => !idSet.has(n.id)) : [];
+    const movedNotes = toMove.map((d) => {
+      const finalContent = d.compactOnMove && isLongText(d.content)
+        ? buildKeywordSummary(d.content, state.lang)
+        : d.content;
+      return normalizeNote({
+        id: `note_${d.createdAt}_${Math.random().toString(36).slice(2, 6)}`,
+        roomId: d.roomId,
+        content: finalContent,
+        photoIds: d.photoIds,
+        habitLabel: d.habitLabel,
+        entryType: d.entryType,
+        scheduledText: d.scheduledText,
+        isDone: d.isDone,
+        isPinned: false,
+        isHighlight: false,
+        createdAt: d.createdAt,
+        updatedAt: Date.now(),
+      });
+    });
+
+    const mergedNotes = [...movedNotes, ...state.notes].sort((a, b) => b.createdAt - a.createdAt);
+    const ok = commitState({ ...state, notes: mergedNotes, deskNotes: remain }, { notify: true });
+    return ok ? movedNotes : [];
+  },
+
+  // 날짜가 바뀐 어제 이전 책상 메모를 자동으로 각 방으로 이동
+  autoCommitPastDeskNotes() {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const pastIds = state.deskNotes
+      .filter((n) => n.createdAt < startOfToday.getTime())
+      .map((n) => n.id);
+    if (!pastIds.length) return [];
+    return this.commitDeskToRooms(pastIds);
+  },
+
+  // --- 방 보관함 ---
   addNote(payload) { return this.addNotesBatch([payload])[0]; },
 
   addNotesBatch(payloads = []) {
@@ -392,7 +533,8 @@ export const store = {
       learnedMap: nextLearned,
     };
     if (commitState(nextState, { notify: true }) && removedIds.length) {
-      mediaStore.removeIds(removedIds);
+      const stillUsed = collectActiveMediaIds(nextState);
+      mediaStore.removeIds(removedIds.filter((pid) => !stillUsed.has(pid)));
     }
   },
 
@@ -401,7 +543,8 @@ export const store = {
     const removedIds = target?.photoIds || [];
     const nextState = { ...state, notes: state.notes.filter((n) => n.id !== id) };
     if (commitState(nextState, { notify: true }) && removedIds.length) {
-      mediaStore.removeIds(removedIds);
+      const stillUsed = collectActiveMediaIds(nextState);
+      mediaStore.removeIds(removedIds.filter((pid) => !stillUsed.has(pid)));
     }
   },
 
@@ -433,12 +576,7 @@ export const store = {
     if (commitState(nextState) && target) {
       const ids = [...(target.alternativePhotoIds || [])];
       if (target.bestPhotoId) ids.push(target.bestPhotoId);
-      const stillUsed = new Set();
-      nextState.notes.forEach((n) => (n.photoIds || []).forEach((pid) => stillUsed.add(pid)));
-      nextState.inboxCandidates.forEach((it) => {
-        if (it.bestPhotoId) stillUsed.add(it.bestPhotoId);
-        (it.alternativePhotoIds || []).forEach((pid) => stillUsed.add(pid));
-      });
+      const stillUsed = collectActiveMediaIds(nextState);
       mediaStore.removeIds(ids.filter((pid) => !stillUsed.has(pid)));
     }
   },
@@ -480,6 +618,7 @@ export const store = {
     const photos = {};
     const neededIds = new Set();
     state.notes.forEach((n) => (n.photoIds || []).forEach((id) => neededIds.add(id)));
+    state.deskNotes.forEach((n) => (n.photoIds || []).forEach((id) => neededIds.add(id)));
     for (const id of neededIds) {
       const blob = await mediaStore.getBlob(id);
       if (blob) photos[id] = await blobToDataUrl(blob);
@@ -505,6 +644,7 @@ export const store = {
       fontSize: ['normal', 'large', 'xlarge'].includes(parsed.fontSize) ? parsed.fontSize : 'large',
       lang: parsed.lang === 'en' ? 'en' : 'ko',
       notes: parsed.notes.map(normalizeNote),
+      deskNotes: Array.isArray(parsed.deskNotes) ? parsed.deskNotes.map(normalizeDeskNote) : [],
       learnedMap: parsed.learnedMap && typeof parsed.learnedMap === 'object' ? parsed.learnedMap : {},
       goals: normalizeGoals(parsed.goals),
       inboxCandidates: Array.isArray(parsed.inboxCandidates) ? parsed.inboxCandidates : [],
