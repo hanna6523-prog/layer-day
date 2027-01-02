@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=52" />
+  <link rel="stylesheet" href="./style.css?v=53" />
 </head>
 <body data-font="gothic" data-size="large">
   <div id="app-shell">
@@ -31,11 +31,11 @@
   <script>
     window.__LAYER_DAY_BOOTED__ = false;
     window.__LAYER_DAY_ERRORS__ = [];
-    function showBootDiag(reason) {
+    window.showBootDiag = function (reason) {
       if (window.__LAYER_DAY_BOOTED__) return;
       var vp = document.getElementById('app-viewport');
       if (!vp) return;
-      var detail = reason || window.__LAYER_DAY_ERRORS__.join('\n') || '스크립트 모듈을 불러오지 못했습니다. 1부·2부 파일이 모두 v5.2로 저장되었는지 확인해 주세요.';
+      var detail = reason || window.__LAYER_DAY_ERRORS__.join('\n') || '모듈 로딩 시간이 초과되었습니다. Actions 배포 완료 후 새로고침해 주세요.';
       vp.innerHTML =
         '<div style="padding:28px 20px; font-family:sans-serif; color:#3D312A;">' +
         '<div style="background:#FFFDF9; border:1px solid #EBE3D7; border-radius:20px; padding:22px; line-height:1.65;">' +
@@ -45,21 +45,31 @@
         String(detail).replace(/</g, '&lt;') + '</pre>' +
         '<button onclick="location.reload(true)" style="background:#C67D5B; color:#FFF; border:none; border-radius:14px; padding:10px 18px; font-size:14px; font-weight:700;">새로고침</button>' +
         '</div></div>';
-    }
+    };
     window.addEventListener('error', function (e) {
       var msg = (e.message || 'Script error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '');
       window.__LAYER_DAY_ERRORS__.push(msg);
-      showBootDiag(msg);
+      window.showBootDiag(msg);
     });
     window.addEventListener('unhandledrejection', function (e) {
       var msg = 'Promise: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason));
       window.__LAYER_DAY_ERRORS__.push(msg);
-      showBootDiag(msg);
+      window.showBootDiag(msg);
     });
     setTimeout(function () {
-      if (!window.__LAYER_DAY_BOOTED__) showBootDiag();
-    }, 3500);
+      if (!window.__LAYER_DAY_BOOTED__) window.showBootDiag();
+    }, 10000);
   </script>
-  <script type="module" src="./js/app.js?v=52"></script>
+  <script type="module">
+    import('./js/app.js?v=53')
+      .then(function () {
+        if (!window.__LAYER_DAY_BOOTED__) {
+          window.showBootDiag('js/app.js가 실행되지 않았습니다. 맨 아랫줄 init();가 포함되었는지 확인해 주세요.');
+        }
+      })
+      .catch(function (err) {
+        window.showBootDiag('모듈 불러오기 실패: ' + (err && err.message ? err.message : String(err)));
+      });
+  </script>
 </body>
 </html>
