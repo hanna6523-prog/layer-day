@@ -1,12 +1,12 @@
 import {
-  ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
-  preloadIllustrationsIdle, setModalOpenHook, isModalOpen, closeModal,
+  APP_VERSION, ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
+  preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
   t, escapeHtml, openModal, showToast,
-} from './config.js';
-import { store, mediaStore } from './storage.js';
-import { renderMemoTab } from './tabMemo.js';
-import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js';
-import { renderObservatoryTab } from './tabShelf.js';
+} from './config.js?v=51';
+import { store, mediaStore } from './storage.js?v=51';
+import { renderMemoTab } from './tabMemo.js?v=51';
+import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=51';
+import { renderObservatoryTab } from './tabShelf.js?v=51';
 
 let currentTab = 'memo';
 let navDepth = 0;
@@ -19,32 +19,6 @@ function pushNavState() {
   if (ignoringPopstate) return;
   navDepth += 1;
   try { history.pushState({ layerDayDepth: navDepth }, ''); } catch { /* ignore */ }
-}
-
-setModalOpenHook(() => pushNavState());
-
-window.addEventListener('popstate', () => {
-  ignoringPopstate = true;
-  const lbRoot = document.getElementById('lightbox-root');
-  if (lbRoot && lbRoot.innerHTML.trim()) {
-    lbRoot.innerHTML = '';
-  } else if (isModalOpen()) {
-    closeModal();
-  } else if (currentTab === 'house' && isInRoomDetail()) {
-    resetHouseView();
-    renderCurrentTab();
-  }
-  navDepth = Math.max(0, navDepth - 1);
-  setTimeout(() => { ignoringPopstate = false; }, 50);
-});
-
-// 모바일 가상 키보드 감지 → 하단 탭바 자동 숨김
-if (window.visualViewport) {
-  const fullHeight = window.innerHeight;
-  window.visualViewport.addEventListener('resize', () => {
-    const kbdOpen = window.visualViewport.height < fullHeight * 0.76;
-    document.body.classList.toggle('kbd-open', kbdOpen);
-  });
 }
 
 function renderTabBar() {
@@ -81,6 +55,37 @@ function renderCurrentTab({ preserveScroll = false } = {}) {
   else if (currentTab === 'house') renderHouseTab(viewport, { navigate });
   else renderObservatoryTab(viewport);
   if (preserveScroll) viewport.scrollTop = prevScroll;
+}
+
+setModalHooks({
+  onOpen: () => pushNavState(),
+  onClose: () => {
+    renderTabBar();
+    renderCurrentTab({ preserveScroll: true });
+  },
+});
+
+window.addEventListener('popstate', () => {
+  ignoringPopstate = true;
+  const lbRoot = document.getElementById('lightbox-root');
+  if (lbRoot && lbRoot.innerHTML.trim()) {
+    lbRoot.innerHTML = '';
+  } else if (isModalOpen()) {
+    closeModal();
+  } else if (currentTab === 'house' && isInRoomDetail()) {
+    resetHouseView();
+    renderCurrentTab();
+  }
+  navDepth = Math.max(0, navDepth - 1);
+  setTimeout(() => { ignoringPopstate = false; }, 50);
+});
+
+if (window.visualViewport) {
+  const fullHeight = window.innerHeight;
+  window.visualViewport.addEventListener('resize', () => {
+    const kbdOpen = window.visualViewport.height < fullHeight * 0.76;
+    document.body.classList.toggle('kbd-open', kbdOpen);
+  });
 }
 
 function openRoomGuideModal() {
@@ -178,7 +183,7 @@ async function openSettingsModal() {
           <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')} ${escapeHtml(t('resetAll', lang))}</span><span>›</span></button>
         </div>
 
-        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v5.0</div>
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v${APP_VERSION}</div>
       </div>
     </div>`,
     {
@@ -253,13 +258,13 @@ function init() {
 
   store.subscribe(() => {
     renderTabBar();
-    // 모달이 열려 있으면 모달 내부 핸들러가 자체 갱신하므로 배경 탭 재렌더는 생략
-    if (!isModalOpen()) {
+    if (!isModalOpen() && document.activeElement?.id !== 'lobby-textarea') {
       renderCurrentTab({ preserveScroll: true });
     }
   });
 
   renderCurrentTab();
+  window.__LAYER_DAY_BOOTED__ = true;
 }
 
 init();
