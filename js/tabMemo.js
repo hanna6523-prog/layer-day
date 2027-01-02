@@ -10,11 +10,10 @@ import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.
 import { openPhotoCuratorModal } from './photoCurator.js?v=53';
 import {
   renderTypePill, renderNoteCard, bindNoteCardActions, openEditNoteModal, openLightbox, hydrateMediaIn,
-} from './noteUi.js?v=55';
+} from './noteUi.js?v=58';
 
 const DAILY_CHECK_KEY = 'layer_day_daily_checks_v1';
 
-// 24x24 영역에 꽉 차게 확대 리디자인한 목표 깃발 아이콘
 const GOAL_FLAG_ICON = `<svg class="svg-ico goal-ico" viewBox="0 0 24 24" fill="none" stroke="#6B4E3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V3"/><path d="M5.5 4.2c3.2-1.5 6.1 1.1 9.8-.2 1.7-.6 3.1-.2 3.7.3v8.4c-1 .9-2.8 1.3-4.6.6-3-1-5.8 1-8.9.3V4.2Z" fill="#E79A74"/><path d="M2.8 21c2-1.7 5.4-1.7 7.4 0" fill="#9EC2A8"/></svg>`;
 
 const draft = {
@@ -189,19 +188,69 @@ function openGoalSheet() {
   );
 }
 
-function openSearchSheet() {
+function renderSearchDeskCard(item, lang) {
+  const rt = getRoomText(item.roomId, lang);
+  const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
+  const pids = (item.photoIds || []).slice(0, 4);
+
+  const photosHtml = pids.length
+    ? `<div class="photo-grid cnt-${pids.length}">
+         ${pids.map((pid) => `<button type="button" class="note-photo-btn" data-lightbox="${escapeHtml(pid)}"><img data-media-id="${escapeHtml(pid)}" alt="책상 사진" class="note-photo" loading="lazy" /></button>`).join('')}
+       </div>`
+    : '';
+
+  const bodyHtml = item.entryType === 'todo'
+    ? `<div class="todo-row">
+         <button type="button" class="todo-check-btn" data-desk-todo="${escapeHtml(item.id)}" aria-label="할 일 완료">
+           <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
+         </button>
+         <div class="note-body tappable todo-text ${item.isDone ? 'done' : ''}" data-desk-edit="${escapeHtml(item.id)}">${escapeHtml(item.content)}</div>
+       </div>`
+    : `<div class="note-body tappable ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''}" data-desk-edit="${escapeHtml(item.id)}">${item.entryType === 'quote' ? `"${escapeHtml(item.content.replace(/^["“”'‘’]|["“”'‘’]$/g, ''))}"` : escapeHtml(item.content)}</div>`;
+
+  return `
+    <article class="card note-card ${cls}">
+      <div class="note-top">
+        <div class="pill-group">
+          <span class="desk-badge-pill">${lang === 'en' ? 'Desk' : '책상'}</span>
+          <span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(rt.full)}</span>
+          ${renderTypePill(item, lang, { isDesk: true })}
+        </div>
+        <span class="note-date">${formatDate(item.createdAt, lang)}</span>
+      </div>
+      ${photosHtml}
+      ${bodyHtml}
+    </article>`;
+}
+
+function openSearchSheet(initialQuery = '') {
   const { lang } = store.getState();
+  let lastQuery = initialQuery;
+
   const buildList = (q) => {
-    const { notes } = store.getState();
+    const { notes, deskNotes } = store.getState();
+    const combined = [
+      ...deskNotes.map((n) => ({ item: n, isDesk: true })),
+      ...notes.map((n) => ({ item: n, isDesk: false })),
+    ].sort((a, b) => b.item.createdAt - a.item.createdAt);
+
     const filtered = q.trim()
-      ? notes.filter((n) => {
-          const rt = getRoomText(n.roomId, lang);
-          const et = ENTRY_TYPES[n.entryType] || ENTRY_TYPES.note;
-          return matchHangul(n.content, q) || matchHangul(rt.name, q) || matchHangul(et[lang] || et.ko, q) || matchHangul(n.scheduledText || '', q);
+      ? combined.filter(({ item, isDesk }) => {
+          const rt = getRoomText(item.roomId, lang);
+          const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
+          const deskLabel = isDesk ? (lang === 'en' ? 'desk' : '책상') : '';
+          return (
+            matchHangul(item.content, q) ||
+            matchHangul(rt.name, q) ||
+            matchHangul(et[lang] || et.ko, q) ||
+            matchHangul(item.scheduledText || '', q) ||
+            (deskLabel && matchHangul(deskLabel, q))
+          );
         })
-      : notes.slice(0, 14);
+      : combined.slice(0, 14);
+
     return filtered.length
-      ? filtered.map((n) => renderNoteCard(n, lang)).join('')
+      ? filtered.map(({ item, isDesk }) => (isDesk ? renderSearchDeskCard(item, lang) : renderNoteCard(item, lang))).join('')
       : `<div class="empty-card">${escapeHtml(t('searchEmpty', lang)).replace(/\n/g, '<br/>')}</div>`;
   };
 
@@ -211,20 +260,44 @@ function openSearchSheet() {
         <h3>${ICONS.search}<span>${escapeHtml(t('searchTitle', lang))}</span></h3>
         <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
       </div>
-      <input type="search" id="search-modal-input" class="text-input" placeholder="${escapeHtml(t('searchPlaceholder', lang))}" />
-      <div class="sheet-body" id="search-results-box">${buildList('')}</div>
+      <input type="search" id="search-modal-input" class="text-input" value="${escapeHtml(initialQuery)}" placeholder="${escapeHtml(t('searchPlaceholder', lang))}" />
+      <div class="sheet-body" id="search-results-box">${buildList(initialQuery)}</div>
     </div>`,
     {
       onMount(root) {
         const input = root.querySelector('#search-modal-input');
         const box = root.querySelector('#search-results-box');
-        const rerender = () => {
-          if (!box) return;
-          box.innerHTML = buildList(input?.value || '');
-          bindNoteCardActions(box, rerender, lang);
+
+        const bindSearchDeskActions = () => {
+          box?.querySelectorAll('[data-desk-todo]').forEach((b) =>
+            b.addEventListener('click', () => {
+              store.toggleDeskTodo(b.dataset.deskTodo);
+              rerender();
+            })
+          );
+          box?.querySelectorAll('[data-desk-edit]').forEach((b) =>
+            b.addEventListener('click', () => {
+              if (window.getSelection && window.getSelection().toString()) return;
+              const target = store.getState().deskNotes.find((n) => n.id === b.dataset.deskEdit);
+              if (target) openEditNoteModal(target, () => openSearchSheet(lastQuery), { isDesk: true });
+            })
+          );
         };
-        input?.focus();
+
+        const rerender = () => {
+          if (!box || !box.isConnected) {
+            openSearchSheet(lastQuery);
+            return;
+          }
+          lastQuery = input?.value || '';
+          box.innerHTML = buildList(lastQuery);
+          bindNoteCardActions(box, rerender, lang);
+          bindSearchDeskActions();
+        };
+
+        if (!initialQuery) input?.focus();
         bindNoteCardActions(box, rerender, lang);
+        bindSearchDeskActions();
         input?.addEventListener('input', rerender);
       },
     }
@@ -344,15 +417,17 @@ function renderDeskCard(item, lang) {
   let bodyHtml = '';
   if (item.entryType === 'todo') {
     bodyHtml = `
-      <button type="button" class="todo-row" data-desk-todo="${escapeHtml(item.id)}">
-        <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
-        <span class="note-body todo-text ${item.isDone ? 'done' : ''} ${longItem && !isExpanded ? 'desk-clamp' : ''}">${escapeHtml(item.content)}</span>
-      </button>`;
+      <div class="todo-row">
+        <button type="button" class="todo-check-btn" data-desk-todo="${escapeHtml(item.id)}" aria-label="할 일 완료">
+          <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
+        </button>
+        <div class="note-body tappable todo-text ${item.isDone ? 'done' : ''} ${longItem && !isExpanded ? 'desk-clamp' : ''}" data-desk-edit="${escapeHtml(item.id)}">${escapeHtml(item.content)}</div>
+      </div>`;
   } else {
     const formatted = item.entryType === 'quote'
       ? `"${escapeHtml(item.content.replace(/^["“”'‘’]|["“”'‘’]$/g, ''))}"`
       : escapeHtml(item.content);
-    bodyHtml = `<div class="note-body ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''} ${longItem && !isExpanded ? 'desk-clamp' : ''}">${formatted}</div>`;
+    bodyHtml = `<div class="note-body tappable ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''} ${longItem && !isExpanded ? 'desk-clamp' : ''}" data-desk-edit="${escapeHtml(item.id)}">${formatted}</div>`;
   }
 
   const kwRowHtml = longItem
@@ -361,12 +436,6 @@ function renderDeskCard(item, lang) {
          <button type="button" class="kw-toggle-btn" data-desk-expand="${escapeHtml(item.id)}">
            ${escapeHtml(isExpanded ? t('deskFold', lang) : t('deskExpand', lang))}
          </button>
-       </div>`
-    : '';
-
-  const compactPreviewHtml = longItem && item.compactOnMove
-    ? `<div class="compact-preview-box">
-         <strong>${escapeHtml(t('deskCompactPreview', lang))}:</strong> ${escapeHtml(buildKeywordSummary(item.content))}
        </div>`
     : '';
 
@@ -388,7 +457,7 @@ function renderDeskCard(item, lang) {
             <span>${escapeHtml(rt.full)}</span>
             <span style="font-size:11px; opacity:0.75;">▾</span>
           </button>
-          ${renderTypePill(item, lang)}
+          ${renderTypePill(item, lang, { isDesk: true })}
         </div>
         <span class="note-date">${formatDate(item.createdAt, lang)}</span>
       </div>
@@ -396,16 +465,6 @@ function renderDeskCard(item, lang) {
       ${photosHtml}
       ${bodyHtml}
       ${kwRowHtml}
-      ${compactPreviewHtml}
-      <div class="note-footer">
-        ${item.habitLabel ? `<span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel)}</span>` : ''}
-        <div class="note-actions">
-          ${item.entryType === 'schedule' ? `<button type="button" class="act-chip ${item.isDone ? 'done-on' : ''}" data-desk-todo="${escapeHtml(item.id)}">${getIcon('check')}<span>${escapeHtml(item.isDone ? t('actDoneOn', lang) : t('actDone', lang))}</span></button>` : ''}
-          ${longItem ? `<button type="button" class="act-chip ${item.compactOnMove ? 'on' : ''}" data-desk-compact="${escapeHtml(item.id)}">${getIcon('spark')}<span>${escapeHtml(item.compactOnMove ? t('deskCompactOn', lang) : t('deskCompactOff', lang))}</span></button>` : ''}
-          <button type="button" class="act-chip" data-desk-edit="${escapeHtml(item.id)}">${getIcon('edit')}<span>${escapeHtml(t('actEdit', lang))}</span></button>
-          <button type="button" class="act-chip del" data-desk-del="${escapeHtml(item.id)}" aria-label="삭제">${getIcon('trash')}</button>
-        </div>
-      </div>
     </article>`;
 }
 
@@ -499,15 +558,35 @@ export function renderMemoTab(container, { openSettings }) {
           <span style="font-size:20px; color:var(--muted);">›</span>
         </button>` : ''}
     </div>
+
+    <button type="button" class="fab-top-btn" id="btn-fab-top">↑ ${escapeHtml(lang === 'en' ? 'New Note' : '새 메모')}</button>
   `;
 
   hydrateMediaIn(container);
 
   const textarea = container.querySelector('#lobby-textarea');
+  const fabBtn = container.querySelector('#btn-fab-top');
+
+  // 스크롤 시 '↑ 새 메모' 빠른 복귀 버튼 제어
+  if (container._memoScrollHandler) {
+    container.removeEventListener('scroll', container._memoScrollHandler);
+  }
+  const syncFab = () => {
+    if (!fabBtn || !fabBtn.isConnected) return;
+    fabBtn.classList.toggle('show', container.scrollTop > 180);
+  };
+  container._memoScrollHandler = syncFab;
+  container.addEventListener('scroll', syncFab, { passive: true });
+  syncFab();
+
+  fabBtn?.addEventListener('click', () => {
+    container.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => textarea?.focus(), 260);
+  });
 
   container.querySelector('#brand-avatar-img')?.addEventListener('error', (e) => { e.target.parentElement.style.display = 'none'; });
   container.querySelector('#btn-open-goal')?.addEventListener('click', openGoalSheet);
-  container.querySelector('#btn-open-search')?.addEventListener('click', openSearchSheet);
+  container.querySelector('#btn-open-search')?.addEventListener('click', () => openSearchSheet());
   container.querySelector('#btn-open-settings')?.addEventListener('click', openSettings);
   container.querySelector('#btn-open-inbox')?.addEventListener('click', openPhotoCuratorModal);
   container.querySelector('#btn-open-upcoming')?.addEventListener('click', openTodaySheet);
@@ -622,25 +701,12 @@ export function renderMemoTab(container, { openSettings }) {
       rerenderKeepScroll();
     })
   );
-  deskSlot?.querySelectorAll('[data-desk-compact]').forEach((b) =>
-    b.addEventListener('click', () => {
-      textarea?.blur();
-      store.toggleDeskCompact(b.dataset.deskCompact);
-    })
-  );
   deskSlot?.querySelectorAll('[data-desk-edit]').forEach((b) =>
     b.addEventListener('click', () => {
+      if (window.getSelection && window.getSelection().toString()) return;
       textarea?.blur();
       const target = store.getState().deskNotes.find((n) => n.id === b.dataset.deskEdit);
       if (target) openEditNoteModal(target, null, { isDesk: true });
-    })
-  );
-  deskSlot?.querySelectorAll('[data-desk-del]').forEach((b) =>
-    b.addEventListener('click', () => {
-      textarea?.blur();
-      if (window.confirm(t('deleteConfirm', lang))) {
-        store.deleteDeskNote(b.dataset.deskDel);
-      }
     })
   );
 }
