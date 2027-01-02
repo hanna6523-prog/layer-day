@@ -1,12 +1,12 @@
 import {
   ROOMS, ASSETS, ENTRY_TYPES, DEFAULT_HABITS, ICONS, renderMascot, getIcon,
-  getRoomText, t, escapeHtml, openModal, showToast,
-} from './config.js';
-import { parseSmartInput } from './classifier.js';
-import { matchHangul } from './hangul.js';
-import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js';
-import { openPhotoCuratorModal } from './photoCurator.js';
-import { renderNoteCard, bindNoteCardActions, openEditNoteModal } from './noteUi.js';
+  withRo, getRoomText, t, escapeHtml, openModal, showToast,
+} from './config.js?v=51';
+import { parseSmartInput } from './classifier.js?v=51';
+import { matchHangul } from './hangul.js?v=51';
+import { store, draftStorage, mediaStore, compressImageToBlob } from './storage.js?v=51';
+import { openPhotoCuratorModal } from './photoCurator.js?v=51';
+import { renderNoteCard, bindNoteCardActions, openEditNoteModal, hydrateMediaIn } from './noteUi.js?v=51';
 
 const draft = {
   text: draftStorage.load(),
@@ -18,8 +18,6 @@ const draft = {
   habitBarOpen: false,
   selectedHabit: '',
 };
-
-let pendingResetTextarea = null;
 
 function getTodayNotes(notes) {
   const start = new Date(); start.setHours(0, 0, 0, 0);
@@ -113,8 +111,12 @@ function openGoalSheet() {
     {
       onMount(root) {
         const targetInput = root.querySelector('#new-goal-target');
-        root.querySelectorAll('[data-goal-preset]').forEach((b) => b.addEventListener('click', () => { if (targetInput) targetInput.value = b.dataset.goalPreset; }));
-        root.querySelectorAll('[data-del-goal]').forEach((b) => b.addEventListener('click', () => { store.deleteGoal(b.dataset.delGoal); openGoalSheet(); }));
+        root.querySelectorAll('[data-goal-preset]').forEach((b) =>
+          b.addEventListener('click', () => { if (targetInput) targetInput.value = b.dataset.goalPreset; })
+        );
+        root.querySelectorAll('[data-del-goal]').forEach((b) =>
+          b.addEventListener('click', () => { store.deleteGoal(b.dataset.delGoal); openGoalSheet(); })
+        );
         root.querySelector('#btn-add-goal')?.addEventListener('click', () => {
           const title = root.querySelector('#new-goal-title')?.value.trim();
           if (!title) { showToast(t('goalNeedText', lang)); return; }
@@ -189,19 +191,31 @@ function buildDestStripHtml(text, learnedMap, lang) {
     const effectiveRoom = draft.manualPicked ? draft.roomId : single.roomId;
     const rt = getRoomText(effectiveRoom, lang);
     const et = ENTRY_TYPES[single.entryType] || ENTRY_TYPES.note;
-    const tail = draft.manualPicked ? t('destHigh', lang)
-      : single.confidence === 'tie' ? t('destTie', lang)
-      : single.confidence === 'low' ? t('destLow', lang)
-      : t('destHigh', lang);
+
+    const lead = lang === 'en' && (draft.manualPicked || single.confidence === 'high')
+      ? `<span style="font-size:var(--fs-xs); color:var(--muted);">→</span>`
+      : '';
+
+    let tail = '';
+    if (lang === 'ko') {
+      tail = (draft.manualPicked || single.confidence === 'high')
+        ? `${withRo(rt.full)} ${t('destGo', lang)}`
+        : single.confidence === 'tie' ? t('destTie', lang) : t('destLow', lang);
+    } else {
+      tail = (draft.manualPicked || single.confidence === 'high')
+        ? ''
+        : single.confidence === 'tie' ? t('destTie', lang) : t('destLow', lang);
+    }
 
     summaryHtml = `
+      ${lead}
       <span class="type-pill" style="background:${rt.bg}; color:${rt.color};">${getIcon(et.iconKey)} ${escapeHtml(rt.full)}</span>
       ${single.scheduledText ? `<span class="type-pill" style="background:#EBF2FA; color:#3F658B;">${getIcon('schedule')} ${escapeHtml(single.scheduledText)}</span>` : ''}
-      <span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(tail)}</span>`;
+      ${tail ? `<span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(tail)}</span>` : ''}`;
 
     if (!draft.manualPicked && single.confidence === 'tie' && single.altRoomId && single.altRoomId !== effectiveRoom) {
       const altRt = getRoomText(single.altRoomId, lang);
-      altChipHtml = `<button type="button" class="dest-alt-btn" data-alt-room="${altRt.id}">${escapeHtml(altRt.full)}</button>`;
+      altChipHtml = `<button type="button" class="dest-alt-btn" data-alt-room="${altRt.id}">${escapeHtml(altRt.full)}?</button>`;
     }
   }
 
@@ -315,11 +329,7 @@ export function renderMemoTab(container, { openSettings }) {
     </div>
   `;
 
-  // 첨부 썸네일 연결
-  container.querySelectorAll('img[data-media-id]').forEach(async (img) => {
-    const url = await mediaStore.getUrl(img.dataset.mediaId);
-    if (url && img.isConnected) img.src = url;
-  });
+  hydrateMediaIn(container);
 
   container.querySelector('#brand-avatar-img')?.addEventListener('error', (e) => { e.target.parentElement.style.display = 'none'; });
   container.querySelector('#btn-toggle-lang')?.addEventListener('click', () => store.toggleLang());
@@ -332,11 +342,6 @@ export function renderMemoTab(container, { openSettings }) {
 
   const textarea = container.querySelector('#lobby-textarea');
   const destSlot = container.querySelector('#dest-preview-slot');
-
-  if (pendingResetTextarea && textarea) {
-    textarea.value = '';
-    pendingResetTextarea = null;
-  }
 
   function refreshDest() {
     if (!destSlot) return;
@@ -352,17 +357,21 @@ export function renderMemoTab(container, { openSettings }) {
       draft.allowMultiSplit = !draft.allowMultiSplit;
       refreshDest();
     });
-    destSlot.querySelectorAll('[data-alt-room]').forEach((b) => b.addEventListener('click', () => {
-      draft.roomId = b.dataset.altRoom;
-      draft.manualPicked = true;
-      refreshDest();
-    }));
-    destSlot.querySelectorAll('[data-pick-room]').forEach((b) => b.addEventListener('click', () => {
-      draft.roomId = b.dataset.pickRoom;
-      draft.manualPicked = true;
-      draft.allowMultiSplit = false;
-      refreshDest();
-    }));
+    destSlot.querySelectorAll('[data-alt-room]').forEach((b) =>
+      b.addEventListener('click', () => {
+        draft.roomId = b.dataset.altRoom;
+        draft.manualPicked = true;
+        refreshDest();
+      })
+    );
+    destSlot.querySelectorAll('[data-pick-room]').forEach((b) =>
+      b.addEventListener('click', () => {
+        draft.roomId = b.dataset.pickRoom;
+        draft.manualPicked = true;
+        draft.allowMultiSplit = false;
+        refreshDest();
+      })
+    );
   }
 
   refreshDest();
@@ -377,12 +386,20 @@ export function renderMemoTab(container, { openSettings }) {
     refreshDest();
   });
 
-  container.querySelector('#btn-lobby-habit')?.addEventListener('click', () => { draft.habitBarOpen = !draft.habitBarOpen; renderMemoTab(container, { openSettings }); });
-  container.querySelector('#btn-clear-habit')?.addEventListener('click', () => { draft.selectedHabit = ''; renderMemoTab(container, { openSettings }); });
-  container.querySelectorAll('[data-habit]').forEach((b) => b.addEventListener('click', () => {
-    draft.selectedHabit = draft.selectedHabit === b.dataset.habit ? '' : b.dataset.habit;
+  container.querySelector('#btn-lobby-habit')?.addEventListener('click', () => {
+    draft.habitBarOpen = !draft.habitBarOpen;
     renderMemoTab(container, { openSettings });
-  }));
+  });
+  container.querySelector('#btn-clear-habit')?.addEventListener('click', () => {
+    draft.selectedHabit = '';
+    renderMemoTab(container, { openSettings });
+  });
+  container.querySelectorAll('[data-habit]').forEach((b) =>
+    b.addEventListener('click', () => {
+      draft.selectedHabit = draft.selectedHabit === b.dataset.habit ? '' : b.dataset.habit;
+      renderMemoTab(container, { openSettings });
+    })
+  );
 
   const photoInput = container.querySelector('#lobby-photo-input');
   container.querySelector('#btn-lobby-photo')?.addEventListener('click', () => photoInput?.click());
@@ -391,7 +408,10 @@ export function renderMemoTab(container, { openSettings }) {
     e.target.value = '';
     if (!files.length) return;
     const remain = Math.max(0, 4 - draft.photoIds.length);
-    if (!remain) { showToast(lang === 'en' ? 'Up to 4 photos per note.' : '사진은 한 번에 4장까지 담을 수 있어요.'); return; }
+    if (!remain) {
+      showToast(lang === 'en' ? 'Up to 4 photos per note.' : '사진은 한 번에 4장까지 담을 수 있어요.');
+      return;
+    }
     showToast(lang === 'en' ? 'Compressing photos...' : '사진을 가볍게 담는 중...', { iconKey: 'photo' });
     for (const file of files.slice(0, remain)) {
       try {
@@ -403,12 +423,14 @@ export function renderMemoTab(container, { openSettings }) {
     renderMemoTab(container, { openSettings });
   });
 
-  container.querySelectorAll('[data-rm-photo]').forEach((b) => b.addEventListener('click', async () => {
-    const idx = Number(b.dataset.rmPhoto);
-    const [removed] = draft.photoIds.splice(idx, 1);
-    if (removed) await mediaStore.removeIds([removed]);
-    renderMemoTab(container, { openSettings });
-  }));
+  container.querySelectorAll('[data-rm-photo]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const idx = Number(b.dataset.rmPhoto);
+      const [removed] = draft.photoIds.splice(idx, 1);
+      if (removed) await mediaStore.removeIds([removed]);
+      renderMemoTab(container, { openSettings });
+    })
+  );
 
   container.querySelector('#btn-lobby-save')?.addEventListener('click', () => {
     const trimmed = draft.text.trim();
@@ -433,6 +455,9 @@ export function renderMemoTab(container, { openSettings }) {
       isDone: p.isDone,
     }));
 
+    // 포커스를 먼저 풀어 모바일 브라우저에서도 저장 즉시 화면 전체가 깨끗이 갱신되도록 보장
+    textarea?.blur();
+
     draft.text = '';
     draft.photoIds = [];
     draft.selectedHabit = '';
@@ -442,14 +467,9 @@ export function renderMemoTab(container, { openSettings }) {
     draft.allowMultiSplit = true;
     draft.roomId = 'daily';
     draftStorage.clear();
-    pendingResetTextarea = true;
 
     const created = store.addNotesBatch(payloads);
     if (!created.length) return;
-
-    // 모바일에서 포커스가 유지된 채 저장되어도 입력창과 프리뷰가 즉시 초기화되도록 보장
-    if (textarea) textarea.value = '';
-    refreshDest();
 
     if (created.length === 1) {
       const savedNote = created[0];
