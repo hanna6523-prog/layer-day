@@ -1,10 +1,10 @@
 import {
-  APP_VERSION, ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
+  ROOMS, FONTS, FONT_SIZES, ICONS, getIcon, getRoomText,
   preloadIllustrationsIdle, setModalHooks, isModalOpen, closeModal,
   t, escapeHtml, openModal, showToast,
 } from './config.js?v=53';
 import { store, mediaStore } from './storage.js?v=53';
-import { renderMemoTab } from './tabMemo.js?v=53';
+import { renderMemoTab } from './tabMemo.js?v=54';
 import { renderHouseTab, resetHouseView, isInRoomDetail } from './tabDrawer.js?v=53';
 import { renderObservatoryTab } from './tabShelf.js?v=53';
 
@@ -97,7 +97,6 @@ if (window.visualViewport) {
   });
 }
 
-// 탭을 열어둔 채 자정이 지나고 다음 날 돌아왔을 때도 자동 정리 실행
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     runAutoCommitCheck();
@@ -201,7 +200,7 @@ async function openSettingsModal() {
           <button type="button" class="menu-row danger" id="btn-reset-all"><span class="menu-left">${getIcon('trash')} ${escapeHtml(t('resetAll', lang))}</span><span>›</span></button>
         </div>
 
-        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v${APP_VERSION}</div>
+        <div style="text-align:center; font-size:var(--fs-xs); color:var(--muted-2); padding-bottom:6px;">층층노트 · Layer-Day v5.4</div>
       </div>
     </div>`,
     {
@@ -254,6 +253,7 @@ async function openSettingsModal() {
 
         root.querySelector('#btn-reset-all')?.addEventListener('click', async () => {
           if (window.confirm(t('resetConfirm', lang))) {
+            try { localStorage.removeItem('layer_day_daily_checks_v1'); } catch { /* ignore */ }
             await store.resetAll();
             showToast(lang === 'en' ? 'Started fresh.' : '깨끗하게 초기화했어요.');
             closeModal();
