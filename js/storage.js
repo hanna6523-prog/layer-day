@@ -1,5 +1,5 @@
-import { DEFAULT_GOALS, showToast } from './config.js';
-import { extractKeyword } from './classifier.js';
+import { DEFAULT_GOALS, showToast } from './config.js?v=51';
+import { extractKeyword } from './classifier.js?v=51';
 
 const STORAGE_KEY = 'layer_day_web_v2';
 const DRAFT_KEY = 'layer_day_draft_v5';
@@ -7,7 +7,7 @@ const IDB_NAME = 'layer_day_media_v1';
 const IDB_STORE = 'photos';
 
 let dbPromise = null;
-const objectUrlCache = new Map(); // photoId -> objectURL (세션 캐시)
+const objectUrlCache = new Map();
 
 function openMediaDB() {
   if (dbPromise) return dbPromise;
@@ -193,13 +193,26 @@ function normalizeNote(n) {
   };
 }
 
+function normalizeGoals(list) {
+  if (!Array.isArray(list) || !list.length) return DEFAULT_GOALS;
+  return list
+    .filter((g) => g && typeof g === 'object' && String(g.title || '').trim())
+    .map((g, idx) => ({
+      id: g.id || `goal_${Date.now()}_${idx}`,
+      title: String(g.title).trim(),
+      titleEn: g.titleEn ? String(g.titleEn) : '',
+      roomId: g.roomId || 'daily',
+      targetPerMonth: Math.max(1, Number(g.targetPerMonth) || 8),
+    }));
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     const cleanedInbox = Array.isArray(parsed.inboxCandidates)
-      ? parsed.inboxCandidates.filter((it) => it.id !== 'demo_photo_1' && it.id !== 'demo_shot_1')
+      ? parsed.inboxCandidates.filter((it) => it && it.id !== 'demo_photo_1' && it.id !== 'demo_shot_1')
       : [];
     const notes = Array.isArray(parsed.notes) ? parsed.notes.map(normalizeNote) : [];
     return {
@@ -208,6 +221,8 @@ function loadState() {
       fontKey: ['gothic', 'myeongjo', 'dodum'].includes(parsed.fontKey) ? parsed.fontKey : 'gothic',
       fontSize: ['normal', 'large', 'xlarge'].includes(parsed.fontSize) ? parsed.fontSize : 'large',
       lang: parsed.lang === 'en' ? 'en' : 'ko',
+      learnedMap: parsed.learnedMap && typeof parsed.learnedMap === 'object' ? parsed.learnedMap : {},
+      goals: normalizeGoals(parsed.goals),
       notes,
       inboxCandidates: cleanedInbox,
     };
@@ -222,14 +237,13 @@ const listeners = new Set();
 function commitState(nextState, { notify = true, allowRollback = true } = {}) {
   const prevState = state;
   try {
-    const serialized = JSON.stringify(nextState);
-    localStorage.setItem(STORAGE_KEY, serialized);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
     state = nextState;
   } catch {
     if (allowRollback) state = prevState;
     showToast(
       state.lang === 'en'
-        ? 'Could not save metadata. Export a backup first.'
+        ? 'Storage is full. Export a backup first.'
         : '저장 공간이 부족해요. 백업 후 오래된 이야기를 정리해 주세요.'
     );
     return false;
@@ -238,64 +252,57 @@ function commitState(nextState, { notify = true, allowRollback = true } = {}) {
   return true;
 }
 
-// 구버전 base64 사진이 있으면 IndexedDB로 1회 자동 이전
 async function migrateLegacyPhotos() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    let changed = false;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      let changed = false;
 
-    const nextNotes = await Promise.all(
-      (parsed.notes || []).map(async (n) => {
+      const migratedMap = new Map();
+      for (const n of parsed.notes || []) {
         if (Array.isArray(n.photos) && n.photos.length) {
           const ids = [...(n.photoIds || [])];
           for (const p of n.photos) {
             const id = await mediaStore.putDataUrl(p);
             if (id) ids.push(id);
           }
-          const copy = { ...n, photoIds: ids.slice(0, 4) };
-          delete copy.photos;
+          migratedMap.set(n.id, ids.slice(0, 4));
           changed = true;
-          return copy;
         }
-        return n;
-      })
-    );
+      }
 
-    const nextInbox = await Promise.all(
-      (parsed.inboxCandidates || []).map(async (it) => {
-        if (it.id === 'demo_photo_1' || it.id === 'demo_shot_1') { changed = true; return null; }
-        let bestPhotoId = it.bestPhotoId || null;
-        const altIds = [...(it.alternativePhotoIds || [])];
-        if (it.bestPhotoUri && !bestPhotoId) {
-          bestPhotoId = await mediaStore.putDataUrl(it.bestPhotoUri);
-          changed = true;
-        }
-        if (Array.isArray(it.alternativeUris) && !altIds.length) {
-          for (const u of it.alternativeUris) {
-            const id = await mediaStore.putDataUrl(u);
-            if (id) altIds.push(id);
+      const nextInbox = await Promise.all(
+        (parsed.inboxCandidates || []).map(async (it) => {
+          if (!it || it.id === 'demo_photo_1' || it.id === 'demo_shot_1') { changed = true; return null; }
+          let bestPhotoId = it.bestPhotoId || null;
+          const altIds = [...(it.alternativePhotoIds || [])];
+          if (it.bestPhotoUri && !bestPhotoId) {
+            bestPhotoId = await mediaStore.putDataUrl(it.bestPhotoUri);
+            changed = true;
           }
-          changed = true;
-        }
-        const copy = { ...it, bestPhotoId, alternativePhotoIds: altIds };
-        delete copy.bestPhotoUri;
-        delete copy.alternativeUris;
-        return copy;
-      })
-    );
+          if (Array.isArray(it.alternativeUris) && !altIds.length) {
+            for (const u of it.alternativeUris) {
+              const id = await mediaStore.putDataUrl(u);
+              if (id) altIds.push(id);
+            }
+            changed = true;
+          }
+          const copy = { ...it, bestPhotoId, alternativePhotoIds: altIds };
+          delete copy.bestPhotoUri;
+          delete copy.alternativeUris;
+          return copy;
+        })
+      );
 
-    if (changed) {
-      const migrated = {
-        ...state,
-        notes: nextNotes.map(normalizeNote),
-        inboxCandidates: nextInbox.filter(Boolean),
-      };
-      commitState(migrated, { notify: true });
+      if (changed) {
+        const mergedNotes = state.notes.map((n) =>
+          migratedMap.has(n.id) ? normalizeNote({ ...n, photoIds: migratedMap.get(n.id) }) : n
+        );
+        commitState({ ...state, notes: mergedNotes, inboxCandidates: nextInbox.filter(Boolean) }, { notify: true });
+      }
     }
 
-    // 유령 미디어 정리
     const activeIds = new Set();
     (state.notes || []).forEach((n) => (n.photoIds || []).forEach((id) => activeIds.add(id)));
     (state.inboxCandidates || []).forEach((it) => {
@@ -306,7 +313,6 @@ async function migrateLegacyPhotos() {
   } catch { /* ignore */ }
 }
 
-// 멀티탭 동기화
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEY && e.newValue) {
@@ -317,19 +323,13 @@ if (typeof window !== 'undefined') {
       listeners.forEach((fn) => fn(state));
     }
   });
-  setTimeout(migrateLegacyPhotos, 300);
+  migrateLegacyPhotos();
 }
 
 export const draftStorage = {
-  save(text) {
-    try { sessionStorage.setItem(DRAFT_KEY, String(text || '')); } catch { /* ignore */ }
-  },
-  load() {
-    try { return sessionStorage.getItem(DRAFT_KEY) || ''; } catch { return ''; }
-  },
-  clear() {
-    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-  },
+  save(text) { try { sessionStorage.setItem(DRAFT_KEY, String(text || '')); } catch { /* ignore */ } },
+  load() { try { return sessionStorage.getItem(DRAFT_KEY) || ''; } catch { return ''; } },
+  clear() { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } },
 };
 
 export const store = {
@@ -386,7 +386,9 @@ export const store = {
 
     const nextState = {
       ...state,
-      notes: state.notes.map((n) => (n.id === id ? normalizeNote({ ...n, ...patch, photoIds: nextIds, updatedAt: Date.now() }) : n)),
+      notes: state.notes.map((n) =>
+        n.id === id ? normalizeNote({ ...n, ...patch, photoIds: nextIds, updatedAt: Date.now() }) : n
+      ),
       learnedMap: nextLearned,
     };
     if (commitState(nextState, { notify: true }) && removedIds.length) {
@@ -417,7 +419,10 @@ export const store = {
     commitState({ ...state, inboxCandidates: [...items, ...state.inboxCandidates] });
   },
   updateInboxRoom(id, roomId, { silent = false } = {}) {
-    commitState({ ...state, inboxCandidates: state.inboxCandidates.map((it) => (it.id === id ? { ...it, roomId } : it)) }, { notify: !silent });
+    commitState(
+      { ...state, inboxCandidates: state.inboxCandidates.map((it) => (it.id === id ? { ...it, roomId } : it)) },
+      { notify: !silent }
+    );
   },
   swapInboxPhoto(id, photoId) {
     commitState({ ...state, inboxCandidates: state.inboxCandidates.map((it) => (it.id === id ? { ...it, bestPhotoId: photoId } : it)) });
@@ -447,7 +452,7 @@ export const store = {
     if (!clean) return;
     commitState({
       ...state,
-      goals: [...state.goals, { id: `goal_${Date.now()}`, title: clean, roomId, targetPerMonth: Math.max(1, Number(targetPerMonth) || 8) }],
+      goals: [...state.goals, { id: `goal_${Date.now()}`, title: clean, titleEn: '', roomId, targetPerMonth: Math.max(1, Number(targetPerMonth) || 8) }],
     });
   },
   deleteGoal(id) {
@@ -501,7 +506,7 @@ export const store = {
       lang: parsed.lang === 'en' ? 'en' : 'ko',
       notes: parsed.notes.map(normalizeNote),
       learnedMap: parsed.learnedMap && typeof parsed.learnedMap === 'object' ? parsed.learnedMap : {},
-      goals: Array.isArray(parsed.goals) && parsed.goals.length ? parsed.goals : DEFAULT_GOALS,
+      goals: normalizeGoals(parsed.goals),
       inboxCandidates: Array.isArray(parsed.inboxCandidates) ? parsed.inboxCandidates : [],
     };
     commitState(nextState, { notify: true });
@@ -535,11 +540,24 @@ export function compressImageToBlob(file, maxWidth = 960, quality = 0.72) {
         canvas.width = w;
         canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        canvas.toBlob(
-          (blob) => (blob ? resolve(blob) : reject(new Error('Blob failed'))),
-          'image/jpeg',
-          quality
-        );
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob(
+            (blob) => {
+              if (blob) resolve(blob);
+              else {
+                const fb = dataUrlToBlob(canvas.toDataURL('image/jpeg', quality));
+                if (fb) resolve(fb);
+                else reject(new Error('Blob failed'));
+              }
+            },
+            'image/jpeg',
+            quality
+          );
+        } else {
+          const fb = dataUrlToBlob(canvas.toDataURL('image/jpeg', quality));
+          if (fb) resolve(fb);
+          else reject(new Error('Blob failed'));
+        }
       };
       img.src = reader.result;
     };
