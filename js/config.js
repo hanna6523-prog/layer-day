@@ -1,3 +1,5 @@
+export const APP_VERSION = '5.1';
+
 export const FIREBASE_CONFIG = {
   apiKey: '', authDomain: '', projectId: '',
   storageBucket: '', messagingSenderId: '', appId: '',
@@ -17,15 +19,9 @@ export const ASSETS = {
   },
 };
 
-// 첫 화면이 뜬 뒤 유휴 시간에 순차 프리로드 (초기 로딩 병목 방지)
 const preloaded = [];
 export function preloadIllustrationsIdle() {
-  const urls = [
-    ASSETS.houseSection,
-    ASSETS.mascotSheet,
-    ASSETS.rooftop,
-    ...Object.values(ASSETS.rooms),
-  ];
+  const urls = [ASSETS.houseSection, ASSETS.mascotSheet, ASSETS.rooftop, ...Object.values(ASSETS.rooms)];
   const run = () => {
     urls.forEach((url, idx) => {
       setTimeout(() => {
@@ -44,7 +40,6 @@ export function preloadIllustrationsIdle() {
   }
 }
 
-// 3열 x 2행 mascot-sheet.png 좌표 매핑
 export const MASCOT_POS = {
   lobby: '8% 12%',
   daily: '50% 12%',
@@ -84,9 +79,19 @@ export const ICONS = {
   trash: `<svg class="svg-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>`,
   download: `<svg class="svg-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M4.5 18.5h15"/></svg>`,
   upload: `<svg class="svg-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4.5 18.5h15"/></svg>`,
+  check: `<svg class="svg-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>`,
 };
 
 export function getIcon(key) { return ICONS[key] || ICONS.note; }
+
+export function withRo(word = '') {
+  const s = String(word).trim();
+  if (!s) return '으로';
+  const code = s.charCodeAt(s.length - 1);
+  if (code < 0xac00 || code > 0xd7a3) return '으로';
+  const jong = (code - 0xac00) % 28;
+  return jong === 0 || jong === 8 ? '로' : '으로';
+}
 
 export const ROOMS = [
   {
@@ -171,7 +176,7 @@ export const I18N = {
     close: '닫기', save: '담아두기', saveSimple: '저장', delete: '지우기',
     moodMorning: '차분한 아침의 첫 페이지', moodAfternoon: '보통의 오후를 잠시 내려놓아요', moodEvening: '오늘 하루를 따뜻하게 정리해요',
     lobbyPlaceholder: '오늘 마음에 남은 한 줄을 가볍게 내려놓아요.\n감사, 일정, 스친 생각까지 알맞은 방으로 찾아가요.',
-    destHigh: '으로 가요', destTie: '에 둘게요 · 혹시', destLow: '에 둘게요',
+    destGo: '가요', destTie: '에 둘게요 · 혹시', destLow: '에 둘게요',
     destMany: '{n}가지 이야기로 나눠 담겨요',
     changeRoomBtn: '다른 방', pickRoomBtn: '방 고르기', doneChangeBtn: '완료',
     keepSingleBtn: '한 장으로 묶기', autoSplitBtn: '줄별 나눠 담기',
@@ -187,7 +192,8 @@ export const I18N = {
     todayTitle: '오늘 쌓인 하루 ({n})', upcomingSection: '다가오는 일정 · 할 일',
     todayEmpty: '아직 오늘 남긴 이야기가 없어요.\n로비 종이에 첫 한 줄을 가볍게 내려놓아 볼까요?',
     editTitle: '이야기 고치기 · 방 옮기기', editSaved: '깔끔하게 고쳐두었어요.', deleteConfirm: '이 이야기를 정말 지울까요?',
-    actPin: '맨 위 고정', actUnpin: '고정됨', actStar: '대표 문장', actStarOn: '대표 선정', actEdit: '고치기', actDel: '지우기',
+    actPin: '맨 위 고정', actUnpin: '고정됨', actStar: '대표 문장', actStarOn: '대표 선정',
+    actDone: '일정 완료', actDoneOn: '다녀옴', actEdit: '고치기', actDel: '지우기',
     pinnedZoneLabel: '이 방 맨 위에 붙여둔 메모',
     goalTitle: '이달의 리듬 · 목표', goalEmpty: '아직 정해둔 리듬이 없어요. 아래에서 가볍게 추가해 볼까요?',
     goalAddTitle: '+ 새 목표 더하기', goalPlaceholder: '예: 매주 감사와 독서 문장 남기기',
@@ -202,6 +208,7 @@ export const I18N = {
     roomGuideTip: '아래 문장을 눌러 가볍게 시작해 볼까요?',
     roomFilterEmpty: '이 조건에 맞는 이야기는 아직 비어 있어요.',
     obsTitle: 'RF 전망대', obsSub: '쌓인 하루가 사진첩과 한 권의 책이 되는 곳',
+    monthAllBtn: '전체',
     subTimeline: '타임라인', subAlbum: '사진첩', subEssay: '에세이', subReview: '회고',
     timelineEmpty: '아직 쌓인 이야기가 없어요.\n로비에서 오늘의 첫 한 줄을 남겨볼까요?',
     albumHint: '캡처는 빼고, 소중한 일상 장면만 폴라로이드로 모았어요.',
@@ -243,7 +250,7 @@ export const I18N = {
     close: 'Close', save: 'Keep Layer', saveSimple: 'Save', delete: 'Delete',
     moodMorning: 'A quiet morning page', moodAfternoon: 'Unwind your ordinary afternoon', moodEvening: 'Wrap up today with warmth',
     lobbyPlaceholder: 'Drop a quiet line from today.\nGratitude, plans, or passing thoughts find their room gently.',
-    destHigh: '', destTie: '· or maybe', destLow: 'for now',
+    destGo: '', destTie: '· or maybe', destLow: 'for now',
     destMany: 'Splitting into {n} cozy layers',
     changeRoomBtn: 'Other Room', pickRoomBtn: 'Pick Room', doneChangeBtn: 'Done',
     keepSingleBtn: 'Keep as 1 note', autoSplitBtn: 'Split by line',
@@ -259,7 +266,8 @@ export const I18N = {
     todayTitle: "Today's Layers ({n})", upcomingSection: 'Upcoming Plans · To-Dos',
     todayEmpty: 'No stories yet today.\nLeave a gentle line on the Lobby page.',
     editTitle: 'Edit Story · Move Room', editSaved: 'Updated cleanly.', deleteConfirm: 'Remove this story?',
-    actPin: 'Pin Top', actUnpin: 'Pinned', actStar: 'Highlight', actStarOn: 'Featured', actEdit: 'Edit', actDel: 'Delete',
+    actPin: 'Pin Top', actUnpin: 'Pinned', actStar: 'Highlight', actStarOn: 'Featured',
+    actDone: 'Mark Done', actDoneOn: 'Done', actEdit: 'Edit', actDel: 'Delete',
     pinnedZoneLabel: 'Pinned to the top of this room',
     goalTitle: 'Monthly Rhythm · Goals', goalEmpty: 'No rhythm set yet. Add a gentle goal below.',
     goalAddTitle: '+ Add New Goal', goalPlaceholder: 'e.g., Write one gratitude line every day',
@@ -274,6 +282,7 @@ export const I18N = {
     roomGuideTip: 'Tap an example below to begin gently.',
     roomFilterEmpty: 'Nothing under this filter yet.',
     obsTitle: 'RF Rooftop', obsSub: 'Where ordinary layers become albums & books',
+    monthAllBtn: 'All',
     subTimeline: 'Timeline', subAlbum: 'Album', subEssay: 'Book', subReview: 'Review',
     timelineEmpty: 'No stories gathered yet.\nLeave your first line in the Lobby.',
     albumHint: 'Curated everyday photos only — screenshots stay out of your album.',
@@ -354,8 +363,10 @@ export function showToast(message, { iconKey = '', actionLabel = '', onAction = 
   toastTimer = setTimeout(() => { root.innerHTML = ''; }, duration);
 }
 
-let onModalOpenHook = null;
-export function setModalOpenHook(fn) { onModalOpenHook = fn; }
+let modalHooks = { onOpen: null, onClose: null };
+export function setModalHooks({ onOpen = null, onClose = null } = {}) {
+  modalHooks = { onOpen, onClose };
+}
 
 export function isModalOpen() {
   const root = document.getElementById('modal-root');
@@ -369,17 +380,18 @@ export function openModal(html, { center = false, onMount = null, skipHistory = 
   root.innerHTML = `<div class="modal-backdrop ${center ? 'center' : ''}" id="active-modal-backdrop">${html}</div>`;
   const backdrop = document.getElementById('active-modal-backdrop');
 
-  // 드래그 선택 중 손가락이 바깥으로 나갔을 때 실수로 닫히는 현상 방지
   let downOnBackdrop = false;
   backdrop.addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === backdrop; });
   backdrop.addEventListener('click', (e) => { if (downOnBackdrop && e.target === backdrop) closeModal(); });
   root.querySelectorAll('[data-close-modal]').forEach((btn) => btn.addEventListener('click', closeModal));
 
-  if (!wasOpen && !skipHistory && typeof onModalOpenHook === 'function') onModalOpenHook();
+  if (!wasOpen && !skipHistory && typeof modalHooks.onOpen === 'function') modalHooks.onOpen();
   if (typeof onMount === 'function') onMount(root);
 }
 
 export function closeModal() {
   const root = document.getElementById('modal-root');
+  const wasOpen = isModalOpen();
   if (root) root.innerHTML = '';
+  if (wasOpen && typeof modalHooks.onClose === 'function') modalHooks.onClose();
 }
