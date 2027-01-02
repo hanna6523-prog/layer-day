@@ -1,10 +1,10 @@
 import {
   ROOMS, ROOM_FILTERS, ASSETS, MASCOT_POS, getIcon,
   getRoomText, t, escapeHtml, openModal, closeModal, showToast,
-} from './config.js?v=52';
-import { parseLine } from './classifier.js?v=51';
-import { store, mediaStore, compressImageToBlob } from './storage.js?v=52';
-import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=52';
+} from './config.js?v=53';
+import { parseLine } from './classifier.js?v=53';
+import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
+import { renderNoteCard, bindNoteCardActions, hydrateMediaIn } from './noteUi.js?v=53';
 
 let activeRoomId = null;
 let activeFilter = 'all';
