@@ -2,23 +2,23 @@
   "name": "층층노트 · Layer-Day",
   "short_name": "층층노트",
   "description": "하루를 층층이 쌓아 방으로 정리하는 기록 앱",
-  "start_url": "./?v=61",
+  "start_url": "./?v=62",
   "display": "standalone",
   "background_color": "#FAF6EE",
   "theme_color": "#FAF6EE",
   "orientation": "portrait",
   "icons": [
     {
-      "src": "./assets/items/icon.png",
+      "src": "./assets/items/icon.png?v=62",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "./assets/items/icon.png",
+      "src": "./assets/items/icon.png?v=62",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }
