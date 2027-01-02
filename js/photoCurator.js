@@ -1,10 +1,10 @@
 import {
   ROOMS, getRoomText, getIcon, renderMascot,
   t, escapeHtml, openModal, closeModal, showToast,
-} from './config.js?v=51';
+} from './config.js?v=52';
 import { parseLine } from './classifier.js?v=51';
-import { store, mediaStore, compressImageToBlob } from './storage.js?v=51';
-import { hydrateMediaIn } from './noteUi.js?v=51';
+import { store, mediaStore, compressImageToBlob } from './storage.js?v=52';
+import { hydrateMediaIn } from './noteUi.js?v=52';
 
 let expandedId = null;
 const previewOpenMap = {};
