@@ -3,9 +3,7 @@ import {
   t, escapeHtml, formatDate, openModal, closeModal, showToast,
 } from './config.js?v=53';
 import { store, mediaStore, compressImageToBlob } from './storage.js?v=53';
-import {
-  toIsoDate, parseIsoToTimestamp, getItemScheduleIso,
-} from './classifier.js?v=60';
+import { toIsoDate, parseIsoToTimestamp, getItemScheduleIso } from './classifier.js?v=60';
 
 export const MAX_PHOTOS = 20;
 
@@ -24,48 +22,30 @@ export function downloadScheduleIcs(item, lang = 'ko') {
   const desc = item.scheduledText ? `${item.scheduledText} · 층층노트` : '층층노트에서 등록된 일정';
 
   const ics = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Layer-Day//ChongChongNote//KO',
-    'BEGIN:VEVENT',
-    `UID:${item.id || Date.now()}@layer-day`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${startStr}`,
-    `DTEND;VALUE=DATE:${endStr}`,
-    `SUMMARY:${summary}`,
-    `DESCRIPTION:${desc}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Layer-Day//ChongChongNote//KO',
+    'BEGIN:VEVENT', `UID:${item.id || Date.now()}@layer-day`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${startStr}`, `DTEND;VALUE=DATE:${endStr}`,
+    `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, 'END:VEVENT', 'END:VCALENDAR',
   ].join('\r\n');
 
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;
-  a.download = `layer-day-${iso}.ics`;
-  a.click();
-  URL.revokeObjectURL(url);
+  a.href = url; a.download = `layer-day-${iso}.ics`; a.click(); URL.revokeObjectURL(url);
   showToast(lang === 'en' ? 'Calendar file (.ics) saved.' : '캘린더 파일(.ics)을 내려받았어요.', { iconKey: 'schedule' });
 }
 
 export function openLightbox(photoIdsOrSingle, startIndex = 0) {
-  const list = Array.isArray(photoIdsOrSingle)
-    ? photoIdsOrSingle.filter(Boolean)
-    : (photoIdsOrSingle ? [photoIdsOrSingle] : []);
+  const list = Array.isArray(photoIdsOrSingle) ? photoIdsOrSingle.filter(Boolean) : (photoIdsOrSingle ? [photoIdsOrSingle] : []);
   if (!list.length) return;
-
   const root = document.getElementById('lightbox-root');
   if (!root) return;
 
   let curIdx = Math.max(0, Math.min(startIndex, list.length - 1));
   try { history.pushState({ layerDayLightbox: true }, ''); } catch { /* ignore */ }
-
   let touchStartX = 0;
 
-  const cleanupAndClose = () => {
-    window.removeEventListener('keydown', onKey);
-    root.innerHTML = '';
-  };
+  const cleanupAndClose = () => { window.removeEventListener('keydown', onKey); root.innerHTML = ''; };
 
   const renderFrame = () => {
     const pid = list[curIdx];
@@ -82,31 +62,18 @@ export function openLightbox(photoIdsOrSingle, startIndex = 0) {
       </div>`;
 
     const img = root.querySelector('#lightbox-img');
-    if (!cached) {
-      mediaStore.getUrl(pid).then((u) => { if (u && img && img.isConnected) img.src = u; });
-    }
+    if (!cached) mediaStore.getUrl(pid).then((u) => { if (u && img && img.isConnected) img.src = u; });
 
     root.querySelector('#btn-close-lightbox')?.addEventListener('click', cleanupAndClose);
-    root.querySelector('#btn-lb-prev')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (curIdx > 0) { curIdx -= 1; renderFrame(); }
-    });
-    root.querySelector('#btn-lb-next')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (curIdx < list.length - 1) { curIdx += 1; renderFrame(); }
-    });
+    root.querySelector('#btn-lb-prev')?.addEventListener('click', (e) => { e.stopPropagation(); if (curIdx > 0) { curIdx -= 1; renderFrame(); } });
+    root.querySelector('#btn-lb-next')?.addEventListener('click', (e) => { e.stopPropagation(); if (curIdx < list.length - 1) { curIdx += 1; renderFrame(); } });
 
     const bd = root.querySelector('#active-lightbox');
-    bd?.addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) cleanupAndClose();
-    });
-    bd?.addEventListener('touchstart', (e) => {
-      touchStartX = e.touches?.[0]?.clientX || 0;
-    }, { passive: true });
+    bd?.addEventListener('click', (e) => { if (e.target === e.currentTarget) cleanupAndClose(); });
+    bd?.addEventListener('touchstart', (e) => { touchStartX = e.touches?.[0]?.clientX || 0; }, { passive: true });
     bd?.addEventListener('touchend', (e) => {
       if (!multi) return;
-      const endX = e.changedTouches?.[0]?.clientX || 0;
-      const diff = endX - touchStartX;
+      const diff = (e.changedTouches?.[0]?.clientX || 0) - touchStartX;
       if (diff > 45 && curIdx > 0) { curIdx -= 1; renderFrame(); }
       else if (diff < -45 && curIdx < list.length - 1) { curIdx += 1; renderFrame(); }
     }, { passive: true });
@@ -118,7 +85,6 @@ export function openLightbox(photoIdsOrSingle, startIndex = 0) {
     else if (e.key === 'ArrowLeft' && curIdx > 0) { curIdx -= 1; renderFrame(); }
     else if (e.key === 'ArrowRight' && curIdx < list.length - 1) { curIdx += 1; renderFrame(); }
   };
-
   window.addEventListener('keydown', onKey);
   renderFrame();
 }
@@ -128,21 +94,28 @@ export function hydrateMediaIn(container) {
   container.querySelectorAll('img[data-media-id]').forEach(async (img) => {
     const pid = img.dataset.mediaId;
     const cached = mediaStore.getCachedUrl(pid);
-    if (cached) {
-      if (img.src !== cached) img.src = cached;
-      return;
-    }
+    if (cached) { if (img.src !== cached) img.src = cached; return; }
     const url = await mediaStore.getUrl(pid);
     if (url && img.isConnected) img.src = url;
   });
 }
 
-export function renderPhotoGrid(pids = []) {
+export function renderPhotoStrip(pids = [], { compact = false } = {}) {
   if (!pids || !pids.length) return '';
-  const visible = pids.slice(0, 4);
-  const extra = pids.length - 4;
   const encodedList = encodeURIComponent(JSON.stringify(pids));
 
+  if (compact) {
+    return `
+      <div class="mini-photo-strip" data-lightbox-group="${encodedList}">
+        ${pids.map((pid, idx) => `
+          <button type="button" class="mini-photo-btn" data-lightbox-idx="${idx}">
+            <img data-media-id="${escapeHtml(pid)}" alt="사진 ${idx + 1}" loading="lazy" />
+          </button>`).join('')}
+      </div>`;
+  }
+
+  const visible = pids.slice(0, 4);
+  const extra = pids.length - 4;
   return `
     <div class="photo-grid cnt-${visible.length}" data-lightbox-group="${encodedList}">
       ${visible.map((pid, idx) => `
@@ -153,7 +126,7 @@ export function renderPhotoGrid(pids = []) {
     </div>`;
 }
 
-export function renderTypePill(item, lang, { isDesk = false } = {}) {
+export function renderTypePill(item, lang) {
   if (item.entryType === 'note') return '';
   const et = ENTRY_TYPES[item.entryType] || ENTRY_TYPES.note;
   if (item.entryType === 'schedule') {
@@ -162,53 +135,48 @@ export function renderTypePill(item, lang, { isDesk = false } = {}) {
     const doneMark = item.isDone ? ' ✓' : '';
     const bg = item.isDone ? '#EDF5EF' : et.bg;
     const color = item.isDone ? '#3D624E' : et.color;
-    const toggleAttr = isDesk ? `data-desk-todo="${escapeHtml(item.id)}"` : `data-toggle-todo="${escapeHtml(item.id)}"`;
-    return `<button type="button" class="type-pill is-toggle" ${toggleAttr} style="background:${bg}; color:${color};" aria-label="일정 완료 전환">${getIcon('schedule')}<span>${escapeHtml(label + suffix + doneMark)}</span></button>`;
+    return `<button type="button" class="type-pill is-toggle" data-toggle-todo="${escapeHtml(item.id)}" style="background:${bg}; color:${color};">${getIcon('schedule')}<span>${escapeHtml(label + suffix + doneMark)}</span></button>`;
   }
   return `<span class="type-pill" style="background:${et.bg}; color:${et.color};">${getIcon(et.iconKey)}<span>${escapeHtml(et[lang] || et.ko)}</span></span>`;
 }
 
-export function renderNoteCard(item, lang, { showRoomPill = true, isDesk = false } = {}) {
+export function renderNoteCard(item, lang, { showRoomPill = true, compactPhotos = false } = {}) {
   const rt = getRoomText(item.roomId, lang);
   const cls = ['gratitude', 'schedule', 'quote', 'idea'].includes(item.entryType) ? `type-${item.entryType}` : '';
-  const editAttr = isDesk ? `data-desk-edit="${escapeHtml(item.id)}"` : `data-edit="${escapeHtml(item.id)}"`;
-  const todoAttr = isDesk ? `data-desk-todo="${escapeHtml(item.id)}"` : `data-toggle-todo="${escapeHtml(item.id)}"`;
-
-  const photosHtml = renderPhotoGrid(item.photoIds || []);
+  const photosHtml = renderPhotoStrip(item.photoIds || [], { compact: compactPhotos });
   const hasRealText = Boolean(item.content && item.content.trim() && item.content !== '사진 기록' && item.content !== 'Photo note');
 
   let bodyHtml = '';
   if (item.entryType === 'todo') {
     bodyHtml = `
       <div class="todo-row">
-        <button type="button" class="todo-check-btn" ${todoAttr} aria-label="할 일 완료">
+        <button type="button" class="todo-check-btn" data-toggle-todo="${escapeHtml(item.id)}" aria-label="할 일 완료">
           <span class="todo-box ${item.isDone ? 'done' : ''}">${item.isDone ? '✓' : ''}</span>
         </button>
-        <div class="note-body tappable todo-text ${item.isDone ? 'done' : ''}" ${editAttr}>${escapeHtml(item.content)}</div>
+        <div class="note-body tappable todo-text ${item.isDone ? 'done' : ''}" data-edit="${escapeHtml(item.id)}">${escapeHtml(item.content)}</div>
       </div>`;
   } else if (hasRealText || !(item.photoIds?.length)) {
     const formatted = item.entryType === 'quote'
       ? `"${escapeHtml(item.content.replace(/^["“”'‘’]|["“”'‘’]$/g, ''))}"`
       : escapeHtml(item.content);
-    bodyHtml = `<div class="note-body tappable ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''}" ${editAttr}>${formatted}</div>`;
+    bodyHtml = `<div class="note-body tappable ${item.entryType === 'quote' ? 'is-quote' : ''} ${item.entryType === 'schedule' && item.isDone ? 'todo-text done' : ''}" data-edit="${escapeHtml(item.id)}">${formatted}</div>`;
   }
 
   return `
     <article class="card note-card ${cls}">
       <div class="note-top">
         <div class="pill-group">
-          ${isDesk ? `<span class="desk-badge-pill">${lang === 'en' ? 'Desk' : '책상'}</span>` : ''}
           ${showRoomPill ? `<span class="room-pill" style="background:${rt.bg}; color:${rt.color};">${escapeHtml(rt.full)}</span>` : ''}
-          ${renderTypePill(item, lang, { isDesk })}
+          ${renderTypePill(item, lang)}
         </div>
         <div class="note-top-right">
           <span class="note-date">${formatDate(item.createdAt, lang)}</span>
-          <button type="button" class="card-edit-ico" ${editAttr} aria-label="편집">${getIcon('edit')}</button>
+          <button type="button" class="card-edit-ico" data-edit="${escapeHtml(item.id)}" aria-label="편집">${getIcon('edit')}</button>
         </div>
       </div>
       ${photosHtml}
       ${bodyHtml}
-      ${!isDesk ? `
+      ${!compactPhotos ? `
         <div class="note-footer">
           ${item.habitLabel ? `<span style="font-size:var(--fs-xs); color:var(--muted);">${escapeHtml(item.habitLabel)}</span>` : ''}
           <div class="note-actions">
@@ -241,9 +209,6 @@ export function bindNoteCardActions(scopeEl, onMutate, lang) {
   scopeEl.querySelectorAll('[data-toggle-todo]').forEach((b) =>
     b.addEventListener('click', () => { store.toggleTodo(b.dataset.toggleTodo); onMutate?.(); })
   );
-  scopeEl.querySelectorAll('[data-desk-todo]').forEach((b) =>
-    b.addEventListener('click', () => { store.toggleDeskTodo(b.dataset.deskTodo); onMutate?.(); })
-  );
   scopeEl.querySelectorAll('[data-pin]').forEach((b) =>
     b.addEventListener('click', () => { store.togglePin(b.dataset.pin); onMutate?.(); })
   );
@@ -254,14 +219,7 @@ export function bindNoteCardActions(scopeEl, onMutate, lang) {
     b.addEventListener('click', () => {
       if (window.getSelection && window.getSelection().toString()) return;
       const target = store.getState().notes.find((n) => n.id === b.dataset.edit);
-      if (target) openEditNoteModal(target, onMutate, { isDesk: false });
-    })
-  );
-  scopeEl.querySelectorAll('[data-desk-edit]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (window.getSelection && window.getSelection().toString()) return;
-      const target = store.getState().deskNotes.find((n) => n.id === b.dataset.deskEdit);
-      if (target) openEditNoteModal(target, onMutate, { isDesk: true });
+      if (target) openEditNoteModal(target, onMutate);
     })
   );
 }
@@ -283,11 +241,10 @@ function formatScheduleBadge(isoDate = '', timeNote = '') {
   return timeNote.trim() ? `${datePart} ${timeNote.trim()}` : datePart;
 }
 
-export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
+export function openEditNoteModal(note, onAfterSave) {
   const { lang } = store.getState();
   const initContent = (note.content === '사진 기록' || note.content === 'Photo note') && (note.photoIds?.length)
-    ? ''
-    : note.content;
+    ? '' : note.content;
 
   const editState = {
     content: initContent,
@@ -308,19 +265,14 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
     const entryType = editState.entryType || 'note';
     const scheduledDate = entryType === 'schedule' ? editState.scheduleDateIso : '';
     const scheduledText = entryType === 'schedule'
-      ? formatScheduleBadge(editState.scheduleDateIso, editState.scheduleTimeNote)
-      : '';
+      ? formatScheduleBadge(editState.scheduleDateIso, editState.scheduleTimeNote) : '';
     const isDone = entryType === 'schedule' || entryType === 'todo' ? Boolean(note.isDone) : false;
     const createdAt = parseIsoToTimestamp(editState.recordDateIso, note.createdAt || Date.now());
 
     return {
       content: content || (lang === 'en' ? 'Photo note' : '사진 기록'),
       roomId: editState.roomId || note.roomId,
-      entryType,
-      scheduledText,
-      scheduledDate,
-      isDone,
-      createdAt,
+      entryType, scheduledText, scheduledDate, isDone, createdAt,
       photoIds: editState.photoIds,
     };
   }
@@ -334,8 +286,7 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
           <button type="button" class="close-btn" data-close-modal>${escapeHtml(t('close', lang))}</button>
         </div>
         <div class="sheet-body">
-          <textarea id="edit-note-content" class="text-input" rows="4" placeholder="${lang === 'en' ? 'Write a memo...' : '내용을 자유롭게 적거나 이어 써요...'}" style="line-height:1.65; min-height:96px;">${escapeHtml(editState.content)}</textarea>
-
+          <textarea id="edit-note-content" class="text-input" rows="4" placeholder="${lang === 'en' ? 'Write or append...' : '내용을 적거나 이어 써요...'}" style="line-height:1.65; min-height:96px;">${escapeHtml(editState.content)}</textarea>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <div>
               <label class="edit-field-label" for="edit-note-room">${lang === 'en' ? 'Room' : '방'}</label>
@@ -350,12 +301,10 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
               </select>
             </div>
           </div>
-
           <div>
             <label class="edit-field-label" for="edit-note-date">${lang === 'en' ? 'Record Date' : '기록 날짜'}</label>
             <input type="date" id="edit-note-date" class="text-input" value="${escapeHtml(editState.recordDateIso)}" />
           </div>
-
           <div id="edit-schedule-wrap" style="display:${isSched ? 'grid' : 'none'}; grid-template-columns:1fr 1fr; gap:8px;">
             <div>
               <label class="edit-field-label" for="edit-schedule-date">${lang === 'en' ? 'Schedule Date' : '일정 날짜'}</label>
@@ -366,28 +315,24 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
               <input type="text" id="edit-schedule-time" class="text-input" value="${escapeHtml(editState.scheduleTimeNote)}" placeholder="${lang === 'en' ? 'e.g. 10am' : '예: 오전 10시'}" />
             </div>
           </div>
-
           ${editState.photoIds.length ? `
             <div>
-              <div class="edit-field-label">${lang === 'en' ? `Photos (${editState.photoIds.length}/${MAX_PHOTOS})` : `첨부된 사진 (${editState.photoIds.length}/${MAX_PHOTOS}) · ✕로 개별 삭제`}</div>
+              <div class="edit-field-label">${lang === 'en' ? `Photos (${editState.photoIds.length}/${MAX_PHOTOS})` : `사진 (${editState.photoIds.length}/${MAX_PHOTOS}) · ✕로 개별 삭제`}</div>
               <div class="edit-thumb-grid">
                 ${editState.photoIds.map((pid, idx) => `
                   <div class="attach-thumb-wrap">
-                    <img data-media-id="${escapeHtml(pid)}" class="attach-thumb" alt="첨부 사진 ${idx + 1}" />
+                    <img data-media-id="${escapeHtml(pid)}" class="attach-thumb" alt="첨부 ${idx + 1}" />
                     <button type="button" class="attach-remove" data-rm-edit-photo="${idx}" aria-label="사진 삭제">✕</button>
                   </div>`).join('')}
               </div>
             </div>` : ''}
-
           <div class="action-row" style="border-top:none; padding-top:2px;">
             <input type="file" id="edit-photo-input" accept="image/*" multiple hidden />
             <button type="button" class="soft-tool-btn" id="btn-edit-add-photo">${getIcon('photo')}<span>${lang === 'en' ? 'Add Photos' : '사진 추가'} (${editState.photoIds.length}/${MAX_PHOTOS})</span></button>
             <button type="button" class="save-btn" id="btn-save-edit">${escapeHtml(t('saveSimple', lang))}</button>
           </div>
-
           <div class="edit-sub-actions">
-            ${isDesk ? `<button type="button" class="move-now-btn" id="btn-move-room-now">${getIcon('lamp')}<span>${lang === 'en' ? 'Move to Room' : '지금 방으로'}</span></button>` : ''}
-            ${isSched ? `<button type="button" class="ics-btn" id="btn-edit-ics">${getIcon('schedule')}<span>${lang === 'en' ? 'Add to Calendar' : '내 캘린더(.ics)'}</span></button>` : ''}
+            ${isSched ? `<button type="button" class="ics-btn" id="btn-edit-ics">${getIcon('schedule')}<span>${lang === 'en' ? 'Calendar (.ics)' : '내 캘린더(.ics)'}</span></button>` : ''}
             <button type="button" class="delete-link-btn" id="btn-delete-in-modal">${getIcon('trash')}<span>${escapeHtml(t('actDel', lang))}</span></button>
           </div>
         </div>
@@ -397,39 +342,26 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
           hydrateMediaIn(root);
           const contentEl = root.querySelector('#edit-note-content');
           const schedWrap = root.querySelector('#edit-schedule-wrap');
-
           if (autoFocus && contentEl) {
             contentEl.focus();
             const len = contentEl.value.length;
             contentEl.setSelectionRange(len, len);
-            contentEl.scrollTop = contentEl.scrollHeight;
           }
-
           contentEl?.addEventListener('input', (e) => { editState.content = e.target.value; });
           root.querySelector('#edit-note-room')?.addEventListener('change', (e) => { editState.roomId = e.target.value; });
           root.querySelector('#edit-note-type')?.addEventListener('change', (e) => {
             editState.entryType = e.target.value;
             if (schedWrap) schedWrap.style.display = e.target.value === 'schedule' ? 'grid' : 'none';
           });
-          root.querySelector('#edit-note-date')?.addEventListener('change', (e) => {
-            if (e.target.value) editState.recordDateIso = e.target.value;
-          });
-          root.querySelector('#edit-schedule-date')?.addEventListener('change', (e) => {
-            if (e.target.value) editState.scheduleDateIso = e.target.value;
-          });
-          root.querySelector('#edit-schedule-time')?.addEventListener('input', (e) => {
-            editState.scheduleTimeNote = e.target.value;
-          });
+          root.querySelector('#edit-note-date')?.addEventListener('change', (e) => { if (e.target.value) editState.recordDateIso = e.target.value; });
+          root.querySelector('#edit-schedule-date')?.addEventListener('change', (e) => { if (e.target.value) editState.scheduleDateIso = e.target.value; });
+          root.querySelector('#edit-schedule-time')?.addEventListener('input', (e) => { editState.scheduleTimeNote = e.target.value; });
 
           const fileInput = root.querySelector('#edit-photo-input');
           root.querySelector('#btn-edit-add-photo')?.addEventListener('click', () => {
-            if (editState.photoIds.length >= MAX_PHOTOS) {
-              showToast(lang === 'en' ? `Up to ${MAX_PHOTOS} photos per story.` : `사진은 최대 ${MAX_PHOTOS}장까지 담을 수 있어요.`);
-              return;
-            }
+            if (editState.photoIds.length >= MAX_PHOTOS) { showToast(`사진은 최대 ${MAX_PHOTOS}장까지 담을 수 있어요.`); return; }
             fileInput?.click();
           });
-
           fileInput?.addEventListener('change', async (e) => {
             const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
             e.target.value = '';
@@ -444,63 +376,24 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
             }
             renderModal(false);
           });
-
           root.querySelectorAll('[data-rm-edit-photo]').forEach((b) =>
-            b.addEventListener('click', () => {
-              editState.photoIds.splice(Number(b.dataset.rmEditPhoto), 1);
-              renderModal(false);
-            })
+            b.addEventListener('click', () => { editState.photoIds.splice(Number(b.dataset.rmEditPhoto), 1); renderModal(false); })
           );
-
           root.querySelector('#btn-save-edit')?.addEventListener('click', () => {
             const patch = buildValidatedPatch();
             if (!patch) return;
-
-            const todayIso = toIsoDate(Date.now());
-            if (isDesk) {
-              store.updateDeskNote(note.id, patch);
-              // 책상 메모를 과거 날짜로 변경하면 해당 날짜의 방으로 바로 이동
-              if (editState.recordDateIso < todayIso) {
-                store.commitDeskToRooms([note.id]);
-                showToast(
-                  lang === 'en' ? 'Moved to room for that date.' : `${editState.recordDateIso.slice(5).replace('-', '/')} 기록으로 방에 정리했어요.`,
-                  { iconKey: 'lamp' }
-                );
-              } else {
-                showToast(t('editSaved', lang), { iconKey: 'lamp' });
-              }
-            } else {
-              store.updateNote(note.id, patch);
-              showToast(t('editSaved', lang), { iconKey: 'lamp' });
-            }
-
+            store.updateNote(note.id, patch);
+            showToast(t('editSaved', lang), { iconKey: 'lamp' });
             if (typeof onAfterSave === 'function') onAfterSave();
             else closeModal();
           });
-
-          root.querySelector('#btn-move-room-now')?.addEventListener('click', () => {
-            const patch = buildValidatedPatch();
-            if (!patch) return;
-
-            store.updateDeskNote(note.id, patch);
-            const moved = store.commitDeskToRooms([note.id]);
-            if (moved.length) {
-              showToast(t('savedReceiptOne', lang, { room: getRoomText(patch.roomId, lang).full }), { iconKey: 'lamp' });
-            }
-            if (typeof onAfterSave === 'function') onAfterSave();
-            else closeModal();
-          });
-
           root.querySelector('#btn-edit-ics')?.addEventListener('click', () => {
             const patch = buildValidatedPatch();
-            if (!patch) return;
-            downloadScheduleIcs({ ...note, ...patch }, lang);
+            if (patch) downloadScheduleIcs({ ...note, ...patch }, lang);
           });
-
           root.querySelector('#btn-delete-in-modal')?.addEventListener('click', () => {
             if (!window.confirm(t('deleteConfirm', lang))) return;
-            if (isDesk) store.deleteDeskNote(note.id);
-            else store.deleteNote(note.id);
+            store.deleteNote(note.id);
             if (typeof onAfterSave === 'function') onAfterSave();
             else closeModal();
           });
@@ -508,6 +401,5 @@ export function openEditNoteModal(note, onAfterSave, { isDesk = false } = {}) {
       }
     );
   }
-
   renderModal(true);
 }
