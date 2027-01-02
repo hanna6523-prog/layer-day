@@ -1,19 +1,14 @@
-import { ROOMS, getRoomText, getIcon, t, escapeHtml, openModal, closeModal, showToast } from './config.js';
-import { parseLine } from './classifier.js';
-import { store, mediaStore, compressImageToBlob } from './storage.js';
+import {
+  ROOMS, getRoomText, getIcon, renderMascot,
+  t, escapeHtml, openModal, closeModal, showToast,
+} from './config.js?v=51';
+import { parseLine } from './classifier.js?v=51';
+import { store, mediaStore, compressImageToBlob } from './storage.js?v=51';
+import { hydrateMediaIn } from './noteUi.js?v=51';
 
 let expandedId = null;
 const previewOpenMap = {};
 const editedTexts = {};
-const tempUrlMap = new Map();
-
-async function getTempUrl(photoId) {
-  if (!photoId) return '';
-  if (tempUrlMap.has(photoId)) return tempUrlMap.get(photoId);
-  const url = await mediaStore.getUrl(photoId);
-  if (url) tempUrlMap.set(photoId, url);
-  return url || '';
-}
 
 function detectScreenshot(file, width, height) {
   const name = String(file.name || '').toLowerCase();
@@ -36,7 +31,10 @@ async function handleUploadFiles(fileList) {
   const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
   if (!files.length) return;
 
-  showToast(lang === 'en' ? `Curating ${files.length} photo(s)...` : `사진 ${files.length}장을 가볍게 정리하고 있어요...`, { iconKey: 'photo' });
+  showToast(
+    lang === 'en' ? `Curating ${files.length} photo(s)...` : `사진 ${files.length}장을 가볍게 정리하고 있어요...`,
+    { iconKey: 'photo' }
+  );
 
   const entries = [];
   for (const file of files) {
@@ -52,7 +50,6 @@ async function handleUploadFiles(fileList) {
   const photos = entries.filter((e) => !e.isShot).sort((a, b) => a.ts - b.ts);
   const shots = entries.filter((e) => e.isShot);
 
-  // 촬영 시각 10분(600,000ms) 이내 사진만 연사로 묶고, 다른 날/시간 사진은 개별 카드로 분리
   const clusters = [];
   for (const p of photos) {
     const last = clusters[clusters.length - 1];
@@ -102,7 +99,7 @@ export function openPhotoCuratorModal() {
   const { inboxCandidates, learnedMap, lang } = store.getState();
 
   const cardsHtml = !inboxCandidates.length
-    ? `<div class="empty-card">${renderMascotSafe('daily')}${escapeHtml(t('inboxEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
+    ? `<div class="empty-card">${renderMascot('daily')}${escapeHtml(t('inboxEmpty', lang)).replace(/\n/g, '<br/>')}</div>`
     : inboxCandidates.map((item) => {
         const isExpanded = expandedId === item.id;
         const isShot = item.track === 'screenshot_merge';
@@ -174,10 +171,7 @@ export function openPhotoCuratorModal() {
     </div>`,
     {
       onMount(root) {
-        root.querySelectorAll('img[data-media-id]').forEach(async (img) => {
-          const url = await getTempUrl(img.dataset.mediaId);
-          if (url) img.src = url;
-        });
+        hydrateMediaIn(root);
 
         const fileInput = root.querySelector('#inbox-file-input');
         root.querySelector('#btn-pick-inbox-files')?.addEventListener('click', () => fileInput?.click());
@@ -203,8 +197,7 @@ export function openPhotoCuratorModal() {
 
         root.querySelectorAll('[data-edit-text]').forEach((ta) => {
           ta.addEventListener('input', (e) => {
-            const id = ta.dataset.editText;
-            editedTexts[id] = e.target.value;
+            editedTexts[ta.dataset.editText] = e.target.value;
           });
         });
 
@@ -250,8 +243,4 @@ export function openPhotoCuratorModal() {
       },
     }
   );
-}
-
-function renderMascotSafe(pose) {
-  return `<div class="mascot-spot" style="background-position:${pose === 'daily' ? '50% 12%' : '8% 12%'};" aria-hidden="true"></div>`;
 }
