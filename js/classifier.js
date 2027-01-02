@@ -5,7 +5,6 @@ const STOP_WORDS = new Set([
   'today','tomorrow','yesterday','just','very','really','this','that','with','from','about','have','been',
 ]);
 
-// 키워드 태그(#)에서 제외할 일반 동작·진행어
 const KW_STOP_WORDS = new Set([
   '도착','입장','퇴장','출발','귀가','탑승','하차','이동','시작','완료','끝남','예약','방문','진행','확인','정리','준비','기록','메모',
 ]);
@@ -13,6 +12,119 @@ const KW_STOP_WORDS = new Set([
 const KO_HOURS = {
   한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 열한: 11, 열두: 12,
 };
+
+const KO_WEEKDAYS = { 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 };
+
+export function toIsoDate(tsOrDate = Date.now()) {
+  const d = tsOrDate instanceof Date ? tsOrDate : new Date(tsOrDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function parseIsoToTimestamp(isoStr = '', timeRefTs = Date.now()) {
+  const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return timeRefTs;
+  const ref = new Date(timeRefTs);
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), ref.getHours(), ref.getMinutes(), ref.getSeconds()).getTime();
+}
+
+export function resolveScheduleIsoDate(rawStr = '', baseTs = Date.now()) {
+  const s = String(rawStr || '').trim();
+  if (!s) return '';
+
+  // 1) YYYY-MM-DD / YYYY.M.D / YYYY년 M월 D일
+  const full = s.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+  if (full) {
+    const d = new Date(Number(full[1]), Number(full[2]) - 1, Number(full[3]));
+    if (!Number.isNaN(d.getTime())) return toIsoDate(d);
+  }
+
+  const base = new Date(baseTs);
+  base.setHours(0, 0, 0, 0);
+
+  // 2) M월 D일 또는 M/D
+  const md = s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || s.match(/(?:^|[^\d/])(\d{1,2})\/(\d{1,2})(?!\/\d|\s*박자)/);
+  if (md) {
+    const mo = Number(md[1]);
+    const dy = Number(md[2]);
+    if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+      let yr = base.getFullYear();
+      const baseMo = base.getMonth() + 1;
+      // 11~12월에 1~3월 일정을 적으면 다음 해로 인식 (단, 1월에 1/1 적으면 올해 과거 날짜 유지)
+      if (baseMo >= 10 && mo <= 3) yr += 1;
+      return toIsoDate(new Date(yr, mo - 1, dy));
+    }
+  }
+
+  // 3) 내일 / 모레 / 글피 / tomorrow
+  if (/내일|tomorrow/i.test(s)) {
+    const d = new Date(base); d.setDate(d.getDate() + 1); return toIsoDate(d);
+  }
+  if (/모레/.test(s)) {
+    const d = new Date(base); d.setDate(d.getDate() + 2); return toIsoDate(d);
+  }
+  if (/글피/.test(s)) {
+    const d = new Date(base); d.setDate(d.getDate() + 3); return toIsoDate(d);
+  }
+
+  // 4) 다음주/이번주/요일
+  const wk = s.match(/(다음\s*주|이번\s*주)?\s*([일월화수목금토])요일?/);
+  if (wk && KO_WEEKDAYS[wk[2]] !== undefined) {
+    const targetDay = KO_WEEKDAYS[wk[2]];
+    const curDay = base.getDay();
+    let diff = targetDay - curDay;
+    if (wk[1] && /다음/.test(wk[1])) {
+      diff = (7 - curDay) + targetDay;
+      if (diff <= 0) diff += 7;
+    } else if (diff < 0) {
+      diff += 7;
+    }
+    const d = new Date(base); d.setDate(d.getDate() + diff);
+    return toIsoDate(d);
+  }
+
+  // 5) 시각만 있는 경우 기준일 반환
+  if (/(?:\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*시|\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b/i.test(s)) {
+    return toIsoDate(base);
+  }
+
+  return '';
+}
+
+export function getItemScheduleIso(item) {
+  if (!item) return '';
+  if (item.scheduledDate && /^\d{4}-\d{2}-\d{2}$/.test(item.scheduledDate)) return item.scheduledDate;
+  if (item.scheduledText) {
+    const fromText = resolveScheduleIsoDate(item.scheduledText, item.createdAt || Date.now());
+    if (fromText) return fromText;
+  }
+  if (item.entryType === 'schedule') {
+    const fromBody = resolveScheduleIsoDate(item.content || '', item.createdAt || Date.now());
+    if (fromBody) return fromBody;
+    return toIsoDate(item.createdAt || Date.now());
+  }
+  return '';
+}
+
+export function getDdayInfo(isoStr = '') {
+  const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return { diffDays: null, label: '' };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const diffDays = Math.round((target.getTime() - today.getTime()) / 86400000);
+  let label = '';
+  if (diffDays === 0) label = 'D-Day';
+  else if (diffDays > 0) label = `D-${diffDays}`;
+  else label = `D+${Math.abs(diffDays)}`;
+  return { diffDays, label };
+}
+
+export function isUpcomingSchedule(item) {
+  if (!item || item.entryType !== 'schedule' || item.isDone) return false;
+  const iso = getItemScheduleIso(item);
+  if (!iso) return false;
+  return iso >= toIsoDate(Date.now());
+}
 
 function normalizeForClassify(raw = '') {
   let s = String(raw).trim();
@@ -51,7 +163,7 @@ const ROOM_WEIGHTS = {
   ],
   daily: [
     [/산책|카페|점심|저녁|날씨|외식|기분|운동|차\s?한\s?잔|노을|커피|간식|짜장면|브런치|디저트|맛집|🙏|walk|coffee|sunset/i, 2],
-    [/롯데월드|에버랜드|나들이|놀이공원|퍼레이드|동화극장|키즈토리아|신밧드|어트랙션|놀이기구|키즈카페|아쿠아리움|동물원|식물원|여행|소풍|공원|캠핑|도착|입장|퇴장|귀가|탑승/i, 2.5],
+    [/롯데월드|롯데몰|에버랜드|나들이|놀이공원|퍼레이드|동화극장|키즈토리아|신밧드|어트랙션|놀이기구|키즈카페|아쿠아리움|동물원|식물원|여행|소풍|공원|캠핑|도착|입장|퇴장|귀가|탑승/i, 2.5],
   ],
 };
 
@@ -68,7 +180,7 @@ const DATE_PATTERNS = [
 const FUTURE_DATE_RX = /(내일|모레|글피|다음\s*주|이번\s*주|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\/\d{1,2}|[월화수목금토일]요일|tomorrow|next week)/i;
 const PAST_OR_LOG_RX = /(어제|그제|지난\s?주|다녀옴|다녀왔|갔다옴|갔다왔|끝남|끝났|완료함|마쳤|했음|했어|였다|이었|도착|입장|퇴장|귀가|탑승|하차|완성|가동|성공|먹음|먹었|마심|마셨|갔음|왔음|went|finished|arrived|done)/i;
 const SCHEDULE_INTENT_RX = /(약속|예약|치과|병원|접종|검진|회의|모임|상담|마감|수업|레슨|예비소집일|소집일|입학식|졸업식|참관수업|학부모|방문|만나|출발\s?예정|미팅|면접|meeting|appt|dentist|call|booking)/i;
-const OUTING_LOG_RX = /(롯데월드|에버랜드|퍼레이드|동화극장|키즈토리아|신밧드|놀이공원|어트랙션|놀이기구|키즈카페|아쿠아리움|나들이|소풍|동물원|여행)/;
+const OUTING_LOG_RX = /(롯데월드|롯데몰|에버랜드|퍼레이드|동화극장|키즈토리아|신밧드|놀이공원|어트랙션|놀이기구|키즈카페|아쿠아리움|나들이|소풍|동물원|여행)/;
 const CLOCK_TIME_GLOBAL_RX = /(?:\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*시(?:\s*\d{1,2}\s*분|\s*반)?/g;
 const HOMONYM_AUDIT_RX = /(감사팀|감사원|감사실|세무\s?감사|회계\s?감사|내부\s?감사|외부\s?감사)/;
 const NEGATIVE_GRATITUDE_RX = /(안\s?고마|안\s?감사|감사하지\s?않|고맙지\s?않)/;
@@ -170,7 +282,7 @@ export function predictRoom(text = '', learnedMap = {}) {
   return parseLine(text, learnedMap).roomId;
 }
 
-export function parseLine(rawLine = '', learnedMap = {}) {
+export function parseLine(rawLine = '', learnedMap = {}, baseTs = Date.now()) {
   const original = String(rawLine).trim();
   const { clean, compact, urls } = normalizeForClassify(original);
 
@@ -211,13 +323,17 @@ export function parseLine(rawLine = '', learnedMap = {}) {
   }
 
   const rawDateHit = detectScheduleDate(content);
+  const resolvedIso = rawDateHit ? resolveScheduleIsoDate(rawDateHit, baseTs) : '';
+  const todayIso = toIsoDate(Date.now());
+  const isPastScheduleDate = Boolean(resolvedIso && resolvedIso < todayIso);
+  const isPastRecord = toIsoDate(baseTs) < todayIso;
+
   const isPastOrLog = PAST_OR_LOG_RX.test(clean);
   const isCancelled = CANCEL_SCHEDULE_RX.test(clean);
   const isElapsedToday = isElapsedClockTime(rawDateHit, clean);
   const hasFutureDate = FUTURE_DATE_RX.test(clean);
   const hasScheduleIntent = SCHEDULE_INTENT_RX.test(clean);
   const clockMatches = clean.match(CLOCK_TIME_GLOBAL_RX) || [];
-  // 미래 날짜 없이 시각이 2개 이상 이어지거나 당일 나들이 동선인 경우: 일정이 아닌 일상 타임로그로 취급
   const isIntraDayTimeline = !hasFutureDate && (clockMatches.length >= 2 || OUTING_LOG_RX.test(clean));
   const bodyNoPunct = clean.replace(/[.!?~]+$/g, '').trim();
 
@@ -226,6 +342,8 @@ export function parseLine(rawLine = '', learnedMap = {}) {
       entryType = 'gratitude';
     } else if (
       rawDateHit &&
+      !isPastRecord &&
+      !isPastScheduleDate &&
       !isPastOrLog &&
       !isCancelled &&
       !isElapsedToday &&
@@ -271,11 +389,12 @@ export function parseLine(rawLine = '', learnedMap = {}) {
   }
 
   const scheduledText = entryType === 'schedule' ? rawDateHit : '';
+  const scheduledDate = entryType === 'schedule' ? (resolvedIso || toIsoDate(baseTs)) : '';
 
   if (forcedRoom) {
     return {
       content, roomId: forcedRoom, entryType,
-      scheduledText, isDone, explicit, confidence: 'high', altRoomId: null,
+      scheduledText, scheduledDate, isDone, explicit, confidence: 'high', altRoomId: null,
     };
   }
 
@@ -296,24 +415,24 @@ export function parseLine(rawLine = '', learnedMap = {}) {
 
   return {
     content, roomId, entryType,
-    scheduledText, isDone, explicit, confidence, altRoomId,
+    scheduledText, scheduledDate, isDone, explicit, confidence, altRoomId,
   };
 }
 
-export function parseSmartInput(fullText = '', learnedMap = {}, allowMultiSplit = true) {
+export function parseSmartInput(fullText = '', learnedMap = {}, allowMultiSplit = true, baseTs = Date.now()) {
   const cleaned = String(fullText).trim();
   if (!cleaned) return [];
   const lines = cleaned.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length <= 1 || !allowMultiSplit) return [parseLine(cleaned, learnedMap)];
+  if (lines.length <= 1 || !allowMultiSplit) return [parseLine(cleaned, learnedMap, baseTs)];
 
-  const parsedLines = lines.map((l) => parseLine(l, learnedMap));
+  const parsedLines = lines.map((l) => parseLine(l, learnedMap, baseTs));
   const explicitCount = parsedLines.filter((p) => p.explicit).length;
   const actionTypes = new Set(parsedLines.filter((p) => ['gratitude', 'schedule', 'todo'].includes(p.entryType)).map((p) => p.entryType));
   const allShort = lines.every((l) => l.length <= 38);
   const distinctHighRooms = new Set(parsedLines.filter((p) => p.confidence === 'high').map((p) => p.roomId));
 
   const shouldSplit = explicitCount >= 2 || actionTypes.size >= 2 || (allShort && distinctHighRooms.size >= 2);
-  if (!shouldSplit) return [parseLine(cleaned, learnedMap)];
+  if (!shouldSplit) return [parseLine(cleaned, learnedMap, baseTs)];
 
   const merged = [];
   for (const item of parsedLines) {
